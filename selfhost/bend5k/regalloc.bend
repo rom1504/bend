@@ -15,47 +15,75 @@ type RaScan is Data:
 def ra_un_pair(-A: Type, -B: Type, -R: Type, p: A & B, k: A -> B -> R) -> R:
   (a, b) = p
   k(a, b)
-def ra_touch_upd(cur: RaIv, +v: U32, +idx: U32, +dw: U32, +ldw: U32) -> RaIv:
+def ra_touch_upd(cur: RaIv, +v: U32, +idx: U32, +w_add: U32, +lw_add: U32) -> RaIv:
   RaIv{_, s, e, u, lu, seen} = cur
-  Bool.pick(RaIv, seen, RaIv{v, U32.min(s, idx), U32.max(e, idx), U32.add(u, dw), U32.add(lu, ldw), True{}}, RaIv{v, idx, idx, 1, ldw, True{}})
-def ra_touch_w(+vd: Nat, +ib: U32, +ivs: RaVec<RaIv>, +v: U32, +idx: U32, +dw: U32) -> RaVec<RaIv>: ra_vec_set(RaIv, vd, v, ra_touch_upd(ra_vec_get(RaIv, vd, RaIv{v, idx, idx, 0, 0, False{}}, v, ivs), v, idx, dw, Bool.pick(U32, U32.is_zero(ib), 0, dw)), ivs)
-def ra_touch(vd: Nat, ib: U32, ivs: RaVec<RaIv>, v: U32, idx: U32) -> RaVec<RaIv>: ra_touch_w(vd, ib, ivs, v, idx, 1)
-def ra_touch_rhs(+vd: Nat, ib: U32, +ivs: RaVec<RaIv>, +r: U32, idx: U32, +bop: U32, cvals: RaVec<U32>) -> RaVec<RaIv>:
+  Bool.pick(RaIv, seen,
+    RaIv{v, U32.min(s, idx), U32.max(e, idx), U32.min(U32.add(u, w_add), 16000000),
+      U32.min(U32.add(lu, lw_add), 16000000), True{}},
+    RaIv{v, idx, idx, U32.min(U32.max(w_add, 1), 16000000), U32.min(lw_add, 16000000), True{}})
+def ra_touch_w(+vd: Nat, +bw: U32, +ivs: RaVec<RaIv>, +v: U32, +idx: U32, +dw: U32) -> RaVec<RaIv>:
+  +w_add = U32.mul(dw, bw)
+  +lw_add = Bool.pick(U32, U32.is_gt(bw, 1), w_add, 0)
+  ra_vec_set(RaIv, vd, v, ra_touch_upd(ra_vec_get(RaIv, vd, RaIv{v, idx, idx, 0, 0, False{}}, v, ivs), v, idx, w_add, lw_add), ivs)
+def ra_touch(vd: Nat, bw: U32, ivs: RaVec<RaIv>, v: U32, idx: U32) -> RaVec<RaIv>: ra_touch_w(vd, bw, ivs, v, idx, 1)
+def ra_touch_rhs(+vd: Nat, bw: U32, +ivs: RaVec<RaIv>, +r: U32, idx: U32, +bop: U32, cvals: RaVec<U32>) -> RaVec<RaIv>:
   +cv = ra_vec_get(U32, vd, 0, r, cvals)
-  skip = Bool.or(Bool.and(Bool.or(U32.is_le(bop, 1), Bool.or(U32.is_eq(bop, 15), Bool.and(U32.is_ge(bop, 5), U32.is_le(bop, 7)))), U32.is_ne(cv, 0)),
+  +is_i32 = Bool.or(U32.is_eq(cv, 1), U32.is_eq(cv, 2))
+  skip = Bool.or(
+    Bool.and(Bool.or(U32.is_le(bop, 1), Bool.or(U32.is_eq(bop, 15), Bool.and(U32.is_ge(bop, 5), U32.is_le(bop, 7)))), is_i32),
     Bool.and(Bool.or(U32.is_eq(bop, 8), Bool.or(U32.is_eq(bop, 9), U32.is_eq(bop, 16))), U32.is_eq(cv, 1)))
-  opt_if(RaVec<RaIv>, skip, _ => ivs, _ => ra_touch_w(vd, ib, ivs, r, idx, 2))
+  opt_if(RaVec<RaIv>, skip, _ => ivs, _ => ra_touch_w(vd, bw, ivs, r, idx, 2))
 def ra_vec_set_if(-A: Data, d: Nat, cond: Bool, idx: U32, val: A, t: RaVec<A>) -> RaVec<A>: opt_rv_put(A, cond, d, idx, val, t)
 def ra_vec_set_all(-A: Data, +vd: Nat, +val: A, vs: List<&2, U32>, t: RaVec<A>) -> RaVec<A>:
   match vs:
     case Nil{}: t
     case Con{v, r}: ra_vec_set_all(A, vd, val, r, ra_vec_set(A, vd, v, val, t))
-def ra_set_cval(vd: Nat, d: U32, +val: U32, cvals: RaVec<U32>) -> RaVec<U32>: (+cv = Bool.pick(U32, U32.is_lt(val, 64), 1, Bool.pick(U32, U32.is_lt(val, 2147483647), 2, 0)); ra_vec_set_if(U32, vd, U32.is_ne(cv, 0), d, cv, cvals))
-def ra_touch_list_w(+vd: Nat, +ib: U32, vs: List<&2, U32>, ivs: RaVec<RaIv>, +idx: U32, +dw: U32) -> RaVec<RaIv>:
+def ra_set_cval(+vd: Nat, +d: U32, +val: U32, +cvals: RaVec<U32>) -> RaVec<U32>:
+  +prev = ra_vec_get(U32, vd, 0, d, cvals)
+  +cv = Bool.pick(U32, U32.is_ne(prev, 0), 4,
+    Bool.pick(U32, U32.is_lt(val, 64), 1,
+      Bool.pick(U32, U32.is_lt(val, 2147483647), 2, 3)))
+  ra_vec_set(U32, vd, d, cv, cvals)
+def ra_set_fconst(+vd: Nat, +d: U32, +cvals: RaVec<U32>) -> RaVec<U32>:
+  +prev = ra_vec_get(U32, vd, 0, d, cvals)
+  ra_vec_set(U32, vd, d, Bool.pick(U32, U32.is_ne(prev, 0), 4, 3), cvals)
+def ra_clr_cval(+vd: Nat, +d: U32, +cvals: RaVec<U32>) -> RaVec<U32>:
+  +prev = ra_vec_get(U32, vd, 0, d, cvals)
+  ra_vec_set_if(U32, vd, Bool.and(U32.is_ne(prev, 0), U32.is_ne(prev, 4)), d, 4, cvals)
+def ra_touch_list_w(+vd: Nat, +bw: U32, vs: List<&2, U32>, ivs: RaVec<RaIv>, +idx: U32, +dw: U32) -> RaVec<RaIv>:
   match vs:
     case Nil{}: ivs
-    case Con{v, t}: ra_touch_list_w(vd, ib, t, ra_touch_w(vd, ib, ivs, v, idx, dw), idx, dw)
-def ra_touch_list(vd: Nat, ib: U32, vs: List<&2, U32>, ivs: RaVec<RaIv>, idx: U32) -> RaVec<RaIv>: ra_touch_list_w(vd, ib, vs, ivs, idx, 1)
-def ra_touch_tail(+vd: Nat, +same: Bool, +hs: RaVec<U32>, args: List<&2, U32>, +i: U32, ivs: RaVec<RaIv>, +idx: U32) -> RaVec<RaIv>:
+    case Con{v, t}: ra_touch_list_w(vd, bw, t, ra_touch_w(vd, bw, ivs, v, idx, dw), idx, dw)
+def ra_touch_list(vd: Nat, bw: U32, vs: List<&2, U32>, ivs: RaVec<RaIv>, idx: U32) -> RaVec<RaIv>: ra_touch_list_w(vd, bw, vs, ivs, idx, 1)
+def ra_touch_tail(+vd: Nat, +bw: U32, +same: Bool, +hs: RaVec<U32>, args: List<&2, U32>, +i: U32, ivs: RaVec<RaIv>, +idx: U32) -> RaVec<RaIv>:
   match args:
     case Nil{}: ivs
-    case Con{+a, t}: ra_touch_tail(vd, same, hs, t, U32.add(i, 1), ra_touch_w(vd, 1, ivs, a, idx, Bool.pick(U32, Bool.and(same, Bool.or(U32.is_eq(a, i), U32.is_eq(ra_vec_get(U32, vd, 0, a, hs), U32.add(i, 1)))), 0, 1)), idx)
+    case Con{+a, t}:
+      +coal = Bool.and(same, Bool.or(U32.is_eq(a, i), U32.is_eq(ra_vec_get(U32, vd, 0, a, hs), U32.add(i, 1))))
+      ra_touch_tail(vd, bw, same, hs, t, U32.add(i, 1), ra_touch_w(vd, bw, ivs, a, idx, Bool.pick(U32, coal, 0, 1)), idx)
 def ra_set_hint(vd: Nat, +d: U32, +s: U32, hs: RaVec<U32>) -> RaVec<U32>: ra_vec_set_if(U32, vd, U32.is_ne(d, s), d, U32.add(s, 1), hs)
-def ra_scan_arrop_go(+vd: Nat, +ib: U32, +aop: U32, is_a: Bool, +ds: List<&2, U32>, +args: List<&2, U32>, ivs: RaVec<RaIv>, +hs: RaVec<U32>, +idx: U32) -> RaVec<RaIv> & RaVec<U32>:
+def ra_iv_seen(iv: RaIv) -> Bool:
+  RaIv{_, _, _, _, _, sn} = iv
+  sn
+def ra_copy_hint(+vd: Nat, +d: U32, +s: U32, +ivs: RaVec<RaIv>, +hs: RaVec<U32>) -> RaVec<U32>:
+  opt_if(RaVec<U32>, ra_iv_seen(ra_vec_get(RaIv, vd, RaIv{d, 0, 0, 0, 0, False{}}, d, ivs)),
+    _ => ra_vec_set_if(U32, vd, Bool.and(U32.is_ne(d, s), U32.is_zero(ra_vec_get(U32, vd, 0, s, hs))), s, U32.add(d, 1), hs),
+    _ => ra_set_hint(vd, d, s, hs))
+def ra_scan_arrop_go(+vd: Nat, +bw: U32, +aop: U32, is_a: Bool, +ds: List<&2, U32>, +args: List<&2, U32>, ivs: RaVec<RaIv>, +hs: RaVec<U32>, +idx: U32) -> RaVec<RaIv> & RaVec<U32>:
   match is_a ds args:
-    case True{} Con{+da, dt} Con{+a, at}: (ra_touch_list(vd, ib, dt, ra_touch_w(vd, ib, ra_touch_list_w(vd, ib, at, ra_touch_w(vd, ib, ivs, a, idx, 0), idx, 2), da, idx, Bool.pick(U32, U32.is_eq(aop, 78), 1, 0)), idx), Bool.pick(RaVec<U32>, U32.is_eq(aop, 78), hs, ra_set_hint(vd, da, a, hs)))
-    case True{} Nil{} Con{a, at}: (ra_touch_list_w(vd, ib, at, ra_touch_w(vd, ib, ivs, a, idx, 0), idx, 2), hs)
-    case _ _ _: (ra_touch_list(vd, ib, ds, ra_touch_list(vd, ib, args, ivs, idx), idx), hs)
-def ra_scan_arrop(vd: Nat, ib: U32, +aop: U32, ds: List<&2, U32>, args: List<&2, U32>, ivs: RaVec<RaIv>, hs: RaVec<U32>, idx: U32) -> RaVec<RaIv> & RaVec<U32>: ra_scan_arrop_go(vd, ib, aop, Bool.or(Bool.and(U32.is_ge(aop, 72), U32.is_le(aop, 75)), Bool.and(U32.is_ge(aop, 78), U32.is_le(aop, 79))), ds, args, ivs, hs, idx)
+    case True{} Con{+da, dt} Con{+a, at}: (ra_touch_list(vd, bw, dt, ra_touch_w(vd, bw, ra_touch_list_w(vd, bw, at, ra_touch_w(vd, bw, ivs, a, idx, 0), idx, 2), da, idx, Bool.pick(U32, U32.is_eq(aop, 78), 1, 0)), idx), Bool.pick(RaVec<U32>, U32.is_eq(aop, 78), hs, ra_set_hint(vd, da, a, hs)))
+    case True{} Nil{} Con{a, at}: (ra_touch_list_w(vd, bw, at, ra_touch_w(vd, bw, ivs, a, idx, 0), idx, 2), hs)
+    case _ _ _: (ra_touch_list(vd, bw, ds, ra_touch_list(vd, bw, args, ivs, idx), idx), hs)
+def ra_scan_arrop(vd: Nat, bw: U32, +aop: U32, ds: List<&2, U32>, args: List<&2, U32>, ivs: RaVec<RaIv>, hs: RaVec<U32>, idx: U32) -> RaVec<RaIv> & RaVec<U32>: ra_scan_arrop_go(vd, bw, aop, Bool.or(Bool.and(U32.is_ge(aop, 72), U32.is_le(aop, 75)), Bool.and(U32.is_ge(aop, 78), U32.is_le(aop, 79))), ds, args, ivs, hs, idx)
 def ra_init_params(+vd: Nat, n: Nat, +v: U32, ivs: RaVec<RaIv>) -> RaVec<RaIv>:
   match n:
     case 0n: ivs
-    case 1n+p: ra_init_params(vd, p, U32.add(v, 1), ra_touch(vd, 0, ivs, v, 0))
+    case 1n+p: ra_init_params(vd, p, U32.add(v, 1), ra_touch(vd, 1, ivs, v, 0))
 def ra_mark_b(vd: Nat, cond: Bool, v: U32, m: RaVec<Bool>) -> RaVec<Bool>: ra_vec_set_if(Bool, vd, cond, v, True{}, m)
 def ra_mark_b2(+vd: Nat, +cond: Bool, a: U32, b: U32, m: RaVec<Bool>) -> RaVec<Bool>: ra_mark_b(vd, cond, b, ra_mark_b(vd, cond, a, m))
 def ra_tail_hints(same_fn: Bool, +vd: Nat, args: List<&2, U32>, +i: U32, +hs: RaVec<U32>) -> RaVec<U32>:
   match same_fn args:
-    case True{} Con{+a, t}: ra_tail_hints(True{}, vd, t, U32.add(i, 1), ra_vec_set_if(U32, vd, Bool.and(U32.is_ne(a, i), U32.is_zero(ra_vec_get(U32, vd, 0, a, hs))), a, U32.add(i, 1), hs))
+    case True{} Con{+a, t}: ra_tail_hints(True{}, vd, t, U32.add(i, 1), ra_vec_set_if(U32, vd, U32.is_ne(a, i), a, U32.add(i, 1), hs))
     case _ _: hs
 def ra_rec(+cd: Nat, +kind: U32, ivs: RaVec<RaIv>, bs: RaVec<U32>, cb: RaVec<U32>, +nc: U32, rb: RaVec<U32>, +nr: U32, es: List<&2, RaEdge>, f32s: RaVec<Bool>, nf32s: RaVec<Bool>, hs: RaVec<U32>, cvals: RaVec<U32>, +idx: U32) -> RaScan:
   RaScan{ivs, bs, ra_vec_set_if(U32, cd, U32.is_ne(nc, 0), idx, nc, cb), Bool.pick(U32, U32.is_eq(kind, 2), U32.add(nc, 1), nc), ra_vec_set_if(U32, cd, U32.is_ne(nr, 0), idx, nr, rb), Bool.pick(U32, U32.is_ne(kind, 0), U32.add(nr, 1), nr), es, f32s, nf32s, hs, cvals, U32.add(idx, 1)}
@@ -63,61 +91,126 @@ def ra_is_nonempty(xs: List<&2, U32>) -> Bool:
   match xs:
     case Nil{}: False{}
     case Con{_, _}: True{}
-def ra_scan_op(+vd: Nat, cd: Nat, +track_f: Bool, +ib: U32, st: RaScan, op: IrOp) -> RaScan:
-  RaScan{ivs, bs, cb, nc, rb, nr, es, +f32s, +nf32s, hs, +cvals, +idx} = st
+def ra_scan_op(+vd: Nat, cd: Nat, +track_f: Bool, +bw: U32, st: RaScan, op: IrOp) -> RaScan:
+  RaScan{+ivs, bs, cb, nc, rb, nr, es, +f32s, +nf32s, hs, +cvals, +idx} = st
   match op:
-    case IConst{+d, val}: ra_rec(cd, 0, ra_touch(vd, ib, ivs, d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, ra_set_cval(vd, d, val, cvals), idx)
-    case IFlt{+d, _}: ra_rec(cd, 0, ra_touch(vd, ib, ivs, d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, track_f, d, f32s), nf32s, hs, cvals, idx)
-    case ICopy{+d, +s}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch(vd, ib, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, f32s)), d, f32s), ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, nf32s)), d, nf32s), ra_set_hint(vd, d, s, hs), cvals, idx)
-    case IBin{+d, +bop, +l, +r}: (+isf = Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13)); ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_rhs(vd, ib, ra_touch_w(vd, ib, ivs, l, idx, 2), r, idx, bop, cvals), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, isf), d, ra_mark_b2(vd, Bool.and(track_f, isf), l, r, f32s)), ra_mark_b(vd, Bool.and(track_f, Bool.not(isf)), d, ra_mark_b2(vd, Bool.and(track_f, Bool.not(isf)), l, r, nf32s)), ra_set_hint(vd, d, l, hs), cvals, idx))
+    case IConst{+d, val}: ra_rec(cd, 0, ra_touch(vd, bw, ivs, d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, ra_set_cval(vd, d, val, cvals), idx)
+    case IFlt{+d, _}: ra_rec(cd, 0, ra_touch(vd, bw, ivs, d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, track_f, d, f32s), nf32s, hs, ra_set_fconst(vd, d, cvals), idx)
+    case ICopy{+d, +s}: ra_rec(cd, 0, ra_touch(vd, bw, ra_touch(vd, bw, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, f32s)), d, f32s), ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, nf32s)), d, nf32s), ra_copy_hint(vd, d, s, ivs, hs), ra_clr_cval(vd, d, cvals), idx)
+    case IBin{+d, +bop, +l, +r}: (+isf = Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13)); ra_rec(cd, 0, ra_touch(vd, bw, ra_touch_rhs(vd, bw, ra_touch_w(vd, bw, ivs, l, idx, 2), r, idx, bop, cvals), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, isf), d, ra_mark_b2(vd, Bool.and(track_f, isf), l, r, f32s)), ra_mark_b(vd, Bool.and(track_f, Bool.not(isf)), d, ra_mark_b2(vd, Bool.and(track_f, Bool.not(isf)), l, r, nf32s)), ra_set_hint(vd, d, l, hs), cvals, idx))
     case IUn{+d, +uop, +s}:
-      ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_w(vd, ib, ivs, s, idx, 2), d, idx), bs, cb, nc, rb, nr, es,
+      ra_rec(cd, 0, ra_touch(vd, bw, ra_touch_w(vd, bw, ivs, s, idx, 2), d, idx), bs, cb, nc, rb, nr, es,
         ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_eq(uop, 2), Bool.or(U32.is_eq(uop, 3), U32.is_eq(uop, 5)))), s,
           ra_mark_b(vd, Bool.and(track_f, Bool.and(U32.is_ge(uop, 2), U32.is_le(uop, 4))), d, f32s)),
         ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_lt(uop, 2), U32.is_eq(uop, 4))), s,
           ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_lt(uop, 2), U32.is_eq(uop, 5))), d, nf32s)),
         ra_set_hint(vd, d, s, hs), cvals, idx)
-    case ICmp{+d, +cop, +l, +r}: (+isf = U32.is_ge(cop, 6); ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_rhs(vd, ib, ra_touch_w(vd, ib, ivs, l, idx, 2), r, idx, Bool.pick(U32, isf, 99, 0), cvals), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b2(vd, Bool.and(track_f, isf), l, r, f32s), ra_mark_b2(vd, Bool.and(track_f, Bool.not(isf)), l, r, ra_mark_b(vd, track_f, d, nf32s)), hs, cvals, idx))
-    case ICallDirect{d, cfid, args}: ra_rec(cd, Bool.pick(U32, U32.is_ge(cfid, 131072), 1, 2), ra_touch(vd, ib, ra_touch_list(vd, ib, args, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
-    case ICallClosure{+d, _, caps}: ra_rec(cd, 2, ra_touch(vd, ib, ra_touch_list(vd, ib, caps, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
-    case IApply{+d, +clo, arg}: ra_rec(cd, 2, ra_touch(vd, ib, ra_touch(vd, ib, ra_touch(vd, ib, ivs, clo, idx), arg, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, clo, nf32s), hs, cvals, idx)
-    case ICtor{+d, _, +fs}: ra_rec(cd, Bool.to_u32(ra_is_nonempty(fs)), ra_touch(vd, ib, ra_touch_list(vd, ib, fs, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
-    case ITake{+ds, +s}: ra_rec(cd, Bool.to_u32(ra_is_nonempty(ds)), ra_touch_list(vd, ib, ds, ra_touch(vd, ib, ivs, s, idx), idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, s, nf32s), hs, cvals, idx)
-    case ITag{+d, +s}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch(vd, ib, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, s, nf32s), ra_set_hint(vd, d, s, hs), cvals, idx)
-    case IKeep{d, s}: ra_rec(cd, 1, ra_touch(vd, ib, ra_touch(vd, ib, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
-    case ISink{s}: ra_rec(cd, 1, ra_touch(vd, ib, ivs, s, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
-    case IReuse{+d, +sl, _, +fs}: ra_rec(cd, Bool.to_u32(ra_is_nonempty(fs)), ra_touch(vd, ib, ra_touch(vd, ib, ra_touch_list(vd, ib, fs, ivs, idx), sl, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, sl, nf32s), hs, cvals, idx)
-    case IStatic{+d, _}: ra_rec(cd, 0, ra_touch(vd, ib, ivs, d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
-    case IArrOp{ds, aop, args}: ra_un_pair(RaVec<RaIv>, RaVec<U32>, RaScan, ra_scan_arrop(vd, ib, aop, ds, args, ivs, hs, idx), ivs1 => hs1 => ra_rec(cd, 1, ivs1, bs, cb, nc, rb, nr, es, f32s, nf32s, hs1, cvals, idx))
-    case IAlloca{+d, _}: ra_rec(cd, 0, ra_touch(vd, ib, ivs, d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
-    case ILoad{+d, +b, _}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch(vd, ib, ivs, b, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, b, nf32s), hs, cvals, idx)
-    case IStore{+b, _, v}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch(vd, ib, ivs, b, idx), v, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, b, nf32s), hs, cvals, idx)
-    case IMutField{+o, _, v}: ra_rec(cd, 1, ra_touch(vd, ib, ra_touch(vd, ib, ivs, o, idx), v, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, o, nf32s), hs, cvals, idx)
-    case ILut{+d, +iv, _, _}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch(vd, ib, ivs, iv, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, iv, nf32s), hs, cvals, idx)
+    case ICmp{+d, +cop, +l, +r}: (+isf = U32.is_ge(cop, 6); ra_rec(cd, 0, ra_touch(vd, bw, ra_touch_rhs(vd, bw, ra_touch_w(vd, bw, ivs, l, idx, 2), r, idx, Bool.pick(U32, isf, 99, 0), cvals), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b2(vd, Bool.and(track_f, isf), l, r, f32s), ra_mark_b2(vd, Bool.and(track_f, Bool.not(isf)), l, r, ra_mark_b(vd, track_f, d, nf32s)), hs, cvals, idx))
+    case ICallDirect{d, cfid, args}: ra_rec(cd, Bool.pick(U32, U32.is_ge(cfid, 131072), 1, 2), ra_touch(vd, bw, ra_touch_list(vd, bw, args, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
+    case ICallClosure{+d, _, caps}: ra_rec(cd, 2, ra_touch(vd, bw, ra_touch_list(vd, bw, caps, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
+    case IApply{+d, +clo, arg}: ra_rec(cd, 2, ra_touch(vd, bw, ra_touch(vd, bw, ra_touch(vd, bw, ivs, clo, idx), arg, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, clo, nf32s), hs, cvals, idx)
+    case ICtor{+d, _, +fs}: ra_rec(cd, Bool.to_u32(ra_is_nonempty(fs)), ra_touch(vd, bw, ra_touch_list(vd, bw, fs, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
+    case ITake{+ds, +s}: ra_rec(cd, Bool.to_u32(ra_is_nonempty(ds)), ra_touch_list(vd, bw, ds, ra_touch(vd, bw, ivs, s, idx), idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, s, nf32s), hs, cvals, idx)
+    case ITag{+d, +s}: ra_rec(cd, 0, ra_touch(vd, bw, ra_touch(vd, bw, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, s, nf32s), ra_set_hint(vd, d, s, hs), cvals, idx)
+    case IKeep{d, s}: ra_rec(cd, 1, ra_touch(vd, bw, ra_touch(vd, bw, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
+    case ISink{s}: ra_rec(cd, 1, ra_touch(vd, bw, ivs, s, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
+    case IReuse{+d, +sl, _, +fs}: ra_rec(cd, Bool.to_u32(ra_is_nonempty(fs)), ra_touch(vd, bw, ra_touch(vd, bw, ra_touch_list(vd, bw, fs, ivs, idx), sl, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, sl, nf32s), hs, cvals, idx)
+    case IStatic{+d, _}: ra_rec(cd, 0, ra_touch(vd, bw, ivs, d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
+    case IArrOp{ds, aop, args}: ra_un_pair(RaVec<RaIv>, RaVec<U32>, RaScan, ra_scan_arrop(vd, bw, aop, ds, args, ivs, hs, idx), ivs1 => hs1 => ra_rec(cd, 1, ivs1, bs, cb, nc, rb, nr, es, f32s, nf32s, hs1, cvals, idx))
+    case IAlloca{+d, _}: ra_rec(cd, 0, ra_touch(vd, bw, ivs, d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
+    case ILoad{+d, +b, _}: ra_rec(cd, 0, ra_touch(vd, bw, ra_touch(vd, bw, ivs, b, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, b, nf32s), hs, cvals, idx)
+    case IStore{+b, _, v}: ra_rec(cd, 0, ra_touch(vd, bw, ra_touch(vd, bw, ivs, b, idx), v, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, b, nf32s), hs, cvals, idx)
+    case IMutField{+o, _, v}: ra_rec(cd, 1, ra_touch(vd, bw, ra_touch(vd, bw, ivs, o, idx), v, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, o, nf32s), hs, cvals, idx)
+    case ILut{+d, +iv, _, _}: ra_rec(cd, 0, ra_touch(vd, bw, ra_touch(vd, bw, ivs, iv, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b2(vd, track_f, d, iv, nf32s), hs, cvals, idx)
     case IFail{_}: ra_rec(cd, 2, ivs, bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
-def ra_scan_ops(+vd: Nat, +cd: Nat, +track_f: Bool, +ib: U32, ops: List<&2, IrOp>, st: RaScan) -> RaScan:
+def ra_scan_ops(+vd: Nat, +cd: Nat, +track_f: Bool, +bw: U32, ops: List<&2, IrOp>, st: RaScan) -> RaScan:
   match ops:
     case Nil{}: st
-    case Con{op, t}: ra_scan_ops(vd, cd, track_f, ib, t, ra_scan_op(vd, cd, track_f, ib, st, op))
+    case Con{op, t}: ra_scan_ops(vd, cd, track_f, bw, t, ra_scan_op(vd, cd, track_f, bw, st, op))
 def ra_check_edge(bs: RaVec<U32>, tgt: U32, idx: U32, is_tail: Bool, +es: List<&2, RaEdge>) -> List<&2, RaEdge>: (+s1 = ra_vec_get(U32, 8n, 0, tgt, bs); Bool.pick(List<&2, RaEdge>, U32.is_zero(s1), es, Con{RaEdge{U32.sub(s1, 1), idx, is_tail}, es}))
 def ra_check_arms(+bs: RaVec<U32>, arms: List<&2, IrSwitchArm>, +idx: U32, es: List<&2, RaEdge>) -> List<&2, RaEdge>:
   match arms:
     case Nil{}: es
     case Con{IrArm{_, tgt}, t}: ra_check_arms(bs, t, idx, ra_check_edge(bs, tgt, idx, False{}, es))
-def ra_scan_term(+vd: Nat, cd: Nat, track_f: Bool, fn_fid: U32, st: RaScan, term: IrTerm) -> RaScan:
+def ra_scan_term(+vd: Nat, cd: Nat, track_f: Bool, fn_fid: U32, +bw: U32, st: RaScan, term: IrTerm) -> RaScan:
   RaScan{ivs, +bs, cb, nc, rb, nr, +es, f32s, nf32s, +hs, cvals, +idx} = st
   match term:
     case TJmp{tgt}: ra_rec(cd, 0, ivs, bs, cb, nc, rb, nr, ra_check_edge(bs, tgt, idx, False{}, es), f32s, nf32s, hs, cvals, idx)
-    case TBr{+c, tb, eb}: ra_rec(cd, 0, ra_touch_w(vd, 1, ivs, c, idx, 2), bs, cb, nc, rb, nr, ra_check_edge(bs, eb, idx, False{}, ra_check_edge(bs, tb, idx, False{}, es)), f32s, ra_mark_b(vd, track_f, c, nf32s), hs, cvals, idx)
-    case TSwitch{+sc, arms, db}: ra_rec(cd, 0, ra_touch_w(vd, 1, ivs, sc, idx, 2), bs, cb, nc, rb, nr, ra_check_edge(bs, db, idx, False{}, ra_check_arms(bs, arms, idx, es)), f32s, ra_mark_b(vd, track_f, sc, nf32s), hs, cvals, idx)
-    case TRet{v}: ra_rec(cd, 0, ra_touch(vd, 0, ivs, v, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
-    case TTailCall{fid, +args}: (+same = U32.is_eq(fid, fn_fid); ra_rec(cd, Bool.pick(U32, U32.is_gt(b5k_list_len(U32, args), 32), 2, 0), ra_touch_tail(vd, same, hs, args, 0, ivs, idx), bs, cb, nc, rb, nr, Bool.pick(List<&2, RaEdge>, same, ra_check_edge(bs, 0, idx, True{}, es), es), f32s, nf32s, ra_tail_hints(same, vd, args, 0, hs), cvals, idx))
+    case TBr{+c, tb, eb}: ra_rec(cd, 0, ra_touch_w(vd, bw, ivs, c, idx, 2), bs, cb, nc, rb, nr, ra_check_edge(bs, eb, idx, False{}, ra_check_edge(bs, tb, idx, False{}, es)), f32s, ra_mark_b(vd, track_f, c, nf32s), hs, cvals, idx)
+    case TSwitch{+sc, arms, db}: ra_rec(cd, 0, ra_touch_w(vd, bw, ivs, sc, idx, 2), bs, cb, nc, rb, nr, ra_check_edge(bs, db, idx, False{}, ra_check_arms(bs, arms, idx, es)), f32s, ra_mark_b(vd, track_f, sc, nf32s), hs, cvals, idx)
+    case TRet{v}: ra_rec(cd, 0, ra_touch(vd, 1, ivs, v, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
+    case TTailCall{fid, +args}:
+      +same = U32.is_eq(fid, fn_fid)
+      +hs1 = ra_tail_hints(same, vd, args, 0, hs)
+      +ivs1 = ra_touch_tail(vd, bw, same, hs1, args, 0, ivs, idx)
+      ra_rec(cd, Bool.pick(U32, U32.is_gt(b5k_list_len(U32, args), 32), 2, 0), ivs1, bs, cb, nc, rb, nr,
+        Bool.pick(List<&2, RaEdge>, same, ra_check_edge(bs, 0, idx, True{}, es), es), f32s, nf32s, hs1, cvals, idx)
     case TFail{_}: ra_rec(cd, 2, ivs, bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
-def ra_scan_blks(+vd: Nat, +cd: Nat, +track_f: Bool, +fn_fid: U32, blks: List<&2, IrBlock>, st: RaScan) -> RaScan:
+# O(B + E) Per-Block Loop Nesting Depth (Difference Array, Deduplicated per Header)
+type RaLoopScan is Data:
+  RaLoopScan{b_ord: RaVec<U32>, max_be: RaVec<U32>, hdrs: List<&2, U32>}
+type RaLoopDiff is Data:
+  RaLoopDiff{inc: RaVec<U32>, dec: RaVec<U32>, has_loop: Bool}
+def ra_loop_mark_edge(+tgt: U32, +ord: U32, st: RaLoopScan) -> RaLoopScan:
+  RaLoopScan{+b_ord, +max_be, +hdrs} = st
+  +s1 = ra_vec_get(U32, 8n, 0, tgt, b_ord)
+  opt_if(RaLoopScan, U32.is_zero(s1), _ => RaLoopScan{b_ord, max_be, hdrs},
+    _ => +ls = U32.sub(s1, 1);
+      +prev = ra_vec_get(U32, 8n, 0, ls, max_be);
+      +be1 = U32.add(ord, 1);
+      +nmax = Bool.pick(U32, U32.is_gt(be1, prev), be1, prev);
+      RaLoopScan{b_ord, ra_vec_set(U32, 8n, ls, nmax, max_be),
+        Bool.pick(List<&2, U32>, U32.is_zero(prev), Con{ls, hdrs}, hdrs)})
+def ra_loop_mark_arms(arms: List<&2, IrSwitchArm>, +ord: U32, st: RaLoopScan) -> RaLoopScan:
+  match arms:
+    case Nil{}: st
+    case Con{IrArm{_, tgt}, t}: ra_loop_mark_arms(t, ord, ra_loop_mark_edge(tgt, ord, st))
+def ra_loop_scan_term(fn_fid: U32, +ord: U32, term: IrTerm, +st: RaLoopScan) -> RaLoopScan:
+  match term:
+    case TJmp{tgt}: ra_loop_mark_edge(tgt, ord, st)
+    case TBr{_, tb, eb}: ra_loop_mark_edge(eb, ord, ra_loop_mark_edge(tb, ord, st))
+    case TSwitch{_, arms, db}: ra_loop_mark_edge(db, ord, ra_loop_mark_arms(arms, ord, st))
+    case TTailCall{fid, _}: opt_if(RaLoopScan, U32.is_eq(fid, fn_fid), _ => ra_loop_mark_edge(0, ord, st), _ => st)
+    case _: st
+def ra_loop_scan_blks(+fn_fid: U32, blks: List<&2, IrBlock>, +ord: U32, st: RaLoopScan) -> RaLoopScan:
   match blks st:
     case Nil{} _: st
-    case Con{IrBlock{bid, ops, +term}, t} RaScan{ivs, bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, +idx}: (+tt = opt_term_tag(term); ra_scan_blks(vd, cd, track_f, fn_fid, t, ra_scan_term(vd, cd, track_f, fn_fid, ra_scan_ops(vd, cd, track_f, Bool.pick(U32, Bool.or(U32.is_eq(tt, 2), U32.is_eq(tt, 5)), 0, 1), ops, RaScan{ivs, ra_vec_set(U32, 8n, bid, U32.add(idx, 1), bs), cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx}), term)))
-# Loop Back-Edge Extension & 8x Loop-Depth Weighting
+    case Con{IrBlock{bid, _, term}, t} RaLoopScan{b_ord, max_be, hdrs}:
+      ra_loop_scan_blks(fn_fid, t, U32.add(ord, 1),
+        ra_loop_scan_term(fn_fid, ord, term, RaLoopScan{ra_vec_set(U32, 8n, bid, U32.add(ord, 1), b_ord), max_be, hdrs}))
+def ra_loop_build_diff(hdrs: List<&2, U32>, +max_be: RaVec<U32>, +inc: RaVec<U32>, +dec: RaVec<U32>) -> RaLoopDiff:
+  match hdrs:
+    case Nil{}: RaLoopDiff{inc, dec, True{}}
+    case Con{+ls, t}:
+      +be_next = ra_vec_get(U32, 8n, 1, ls, max_be)
+      +inc1 = ra_vec_set(U32, 8n, ls, U32.add(ra_vec_get(U32, 8n, 0, ls, inc), 1), inc)
+      +dec1 = ra_vec_set(U32, 8n, be_next, U32.add(ra_vec_get(U32, 8n, 0, be_next, dec), 1), dec)
+      ra_loop_build_diff(t, max_be, inc1, dec1)
+def ra_find_loops_k(sc: RaLoopScan) -> RaLoopDiff:
+  RaLoopScan{_, max_be, hdrs} = sc
+  match hdrs:
+    case Nil{}: RaLoopDiff{RVEmpty{}, RVEmpty{}, False{}}
+    case Con{h, t}: ra_loop_build_diff(Con{h, t}, max_be, RVEmpty{}, RVEmpty{})
+def ra_find_loops(fn_fid: U32, blks: List<&2, IrBlock>) -> RaLoopDiff:
+  ra_find_loops_k(ra_loop_scan_blks(fn_fid, blks, 0, RaLoopScan{RVEmpty{}, RVEmpty{}, Nil{}}))
+def ra_depth_w(+d: U32) -> U32: U32.shln(1, U32.to_nat(U32.mul(U32.min(d, 4), 4)))
+def ra_loop_step_dep(ld: RaLoopDiff, +ord: U32, +dep: U32) -> U32:
+  RaLoopDiff{linc, ldec, has_l} = ld
+  opt_if(U32, has_l,
+    _ => U32.sub(U32.add(dep, ra_vec_get(U32, 8n, 0, ord, linc)), ra_vec_get(U32, 8n, 0, ord, ldec)),
+    _ => 0)
+def ra_scan_blks(blks: List<&2, IrBlock>, +vd: Nat, +cd: Nat, +track_f: Bool, +fn_fid: U32, +ld: RaLoopDiff, +ord: U32, +dep: U32, st: RaScan) -> RaScan:
+  match blks st:
+    case Nil{} _: st
+    case Con{IrBlock{bid, ops, +term}, t} RaScan{ivs, bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, +idx}:
+      +dep1 = ra_loop_step_dep(ld, ord, dep)
+      +tt = opt_term_tag(term)
+      +is_exit = Bool.or(U32.is_eq(tt, 2), U32.is_eq(tt, 5))
+      +bw = Bool.pick(U32, is_exit, 1, ra_depth_w(dep1))
+      st0: RaScan = RaScan{ivs, ra_vec_set(U32, 8n, bid, U32.add(idx, 1), bs), cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx}
+      st1 = ra_scan_term(vd, cd, track_f, fn_fid, bw, ra_scan_ops(vd, cd, track_f, bw, ops, st0), term)
+      ra_scan_blks(t, vd, cd, track_f, fn_fid, ld, U32.add(ord, 1), dep1, st1)
+# Loop Back-Edge Extension & Density-Normalized Loop-Weighted Spill Cost
 def ra_ext_end(+arity: U32, es: List<&2, RaEdge>, iv: RaIv) -> RaIv:
   match es iv:
     case Nil{} _: iv
@@ -127,18 +220,11 @@ def ra_ext_end_all(+arity: U32, es: List<&2, RaEdge>, iv: RaIv) -> RaIv:
     case Nil{}: iv
     case Con{e1, Nil{}}: ra_ext_end(arity, Con{e1, Nil{}}, iv)
     case Con{+e1, Con{+e2, +t}}: ra_ext_end(arity, Con{e1, Con{e2, t}}, ra_ext_end(arity, Con{e1, Con{e2, t}}, iv))
-def ra_weight_edges(es: List<&2, RaEdge>, iv: RaIv) -> RaIv:
-  match es iv:
-    case Nil{} _: iv
-    case Con{RaEdge{+ls, +be, _}, t} RaIv{v, +s, +e, +u, +lu, seen}:
-      +hot = U32.is_gt(lu, 0)
-      u_span = Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_lt(s, ls), Bool.and(U32.is_gt(e, be), U32.is_gt(u, 2)))),
-        U32.add(2, U32.mul(U32.min(U32.sub(u, 2), 1000000), 8)), u)
-      ra_weight_edges(t,
-        RaIv{v, s, e,
-          Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_lt(s, ls), Bool.and(U32.is_ge(e, ls), U32.is_le(e, be)))), U32.mul(U32.min(u, 1000000), 12),
-            Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_ge(s, ls), U32.is_le(e, be))), U32.mul(U32.min(u, 1000000), 8), u_span)),
-          lu, seen})
+def ra_score_iv(+cval: U32, iv: RaIv) -> RaIv:
+  RaIv{v, s, e, +u, lu, sn} = iv
+  +sc = Bool.pick(U32, Bool.or(U32.is_eq(cval, 1), U32.is_eq(cval, 2)), 1,
+    Bool.pick(U32, U32.is_eq(cval, 3), 2, U32.max(u, 3)))
+  RaIv{v, s, e, sc, lu, sn}
 type RaParts is Data:
   RaParts{cross: List<&2, RaIv>, xmm_nc: List<&2, RaIv>, gpr_nc: List<&2, RaIv>}
 def ra_iv_is_leaf(+cd: Nat, no_lf: Bool, +s: U32, +e: U32, +cb: RaVec<U32>) -> Bool: opt_if(Bool, no_lf, _ => False{}, _ => Bool.and(U32.is_gt(s, 0), Bool.and(U32.is_lt(U32.add(e, 1), 65536), U32.is_eq(ra_vec_get(U32, cd, 0, U32.add(e, 1), cb), ra_vec_get(U32, cd, 0, s, cb)))))
@@ -147,10 +233,14 @@ def ra_add_part_go(+cd: Nat, chk_rb: Bool, is_f: Bool, +cb: RaVec<U32>, +rb: RaV
   +s1 = U32.add(s2, 1)
   +iv3: RaIv = RaIv{v2, s2, e2, u2, lu2, sn2}
   Bool.pick(RaParts, U32.is_gt(ra_vec_get(U32, cd, 0, e2, cb), ra_vec_get(U32, cd, 0, s1, cb)), RaParts{Con{iv3, cr}, xm, nc}, Bool.pick(RaParts, Bool.and(is_f, Bool.or(Bool.not(chk_rb), Bool.not(U32.is_gt(ra_vec_get(U32, cd, 0, e2, rb), ra_vec_get(U32, cd, 0, s1, rb))))), RaParts{cr, Con{iv3, xm}, nc}, RaParts{cr, xm, Con{iv3, nc}}))
-def ra_add_part(+cd: Nat, chk_rb: Bool, +arity: U32, iv: RaIv, +is_f: Bool, cval: U32, +cb: RaVec<U32>, +rb: RaVec<U32>, +es: List<&2, RaEdge>, pts: RaParts) -> RaParts:
+def ra_add_part(+cd: Nat, chk_rb: Bool, +arity: U32, iv: RaIv, +is_f: Bool, +cval: U32, +cb: RaVec<U32>, +rb: RaVec<U32>, +es: List<&2, RaEdge>, pts: RaParts) -> RaParts:
   match iv pts:
     case RaIv{_, _, _, _, _, False{}} _: pts
-    case RaIv{v, +s, +e, u, lu, True{}} RaParts{+cr, +xm, +nc}: opt_if(RaParts, Bool.and(U32.is_eq(s, e), U32.is_ne(cval, 0)), _ => RaParts{cr, xm, nc}, _ => ra_add_part_go(cd, chk_rb, is_f, cb, rb, ra_weight_edges(es, ra_ext_end_all(arity, es, RaIv{v, s, e, u, lu, True{}})), cr, xm, nc))
+    case RaIv{v, +s, +e, u, lu, True{}} RaParts{+cr, +xm, +nc}:
+      +skip_c = Bool.and(U32.is_eq(s, e), Bool.or(U32.is_eq(cval, 1), U32.is_eq(cval, 2)))
+      opt_if(RaParts, skip_c, _ => RaParts{cr, xm, nc},
+        _ => ra_add_part_go(cd, chk_rb, is_f, cb, rb,
+          ra_score_iv(cval, ra_ext_end_all(arity, es, RaIv{v, s, e, u, lu, True{}})), cr, xm, nc))
 def ra_collect_ivs(+vd: Nat, +cd: Nat, +chk_rb: Bool, +track_f: Bool, +arity: U32, n: Nat, +v: U32, +ivs: RaVec<RaIv>, +cvals: RaVec<U32>, +cb: RaVec<U32>, +rb: RaVec<U32>, +es: List<&2, RaEdge>, +f32s: RaVec<Bool>, +nf32s: RaVec<Bool>, pts: RaParts) -> RaParts:
   match n:
     case 0n: pts
@@ -295,8 +385,9 @@ def ra_assign_nc_leaf(+can_ce: Bool, +no_lf: Bool, +vd: Nat, +cd: Nat, +hints: R
 type RaXmmSt is Data:
   RaXmmSt{rmap: RaVec<U32>, pool: List<&2, RaSlot>, over: List<&2, RaIv>}
 def ra_xmm_evict(+vd: Nat, mn: RaMin, +v: U32, +s: U32, +e: U32, +w: U32, +rm: RaVec<U32>, +xp2: List<&2, RaSlot>, +ov: List<&2, RaIv>) -> RaXmmSt:
-  RaMin{found, +mr, +mvid, ms, +mw, mle} = mn
-  opt_if(RaXmmSt, Bool.and(found, U32.is_gt(w, mw)), _ => RaXmmSt{ra_vec_set(U32, vd, v, mr, ra_vec_set(U32, vd, mvid, 0, rm)), ra_replace_slot(xp2, mr, v, s, e, w), Con{RaIv{mvid, ms, mle, mw, 1, True{}}, ov}}, _ => RaXmmSt{rm, xp2, Con{RaIv{v, s, e, w, 1, True{}}, ov}})
+  RaMin{found, +mr, +mvid, ms, +mw, +mle} = mn
+  +do_ev = Bool.and(found, Bool.or(U32.is_gt(w, mw), Bool.and(U32.is_eq(w, mw), U32.is_gt(mle, e))))
+  opt_if(RaXmmSt, do_ev, _ => RaXmmSt{ra_vec_set(U32, vd, v, mr, ra_vec_set(U32, vd, mvid, 0, rm)), ra_replace_slot(xp2, mr, v, s, e, w), Con{RaIv{mvid, ms, mle, mw, 1, True{}}, ov}}, _ => RaXmmSt{rm, xp2, Con{RaIv{v, s, e, w, 1, True{}}, ov}})
 def ra_assign_xmm_ov(+vd: Nat, +hints: RaVec<U32>, xs: List<&2, RaIv>, st: RaXmmSt) -> RaXmmSt:
   match xs st:
     case Nil{} _: st
@@ -339,13 +430,15 @@ def b5k_ra_scan(+vd: Nat, +cd: Nat, hf: Bool, +arity: U32, tot: U32, +info: U32,
   +rb1 = ra_vec_set_if(U32, cd, Bool.not(no_rt), idx, nr, rb)
   b5k_ra_parts(vd, cd, hints, no_rt, Bool.and(can_ce, U32.is_ne(U32.and(info, 1), 0)), can_ce, arity, rb1, ra_collect_ivs(vd, cd, U32.is_ne(U32.and(info, 4), 0), hf, arity, U32.to_nat(tot), 0, ivs, cvals, ra_vec_set_if(U32, cd, U32.is_ne(nc, 0), idx, nc, cb), rb1, es, f32s, nf32s, RaParts{Nil{}, Nil{}, Nil{}}))
 def b5k_regalloc(fn: IrFn) -> RegAllocRes:
-  IrFn{fid, _, +arity, +nregs, _, _, _, +blocks} = fn
+  IrFn{+fid, _, +arity, +nregs, _, _, _, +blocks} = fn
   +info = ra_blks_info_walk(blocks, Nil{}, 16)
   +hf = U32.is_ne(U32.and(info, 2), 0)
   +tot = U32.max(nregs, arity)
   +vd = ra_vd_of(tot)
   +cd = ra_cd_of(U32.add(U32.shrn(info, 3n), 2))
-  b5k_ra_scan(vd, cd, hf, arity, tot, info, ra_scan_blks(vd, cd, hf, fid, blocks, RaScan{ra_init_params(vd, U32.to_nat(arity), 0, RVEmpty{}), RVEmpty{}, RVEmpty{}, 0, RVEmpty{}, 0, Nil{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 1}))
+  ld = ra_find_loops(fid, blocks)
+  sc0: RaScan = RaScan{ra_init_params(vd, U32.to_nat(arity), 0, RVEmpty{}), RVEmpty{}, RVEmpty{}, 0, RVEmpty{}, 0, Nil{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 1}
+  b5k_ra_scan(vd, cd, hf, arity, tot, info, ra_scan_blks(blocks, vd, cd, hf, fid, ld, 0, 0, sc0))
 def ra_spill_list(+vd: Nat, xs: List<&2, RaIv>, ev: RaEvictRes) -> RegAllocRes:
   match xs ev:
     case Nil{} RaEvictRes{rm, _, RaSpills{c, _, _}}: RegAllocRes{rm, vd, Nil{}, c}
@@ -366,11 +459,13 @@ def b5k_ra_v4_scan(+vd: Nat, cd: Nat, arity: U32, tot: U32, sc: RaScan) -> RegAl
   RaScan{ivs, _, cb, _, rb, _, es, f32s, nf32s, +hints, cvals, _} = sc
   b5k_ra_v4_parts(vd, hints, ra_collect_ivs(vd, cd, True{}, True{}, arity, U32.to_nat(tot), 0, ivs, cvals, cb, rb, es, f32s, nf32s, RaParts{Nil{}, Nil{}, Nil{}}))
 def b5k_regalloc_v4(fn: IrFn) -> RegAllocRes:
-  IrFn{fid, _, +arity, +nregs, _, _, _, +blocks} = fn
+  IrFn{+fid, _, +arity, +nregs, _, _, _, +blocks} = fn
   +tot = U32.max(nregs, arity)
   +vd = ra_vd_of(tot)
   +cd = ra_cd_of(U32.add(U32.shrn(ra_blks_info_walk(blocks, Nil{}, 16), 3n), 2))
-  b5k_ra_v4_scan(vd, cd, arity, tot, ra_scan_blks(vd, cd, True{}, fid, blocks, RaScan{ra_init_params(vd, U32.to_nat(U32.sub(arity, 1)), 1, RVEmpty{}), RVEmpty{}, RVEmpty{}, 0, RVEmpty{}, 0, Nil{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 1}))
+  ld = ra_find_loops(fid, blocks)
+  sc0: RaScan = RaScan{ra_init_params(vd, U32.to_nat(U32.sub(arity, 1)), 1, RVEmpty{}), RVEmpty{}, RVEmpty{}, 0, RVEmpty{}, 0, Nil{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 1}
+  b5k_ra_v4_scan(vd, cd, arity, tot, ra_scan_blks(blocks, vd, cd, True{}, fid, ld, 0, 0, sc0))
 # Part 2: Typed X64Inst Peephole Optimizer (Short-Circuiting)
 def peep_is_caller_scratch(+r: U32) -> Bool: Bool.or(Bool.or(U32.is_eq(r, 6), U32.is_eq(r, 7)), Bool.and(U32.is_ge(r, 8), U32.is_le(r, 11)))
 def peep_reg_use(+r: U32, inst: X64Inst) -> U32:

@@ -164,7 +164,7 @@ def main() -> int:
         return 0
 
     assembled, total_loc, counts = assemble(args.out_dir, modules)
-    total_bytes = sum((SRC_DIR / m).stat().st_size for m in modules)
+    total_bytes = sum((B5K_DIR / m).stat().st_size for m in modules)
     breakdown = ", ".join(f"{n}:{c}" for n, c in counts)
     print(f"[assemble] {assembled} ({total_loc} LOC, {total_bytes}/{MAX_BYTES} B: {breakdown})", flush=True)
     if total_bytes > MAX_BYTES:

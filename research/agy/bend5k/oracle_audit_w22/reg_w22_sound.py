@@ -114,6 +114,119 @@ def main() -> IO(Unit):
 """,
         0, "44\n",
     ),
+    # Wave-26 regressions: x64_emit_ops_cmov trailing ICmp fallback dst typo (cond vs cd, lines 1303 & 1312)
+    (
+        "w26_cmov_trailing_icmp_1303",
+        """import Base
+def pick_bool(c: Bool, t: Bool, e: Bool) -> Bool:
+  match c:
+    case True{}: t
+    case False{}: e
+def loop(+n: Nat, +x: U32, +acc: U32) -> U32:
+  match n:
+    case 0n: acc
+    case 1n+p:
+      +c = U32.is_ne(U32.and(x, 1), 0)
+      +tv = U32.is_ne(U32.and(x, 2), 0)
+      +ev = U32.is_lt(U32.and(x, 7), 4)
+      +r = pick_bool(c, tv, ev)
+      +acc1 = U32.add(U32.add(U32.mul(acc, 5), Bool.pick(U32, r, 1, 2)), Bool.pick(U32, ev, 3, 4))
+      loop(p, U32.add(x, 1), acc1)
+def main() -> IO(Unit):
+  IO.print(U32.show(loop(16n, 0, 0)))
+""",
+        0, "4194083904\n",
+    ),
+    (
+        "w26_cmov_double_icmp_1312",
+        """import Base
+def pick_bool(c: Bool, t: Bool, e: Bool) -> Bool:
+  match c:
+    case True{}: t
+    case False{}: e
+def bnot(a: Bool) -> Bool:
+  match a:
+    case True{}: False{}
+    case False{}: True{}
+def loop(+n: Nat, +x: U32, +acc: U32) -> U32:
+  match n:
+    case 0n: acc
+    case 1n+p:
+      +c = U32.is_ne(U32.and(x, 1), 0)
+      +tv = U32.is_ne(U32.and(x, 2), 0)
+      +ev = bnot(U32.is_lt(U32.and(x, 7), 4))
+      +r = pick_bool(c, tv, ev)
+      +acc1 = U32.add(U32.add(U32.mul(acc, 5), Bool.pick(U32, r, 1, 2)), Bool.pick(U32, ev, 3, 4))
+      loop(p, U32.add(x, 1), acc1)
+def main() -> IO(Unit):
+  IO.print(U32.show(loop(16n, 0, 0)))
+""",
+        0, "892318336\n",
+    ),
+    (
+        "w26_cmov_f32_icmp_and_bool",
+        """import Base
+def pick_bool(c: Bool, t: Bool, e: Bool) -> Bool:
+  match c:
+    case True{}: t
+    case False{}: e
+def loop(+n: Nat, +x: U32, +fx: F32, +acc: U32) -> U32:
+  match n:
+    case 0n: acc
+    case 1n+p:
+      +c = U32.is_ne(U32.and(x, 1), 0)
+      +tv = U32.is_ne(U32.and(x, 2), 0)
+      +ev = F32.is_lt(fx, 5.5)
+      +r = pick_bool(c, tv, ev)
+      +acc1 = U32.add(U32.mul(acc, 3), Bool.pick(U32, r, 1, 2))
+      loop(p, U32.add(x, 1), F32.add(fx, 1.0), acc1)
+def main() -> IO(Unit):
+  IO.print(U32.show(loop(16n, 0, 0.0, 0)))
+""",
+        0, "26388259\n",
+    ),
+    (
+        "w26_mont64_modul64_loop_bool_or",
+        """import Base
+def bool_or(a: Bool, b: Bool) -> Bool:
+  match a:
+    case True{}: True{}
+    case False{}: b
+def bool_not(a: Bool) -> Bool:
+  match a:
+    case True{}: False{}
+    case False{}: True{}
+def lt_eq(eqh: Bool, +alo: U32, +blo: U32) -> Bool:
+  match eqh:
+    case True{}: U32.is_lt(alo, blo)
+    case False{}: False{}
+def lt_go(lth: Bool, +ahi: U32, +alo: U32, +bhi: U32, +blo: U32) -> Bool:
+  match lth:
+    case True{}: True{}
+    case False{}: lt_eq(U32.is_eq(ahi, bhi), alo, blo)
+def u64_ge(+ahi: U32, +alo: U32, +bhi: U32, +blo: U32) -> Bool:
+  bool_not(lt_go(U32.is_lt(ahi, bhi), ahi, alo, bhi, blo))
+def loop(+rem: Nat, +a: U32, +b: U32, +c: U32, +d: U32) -> U32:
+  match rem:
+    case 0n: U32.xor(U32.xor(a, b), U32.xor(c, d))
+    case 1n+p:
+      +t = U32.is_ne(U32.shrn(a, 31n), 0)
+      +na = U32.shln(a, 1n)
+      +nb = U32.add(b, 3)
+      +nc = U32.add(c, 5)
+      +nd = U32.add(d, 7)
+      +g = u64_ge(na, nb, 4000000000, 100)
+      +do_sub = bool_or(t, g)
+      +fa = Bool.pick(U32, do_sub, U32.sub(na, 4000000000), na)
+      +fb = Bool.pick(U32, do_sub, U32.sub(nb, 100), nb)
+      +fc = Bool.pick(U32, do_sub, U32.add(nc, 1), nc)
+      +fd = Bool.pick(U32, do_sub, U32.add(nd, 1), nd)
+      loop(p, fa, fb, fc, fd)
+def main() -> IO(Unit):
+  IO.print(U32.show(loop(32n, 88684321, 2267250671, 1, 2)))
+""",
+        0, "201031020\n",
+    ),
 ]
 
 REPRO_CASES: list[tuple[str, int, str]] = [

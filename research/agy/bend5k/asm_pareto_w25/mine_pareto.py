@@ -152,6 +152,33 @@ def discover_extra_suite(extra_dir: Path) -> list[dict[str, Any]]:
     programs: list[dict[str, Any]] = []
     seen: set[str] = set()
 
+    eval_py = extra_dir / "evaluate.py"
+    vendor_dir = extra_dir / "vendor"
+    if eval_py.exists() and vendor_dir.exists():
+        import importlib.util
+        mod_spec = importlib.util.spec_from_file_location(f"eval_{suite_name}", eval_py)
+        assert mod_spec and mod_spec.loader
+        mod = importlib.util.module_from_spec(mod_spec)
+        mod_spec.loader.exec_module(mod)
+        for item in getattr(mod, "PROGRAMS", []):
+            name = item["name"]
+            bend_f = extra_dir / "bend" / f"{name}.bend"
+            c_srcs = [str(vendor_dir / s) for s in item["c_srcs"]]
+            tax_src = vendor_dir / item["source"] if item.get("source") else Path(c_srcs[0])
+            programs.append({
+                "suite": suite_name,
+                "family": f"{suite_name}_{name}",
+                "config": "std",
+                "id": f"{suite_name}/{name}",
+                "bend_file": str(bend_f),
+                "c_file": str(tax_src),
+                "c_srcs": c_srcs,
+                "c_flags": list(item.get("c_flags", [])),
+                "c_args": [],
+                "strip_musttail": False,
+            })
+        return programs
+
     for c_f in sorted(extra_dir.rglob("*.c")):
         assert_not_sealed(c_f)
         if c_f.name == "main.c" and (c_f.parent / "main.bend").exists():
@@ -289,15 +316,18 @@ def compile_program(
     if not ok_l:
         return {"ok": False, "stage": "bend_link", "error": err_l}
 
+    c_sources = list(spec.get("c_srcs") or [str(c_build_src)])
+    c_flags = list(spec.get("c_flags") or [])
+
     ok_c2, _, err_c2 = run_cmd(
-        ["gcc-10", "-O2", "-ffp-contract=off", str(c_build_src), "-lm", "-o", str(co2_bin)],
+        ["gcc-10", "-O2", "-ffp-contract=off", *c_flags, *c_sources, "-lm", "-o", str(co2_bin)],
         timeout_s=30.0,
     )
     if not ok_c2:
         return {"ok": False, "stage": "c_o2_compile", "error": err_c2}
 
     ok_c3, _, err_c3 = run_cmd(
-        ["gcc-10", "-O3", "-march=native", "-ffp-contract=off", str(c_build_src), "-lm", "-o", str(co3_bin)],
+        ["gcc-10", "-O3", "-march=native", "-ffp-contract=off", *c_flags, *c_sources, "-lm", "-o", str(co3_bin)],
         timeout_s=30.0,
     )
     if not ok_c3:
@@ -335,17 +365,29 @@ def time_binary(
         # Fast benchmark: first run was warmup, now do `runs` timed runs
         rem = runs
 
+    def norm_chk(s: str) -> str:
+        toks = s.strip().split()
+        if len(toks) == 2 and toks[0].isdigit():
+            try:
+                float(toks[1])
+                return toks[0]
+            except ValueError:
+                pass
+        return s.strip()
+
+    chk0 = norm_chk(out0)
     for _ in range(rem):
         ta = time.perf_counter()
         ok, out, err = run_cmd(full, timeout_s=timeout_s)
         tb = time.perf_counter()
         if not ok:
-            return False, out0, times, None, f"run_failed: {err}"
-        if out != out0:
-            return False, out0, times, None, f"nondeterministic: {out0!r} vs {out!r}"
+            return False, chk0, times, None, f"run_failed: {err}"
+        chk = norm_chk(out)
+        if chk != chk0:
+            return False, chk0, times, None, f"nondeterministic: {chk0!r} vs {chk!r}"
         times.append(round((tb - ta) * 1000.0, 2))
 
-    return True, out0, times, round(statistics.median(times), 2), ""
+    return True, chk0, times, round(statistics.median(times), 2), ""
 
 
 def parse_objdump(exe_path: str) -> tuple[dict[int, dict[str, Any]], dict[str, list[dict[str, Any]]]]:

@@ -1,0 +1,70 @@
+{
+  "corpus": "external_c_train_w25",
+  "purpose": "20-program disjoint external C training/mining corpus (5 strata x 4 programs) for bend5k ASM mining",
+  "zero_overlap_with": [
+    "research/agy/bend5k/external_c_oracle_w24/bend/",
+    "bench/runtime/",
+    "research/agy/bend5k/eval_split_w20/",
+    "research/agy/bend5k/eval_split_w21/",
+    "research/agy/bend5k/eval_split_w22/",
+    "research/agy/bend5k/eval_split_w23/"
+  ],
+  "sources": [
+    {
+      "name": "embench-iot",
+      "url": "https://github.com/embench/embench-iot",
+      "commit": "09c2ed8c3b7008c95d08b038de4a3f6dc103ed70",
+      "license": "GPL-3.0-or-later / Apache-2.0 (depthconv) / MIT-like (sglib)",
+      "vendor_path": "vendor/embench-iot",
+      "programs": [
+        "s1_embench_aha_mont64",
+        "s3_embench_ud",
+        "s3_embench_sglib_qsort",
+        "s4_embench_sglib_heap",
+        "s4_embench_sglib_hash",
+        "s4_embench_sglib_queue",
+        "s5_embench_depthconv",
+        "s5_embench_qrduino_rs"
+      ]
+    },
+    {
+      "name": "PolyBenchC-4.2.1",
+      "url": "https://github.com/MatthiasJReisinger/PolyBenchC-4.2.1",
+      "commit": "3e872547cef7e5c9909422ef1e6af03cf4e56072",
+      "license": "BSD / Ohio State University (see vendor/PolyBenchC-4.2.1/LICENSE.txt)",
+      "vendor_path": "vendor/PolyBenchC-4.2.1",
+      "programs": [
+        "s2_polybench_2mm",
+        "s2_polybench_mvt",
+        "s2_polybench_fdtd2d",
+        "s2_polybench_lu",
+        "s3_polybench_syr2k",
+        "s3_polybench_trmm"
+      ]
+    },
+    {
+      "name": "crypto-algorithms",
+      "url": "https://github.com/B-Con/crypto-algorithms",
+      "commit": "cfbde48414baacf51fc7c74f275190881f037d32",
+      "license": "Public Domain (see vendor/crypto-algorithms/README.md)",
+      "vendor_path": "vendor/crypto-algorithms",
+      "programs": [
+        "s1_crypto_sha1",
+        "s1_crypto_blowfish",
+        "s1_crypto_arcfour",
+        "s4_crypto_md2",
+        "s5_crypto_md5"
+      ]
+    },
+    {
+      "name": "lz4",
+      "url": "https://github.com/lz4/lz4",
+      "commit": "00bf3522fdb94a9d0e69c1d4db7eed77343f7a60",
+      "license": "BSD-2-Clause (see vendor/lz4/lib/LICENSE)",
+      "vendor_path": "vendor/lz4",
+      "programs": [
+        "s5_lz4_block"
+      ]
+    }
+  ]
+}

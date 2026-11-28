@@ -65,7 +65,13 @@ def elf_sib8_len(+base: U32) -> U32: Bool.pick(U32, U32.is_eq(U32.and(base, 7), 
 def elf_shl3_code(ok: Bool, +idx: U32, xs: List<&2, X64Inst>) -> U32:
   match ok xs:
     case False{} _: 0
-    case True{} Con{XAluRR{0, +d2, +s2}, Con{XLoad{+d3, +b3, 0}, t3}}: (+nf = elf_not_flag_read(t3); Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), Bool.and(Bool.and(U32.is_eq(d3, idx), U32.is_eq(b3, idx)), nf)), U32.add(16, s2), Bool.pick(U32, Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), U32.add(32, s2), Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(s2, idx), U32.is_ne(d2, idx)), Bool.and(Bool.and(U32.is_eq(d3, idx), U32.is_ne(b3, idx)), nf)), U32.add(48, d2), 0))))
+    case True{} Con{XAluRR{0, +d2, +s2}, Con{XLoad{+d3, +b3, 0}, t3}}:
+      +nf = elf_not_flag_read(t3)
+      Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), Bool.and(Bool.and(U32.is_eq(d3, idx), U32.is_eq(b3, idx)), nf)),
+        U32.add(16, s2),
+        Bool.pick(U32, Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), U32.add(32, s2),
+          Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(s2, idx), U32.is_ne(d2, idx)), Bool.and(Bool.and(U32.is_eq(d3, idx), U32.is_ne(b3, idx)), nf)),
+            U32.add(48, d2), 0)))
     case True{} Con{XAluRR{0, +d2, +s2}, Con{XStore{+b3, 0, +v3}, Con{+nxt, t4}}}: Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), Bool.and(Bool.and(U32.is_eq(b3, idx), U32.is_ne(v3, idx)), Bool.and(elf_kills_reg(idx, nxt), elf_not_flag_read(t4)))), U32.add(U32.add(64, s2), U32.shln(v3, 8n)), Bool.pick(U32, Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), U32.add(32, s2), 0))
     case True{} Con{XAluRR{0, +d2, +s2}, Con{+nxt, +t3}}: Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), elf_not_flag_read(Con{nxt, t3})), U32.add(32, s2), Bool.pick(U32, Bool.and(Bool.and(U32.is_eq(s2, idx), U32.is_ne(d2, idx)), Bool.and(elf_kills_reg(idx, nxt), elf_not_flag_read(t3))), U32.add(48, d2), 0))
     case True{} Con{XAluRR{0, +d2, +s2}, Nil{}}: Bool.pick(U32, Bool.and(U32.is_eq(d2, idx), U32.is_ne(s2, idx)), U32.add(32, s2), 0)
@@ -96,7 +102,13 @@ def elf_load_code(+tmp: U32, +base: U32, +disp: U32, t: List<&2, X64Inst>) -> U3
   match t:
     case Con{XAluRR{+op, +d, +s}, +t2}: Bool.pick(U32, peep_and_dead(Bool.and(U32.is_eq(s, tmp), U32.is_ne(d, tmp)), 6n, tmp, t2), U32.or(Bool.pick(U32, elf_head_is_mask32(t2, d), 2, 1), U32.or(U32.shln(U32.add(elf_alu_rr_op(op), 2), 4n), U32.shln(d, 12n))), 0)
     case Con{XCmpRR{+a, +b}, +t2}: (+cr = Bool.and(U32.is_eq(b, tmp), U32.is_ne(a, tmp)); Bool.pick(U32, peep_and_dead(Bool.or(cr, Bool.and(U32.is_eq(a, tmp), U32.is_ne(b, tmp))), 6n, tmp, t2), U32.or(1, U32.or(U32.shln(Bool.pick(U32, cr, 59, 57), 4n), U32.shln(Bool.pick(U32, cr, a, b), 12n))), 0))
-    case Con{XAluRI{+op, +r2, _}, Con{XShift{8, +m1, 32, False{}}, Con{XShift{9, +m2, 32, False{}}, Con{XStore{+b2, +d2, +r3}, +t4}}}}: Bool.pick(U32, opt_if(Bool, Bool.and(Bool.and(Bool.and(U32.is_eq(r2, tmp), U32.is_eq(r3, tmp)), Bool.and(U32.is_eq(m1, tmp), U32.is_eq(m2, tmp))), Bool.and(Bool.and(U32.is_ne(tmp, base), U32.is_ne(base, 5)), Bool.and(Bool.and(U32.is_eq(b2, base), U32.is_eq(d2, disp)), elf_not_flag_read(t4)))), _ => elf_dead_rmw(6n, tmp, t4), _ => False{}), U32.or(4, U32.shln(elf_alu_ri_sub(op), 4n)), 0)
+    case Con{XAluRI{+op, +r2, _}, Con{XShift{8, +m1, 32, False{}}, Con{XShift{9, +m2, 32, False{}}, Con{XStore{+b2, +d2, +r3}, +t4}}}}:
+      Bool.pick(U32,
+        opt_if(Bool,
+          Bool.and(Bool.and(Bool.and(U32.is_eq(r2, tmp), U32.is_eq(r3, tmp)), Bool.and(U32.is_eq(m1, tmp), U32.is_eq(m2, tmp))),
+            Bool.and(Bool.and(U32.is_ne(tmp, base), U32.is_ne(base, 5)), Bool.and(Bool.and(U32.is_eq(b2, base), U32.is_eq(d2, disp)), elf_not_flag_read(t4)))),
+          _ => elf_dead_rmw(6n, tmp, t4), _ => False{}),
+        U32.or(4, U32.shln(elf_alu_ri_sub(op), 4n)), 0)
     case Con{XAluRI{+op, +r2, _}, Con{XStore{+b2, +d2, +r3}, +t3}}: Bool.pick(U32, peep_and_dead(Bool.and(Bool.and(U32.is_eq(r2, tmp), U32.is_eq(r3, tmp)), Bool.and(U32.is_ne(tmp, base), Bool.and(U32.is_eq(b2, base), U32.is_eq(d2, disp)))), 6n, tmp, t3), U32.or(3, U32.shln(elf_alu_ri_sub(op), 4n)), 0)
     case _: 0
 def elf_load_skip(+k: U32) -> Nat: Bool.pick(Nat, U32.is_eq(k, 2), 3n, Bool.pick(Nat, U32.is_eq(k, 3), 2n, U32.to_nat(k)))
@@ -140,7 +152,12 @@ def elf_lut_start(ok: Bool, lcnt: RaVec<U32>, idx: U32, nlbl: U32, body: List<&2
   match ok:
     case False{}: elf_lut_no()
     case True{}: elf_lut_start_k(lcnt, idx, nlbl, elf_lut_arm(body))
-def elf_lut_len(+is_xmm: Bool, +idx: U32, +dst: U32, +copy: U32, +gtmp: U32, n: U32) -> U32: (+base = Bool.pick(U32, is_xmm, gtmp, dst); l_ld = U32.add(U32.add(Bool.pick(U32, is_xmm, 5, 3), Bool.to_u32(Bool.or(U32.is_ge(dst, 8), Bool.or(U32.is_ge(idx, 8), U32.is_ge(base, 8))))), Bool.pick(U32, U32.is_eq(U32.and(base, 7), 5), 1, 0)); U32.add(U32.add(Bool.pick(U32, elf_is_simm8(n), 4, 7), 18), U32.add(l_ld, Bool.pick(U32, U32.is_eq(copy, dst), 0, Bool.pick(U32, is_xmm, U32.add(3, Bool.to_u32(elf_is_hi(copy, dst))), 3)))))
+def elf_lut_len(+is_xmm: Bool, +idx: U32, +dst: U32, +copy: U32, +gtmp: U32, n: U32) -> U32:
+  +base = Bool.pick(U32, is_xmm, gtmp, dst)
+  l_ld = U32.add(U32.add(Bool.pick(U32, is_xmm, 5, 3), Bool.to_u32(Bool.or(U32.is_ge(dst, 8), Bool.or(U32.is_ge(idx, 8), U32.is_ge(base, 8))))),
+    Bool.pick(U32, U32.is_eq(U32.and(base, 7), 5), 1, 0))
+  U32.add(U32.add(Bool.pick(U32, elf_is_simm8(n), 4, 7), 18),
+    U32.add(l_ld, Bool.pick(U32, U32.is_eq(copy, dst), 0, Bool.pick(U32, is_xmm, U32.add(3, Bool.to_u32(elf_is_hi(copy, dst))), 3))))
 type P1St is Data:
   P1St{xs: List<&2, X64Inst>, skip: Nat, off: U32, lbls: RaVec<U32>}
 def elf_alu_lut(do_lut: Bool, op: U32, d: U32, ok32: Bool, lcnt: RaVec<U32>, t: List<&2, X64Inst>) -> LutHit:
@@ -160,11 +177,31 @@ def elf_pass1_go(fuel: Nat, +do_lut: Bool, +lcnt: RaVec<U32>, st: P1St) -> RaVec
     case 1n+p P1St{Con{XLabel{id}, t}, _, +off, lbls}: elf_pass1_go(p, do_lut, lcnt, P1St{t, 0n, off, ra_vec_set(U32, 9n, elf_lbl_key(id), off, lbls)})
     case 1n+p P1St{Con{XTestRR{+a, +b}, Con{XJcc{5, +nlbl}, +body}}, _, +off, lbls}: elf_pass1_go(p, do_lut, lcnt, elf_p1_lut(elf_lut_start(Bool.and(do_lut, U32.is_eq(a, b)), lcnt, a, nlbl, body), off, U32.add(off, 3), 0n, Con{XJcc{5, nlbl}, body}, lbls))
     case 1n+p P1St{Con{XCmpRI{+a, 0}, Con{XJcc{5, +nlbl}, +body}}, _, +off, lbls}: elf_pass1_go(p, do_lut, lcnt, elf_p1_lut(elf_lut_start(do_lut, lcnt, a, nlbl, body), off, U32.add(off, elf_inst_len(XCmpRI{a, 0})), 0n, Con{XJcc{5, nlbl}, body}, lbls))
-    case 1n+p P1St{Con{XLoad{+d, +base, +disp}, +t}, _, off, lbls}: (+lc = elf_load_code(d, base, disp, t); +k = U32.and(lc, 15); +ex = elf_mem_extra(base, disp); +li = Bool.pick(U32, elf_is_simm8(elf_head_ri_imm(t)), 1, 4); elf_pass1_go(p, do_lut, lcnt, P1St{t, elf_load_skip(k), U32.add(off, Bool.pick(U32, U32.is_eq(k, 2), U32.add(U32.add(2, Bool.pick(U32, elf_is_hi(U32.shrn(lc, 12n), base), 1, 0)), ex), Bool.pick(U32, U32.is_eq(k, 3), U32.add(U32.add(3, ex), li), Bool.pick(U32, U32.is_eq(k, 4), U32.add(U32.add(U32.add(2, Bool.pick(U32, U32.is_ge(base, 8), 1, 0)), ex), li), U32.add(3, ex))))), lbls}))
+    case 1n+p P1St{Con{XLoad{+d, +base, +disp}, +t}, _, off, lbls}:
+      +lc = elf_load_code(d, base, disp, t)
+      +k = U32.and(lc, 15)
+      +ex = elf_mem_extra(base, disp)
+      +li = Bool.pick(U32, elf_is_simm8(elf_head_ri_imm(t)), 1, 4)
+      elf_pass1_go(p, do_lut, lcnt,
+        P1St{t, elf_load_skip(k),
+          U32.add(off,
+            Bool.pick(U32, U32.is_eq(k, 2), U32.add(U32.add(2, Bool.pick(U32, elf_is_hi(U32.shrn(lc, 12n), base), 1, 0)), ex),
+              Bool.pick(U32, U32.is_eq(k, 3), U32.add(U32.add(3, ex), li),
+                Bool.pick(U32, U32.is_eq(k, 4), U32.add(U32.add(U32.add(2, Bool.pick(U32, U32.is_ge(base, 8), 1, 0)), ex), li), U32.add(3, ex))))),
+          lbls})
     case 1n+p P1St{Con{XAluRR{+op, +d, +s}, +t}, _, off, lbls}: (+ok = elf_head_is_mask32(t, d); elf_pass1_go(p, do_lut, lcnt, P1St{t, Bool.pick(Nat, ok, 2n, 0n), U32.add(off, Bool.pick(U32, ok, elf_alu_rr32_len(op, d, s), Bool.pick(U32, Bool.and(U32.is_eq(op, 7), Bool.and(U32.is_eq(d, s), U32.is_lt(d, 8))), 2, 3))), lbls}))
     case 1n+p P1St{Con{XAluRI{+op, +d, +imm}, +t}, _, off, lbls}: (+ok = elf_head_is_mask32(t, d); +no = U32.add(off, Bool.pick(U32, ok, elf_alu_ri32_len(d, imm), Bool.pick(U32, elf_is_simm8(imm), 4, 7))); elf_pass1_go(p, do_lut, lcnt, elf_p1_lut(elf_alu_lut(do_lut, op, d, ok, lcnt, t), no, no, Bool.pick(Nat, ok, 2n, 0n), t, lbls)))
     case 1n+p P1St{Con{XMul{+d, +s}, +t}, _, off, lbls}: (+ok = elf_head_is_mask32(t, d); elf_pass1_go(p, do_lut, lcnt, P1St{t, Bool.pick(Nat, ok, 2n, 0n), U32.add(off, elf_mul_len(ok, d, s)), lbls}))
-    case 1n+p P1St{Con{XShift{8, +d, +amt, False{}}, +t}, _, off, lbls}: (+sc = elf_shl3_code(Bool.and(U32.is_eq(amt, 3), U32.is_ne(d, 4)), d, t); +ok_shl = Bool.and(U32.is_zero(sc), Bool.and(U32.is_lt(amt, 32), elf_head_is_mask32(t, d))); +ok_mov = Bool.and(U32.is_eq(amt, 32), elf_head_is_shr32(t, d)); elf_pass1_go(p, do_lut, lcnt, P1St{t, elf_shl_skip(sc, U32.and(U32.shrn(sc, 4n), 7), ok_shl, ok_mov), U32.add(off, Bool.pick(U32, U32.is_ne(sc, 0), elf_sib8_len(U32.and(sc, 15)), Bool.pick(U32, ok_shl, elf_shl32_len(d, amt), Bool.pick(U32, ok_mov, elf_mov32_len(d), Bool.pick(U32, U32.is_eq(amt, 1), 3, 4))))), lbls}))
+    case 1n+p P1St{Con{XShift{8, +d, +amt, False{}}, +t}, _, off, lbls}:
+      +sc = elf_shl3_code(Bool.and(U32.is_eq(amt, 3), U32.is_ne(d, 4)), d, t)
+      +ok_shl = Bool.and(U32.is_zero(sc), Bool.and(U32.is_lt(amt, 32), elf_head_is_mask32(t, d)))
+      +ok_mov = Bool.and(U32.is_eq(amt, 32), elf_head_is_shr32(t, d))
+      elf_pass1_go(p, do_lut, lcnt,
+        P1St{t, elf_shl_skip(sc, U32.and(U32.shrn(sc, 4n), 7), ok_shl, ok_mov),
+          U32.add(off,
+            Bool.pick(U32, U32.is_ne(sc, 0), elf_sib8_len(U32.and(sc, 15)),
+              Bool.pick(U32, ok_shl, elf_shl32_len(d, amt), Bool.pick(U32, ok_mov, elf_mov32_len(d), Bool.pick(U32, U32.is_eq(amt, 1), 3, 4))))),
+          lbls})
     case 1n+p P1St{Con{inst, t}, _, off, lbls}: elf_pass1_go(p, do_lut, lcnt, P1St{t, 0n, U32.add(off, elf_inst_len(inst)), lbls})
 type TextAcc is Data:
   TextAcc{buf: ByteBuf, rels: List<&2, ElfReloc>}
@@ -193,14 +230,25 @@ def elf_emit_vex(mp: U32, pp: U32, vv: U32, +reg: U32, +rm: U32, r: List<&2, U32
 def elf_emit_vex_mem(mp: U32, pp: U32, opc: U32, +reg: U32, +base: U32, disp: U32, r: List<&2, U32>) -> List<&2, U32>: elf_emit_modrm_mem(reg, base, disp, e_b1(elf_emit_vex(mp, pp, 0, reg, base, r), opc))
 def elf_emit_xmm_mem(+pfx: U32, opc: U32, +reg: U32, +base: U32, disp: U32, r: List<&2, U32>) -> List<&2, U32>: elf_emit_modrm_mem(reg, base, disp, e_b2(elf_opt_b(elf_is_hi(reg, base), elf_rex(0, reg, 0, base), elf_opt_b(U32.is_ne(pfx, 0), pfx, r)), 15, opc))
 def elf_xmm_rr_opc(+op: U32) -> U32: (+o = Bool.pick(U32, Bool.and(U32.is_ge(op, 8), U32.is_le(op, 12)), U32.sub(op, 8), op); Bool.pick(U32, U32.is_eq(o, 0), 88, Bool.pick(U32, U32.is_eq(o, 1), 92, Bool.pick(U32, U32.is_eq(o, 2), 89, Bool.pick(U32, U32.is_eq(o, 3), 94, Bool.pick(U32, U32.is_eq(o, 4), 81, Bool.pick(U32, U32.is_eq(o, 5), 46, Bool.pick(U32, U32.is_eq(o, 6), 87, Bool.pick(U32, U32.is_eq(o, 13), 198, 40)))))))))
-def elf_emit_vex_rr(+op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2, U32>: (+bo = U32.and(op, 15); +is_bl = U32.is_eq(bo, 12); +is_cm = Bool.or(U32.is_eq(bo, 8), U32.is_eq(bo, 9)); elf_opt_b(Bool.or(is_bl, is_cm), Bool.pick(U32, is_bl, 16, Bool.pick(U32, U32.is_eq(bo, 8), 1, 2)), e_b2(elf_emit_vex(Bool.pick(U32, is_bl, 3, 1), Bool.pick(U32, is_bl, 1, 0), U32.and(U32.shrn(op, 4n), 15), dst, src, r), Bool.pick(U32, is_bl, 74, Bool.pick(U32, is_cm, 194, Bool.pick(U32, U32.is_eq(bo, 5), 95, elf_xmm_rr_opc(bo)))), elf_modrm(3, dst, src))))
+def elf_emit_vex_rr(+op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2, U32>:
+  +bo = U32.and(op, 15)
+  +is_bl = U32.is_eq(bo, 12)
+  +is_cm = Bool.or(U32.is_eq(bo, 8), U32.is_eq(bo, 9))
+  elf_opt_b(Bool.or(is_bl, is_cm), Bool.pick(U32, is_bl, 16, Bool.pick(U32, U32.is_eq(bo, 8), 1, 2)),
+    e_b2(elf_emit_vex(Bool.pick(U32, is_bl, 3, 1), Bool.pick(U32, is_bl, 1, 0), U32.and(U32.shrn(op, 4n), 15), dst, src, r),
+      Bool.pick(U32, is_bl, 74, Bool.pick(U32, is_cm, 194, Bool.pick(U32, U32.is_eq(bo, 5), 95, elf_xmm_rr_opc(bo)))), elf_modrm(3, dst, src)))
 def elf_emit_xmm_rr_s(is_v: Bool, +op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2, U32>:
   match is_v op:
     case True{} _: elf_emit_vex_rr(op, dst, src, r)
     case False{} 14: e_b3(r, 197, 248, 119)
     case False{} _: elf_opt_b(U32.is_eq(op, 13), 0, e_b3(elf_opt_b(elf_is_hi(dst, src), elf_rex(0, dst, 0, src), elf_opt_b(U32.is_lt(op, 5), 243, r)), 15, elf_xmm_rr_opc(op), elf_modrm(3, dst, src)))
 def elf_emit_xmm_rr(+op: U32, dst: U32, src: U32, r: List<&2, U32>) -> List<&2, U32>: elf_emit_xmm_rr_s(U32.is_ge(op, 256), op, dst, src, r)
-def elf_emit_cvt(+op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2, U32>: (+is_m = U32.is_ge(op, 2); +reg = Bool.pick(U32, U32.is_eq(op, 3), src, dst); +rm = Bool.pick(U32, U32.is_eq(op, 3), dst, src); e_b3(elf_opt_b(Bool.or(Bool.not(is_m), elf_is_hi(reg, rm)), elf_rex(Bool.pick(U32, is_m, 0, 1), reg, 0, rm), Con{Bool.pick(U32, is_m, 102, 243), r}), 15, Bool.pick(U32, U32.is_eq(op, 0), 42, Bool.pick(U32, U32.is_eq(op, 1), 44, Bool.pick(U32, U32.is_eq(op, 2), 110, 126))), elf_modrm(3, reg, rm)))
+def elf_emit_cvt(+op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2, U32>:
+  +is_m = U32.is_ge(op, 2)
+  +reg = Bool.pick(U32, U32.is_eq(op, 3), src, dst)
+  +rm = Bool.pick(U32, U32.is_eq(op, 3), dst, src)
+  e_b3(elf_opt_b(Bool.or(Bool.not(is_m), elf_is_hi(reg, rm)), elf_rex(Bool.pick(U32, is_m, 0, 1), reg, 0, rm), Con{Bool.pick(U32, is_m, 102, 243), r}), 15,
+    Bool.pick(U32, U32.is_eq(op, 0), 42, Bool.pick(U32, U32.is_eq(op, 1), 44, Bool.pick(U32, U32.is_eq(op, 2), 110, 126))), elf_modrm(3, reg, rm))
 def elf_emit_shl32_imm(is_one: Bool, sub: U32, dst: U32, amt: U32, r: List<&2, U32>) -> List<&2, U32>:
   match is_one:
     case True{}: e_b2(r, 209, elf_modrm(3, sub, dst))
@@ -335,7 +383,14 @@ def elf_emit_insts_go(fuel: Nat, +do_lut: Bool, +lcnt: RaVec<U32>, +lbls: RaVec<
     case 1n+p EmitSt{Con{XAluRR{op, +d, s}, +t}, _, b, rels, luts}: (+ok = elf_head_is_mask32(t, d); elf_emit_insts_go(p, do_lut, lcnt, lbls, EmitSt{t, Bool.pick(Nat, ok, 2n, 0n), elf_em_rr(ok, op, d, s, b), rels, luts}))
     case 1n+p EmitSt{Con{XAluRI{+op, +d, +imm}, +t}, _, b, rels, luts}: (+ok = elf_head_is_mask32(t, d); elf_emit_insts_go(p, do_lut, lcnt, lbls, elf_emit_aluri_lut(do_lut, op, d, ok, lcnt, lbls, elf_em_ri(ok, op, d, imm, b), t, rels, luts)))
     case 1n+p EmitSt{Con{XMul{+d, +s}, +t}, _, b, rels, luts}: (+ok = elf_head_is_mask32(t, d); elf_emit_insts_go(p, do_lut, lcnt, lbls, EmitSt{t, Bool.pick(Nat, ok, 2n, 0n), elf_em_mul_go(U32.is_ge(s, 17), ok, d, s, b), rels, luts}))
-    case 1n+p EmitSt{Con{XShift{8, +d, +amt, False{}}, +t}, _, b, rels, luts}: (+sc = elf_shl3_code(Bool.and(U32.is_eq(amt, 3), U32.is_ne(d, 4)), d, t); +k = U32.and(U32.shrn(sc, 4n), 7); +ok_shl = Bool.and(U32.is_zero(sc), Bool.and(U32.is_lt(amt, 32), elf_head_is_mask32(t, d))); +ok_mov = Bool.and(U32.is_eq(amt, 32), elf_head_is_shr32(t, d)); elf_emit_insts_go(p, do_lut, lcnt, lbls, EmitSt{t, elf_shl_skip(sc, k, ok_shl, ok_mov), elf_em_shl(U32.is_ne(k, 0), k, U32.and(sc, 15), U32.shrn(sc, 8n), ok_shl, ok_mov, d, amt, b), rels, luts}))
+    case 1n+p EmitSt{Con{XShift{8, +d, +amt, False{}}, +t}, _, b, rels, luts}:
+      +sc = elf_shl3_code(Bool.and(U32.is_eq(amt, 3), U32.is_ne(d, 4)), d, t)
+      +k = U32.and(U32.shrn(sc, 4n), 7)
+      +ok_shl = Bool.and(U32.is_zero(sc), Bool.and(U32.is_lt(amt, 32), elf_head_is_mask32(t, d)))
+      +ok_mov = Bool.and(U32.is_eq(amt, 32), elf_head_is_shr32(t, d))
+      elf_emit_insts_go(p, do_lut, lcnt, lbls,
+        EmitSt{t, elf_shl_skip(sc, k, ok_shl, ok_mov), elf_em_shl(U32.is_ne(k, 0), k, U32.and(sc, 15), U32.shrn(sc, 8n), ok_shl, ok_mov, d, amt, b), rels,
+          luts})
     case 1n+p EmitSt{Con{XLeaRip{+dst, sym}, t}, _, ByteBuf{+off, rev}, rels, luts}: elf_emit_insts_go(p, do_lut, lcnt, lbls, EmitSt{t, 0n, ByteBuf{U32.add(off, 7), e_u32(e_b3(rev, elf_rex(1, dst, 0, 0), 141, elf_modrm(0, dst, 5)), 0)}, Con{ElfReloc{U32.add(off, 3), sym, 2, U32.sub(0, 4)}, rels}, luts})
     case 1n+p EmitSt{Con{XJmp{target}, t}, _, ByteBuf{off, rev}, rels, luts}: (+n_off = U32.add(off, 5); elf_emit_insts_go(p, do_lut, lcnt, lbls, EmitSt{t, 0n, ByteBuf{n_off, e_u32(Con{233, rev}, U32.sub(ra_vec_get(U32, 9n, 0, elf_lbl_key(target), lbls), n_off))}, rels, luts}))
     case 1n+p EmitSt{Con{XJcc{cc, target}, t}, _, ByteBuf{off, rev}, rels, luts}: (+n_off = U32.add(off, 6); elf_emit_insts_go(p, do_lut, lcnt, lbls, EmitSt{t, 0n, ByteBuf{n_off, e_u32(e_b2(rev, 15, U32.add(128, U32.and(cc, 15))), U32.sub(ra_vec_get(U32, 9n, 0, elf_lbl_key(target), lbls), n_off))}, rels, luts}))
@@ -406,7 +461,13 @@ def elf_encode_fns_go(+do_lut: Bool, fns: List<&2, X64Fn>, tr: TextRes) -> TextR
     case Nil{} TextRes{off, chunks, rels, ls, gs, luts}: TextRes{off, b5k_list_rev(PChunk, chunks), b5k_list_rev(ElfReloc, rels), ls, gs, luts}
     case Con{xfn, t} _: elf_encode_fns_go(do_lut, t, elf_encode_one_fn(do_lut, xfn, tr))
 # P111 Metadata & Core Constructor Normalization
-def elf_core_ctors() -> List<&2, IrCtor>: [IrCtor{0, "SNil", 0, False{}}, IrCtor{1, "SCon", 2, False{}}, IrCtor{2, "WNil", 0, False{}}, IrCtor{3, "WCon", 2, False{}}, IrCtor{4, "Nil", 0, False{}}, IrCtor{5, "Con", 2, False{}}, IrCtor{6, "Tuple", 2, False{}}, IrCtor{7, "Unit", 0, False{}}, IrCtor{8, "None", 0, False{}}, IrCtor{9, "Some", 1, False{}}, IrCtor{10, "Fail", 1, False{}}, IrCtor{11, "Done", 1, False{}}, IrCtor{12, "Emit", 1, False{}}, IrCtor{13, "Halt", 2, False{}}, IrCtor{14, "True", 0, False{}}, IrCtor{15, "False", 0, False{}}, IrCtor{16, "LT", 0, False{}}, IrCtor{17, "EQ", 0, False{}}, IrCtor{18, "GT", 0, False{}}, IrCtor{19, "Chr", 1, False{}}, IrCtor{20, "Zero", 0, False{}}, IrCtor{21, "Succ", 1, False{}}, IrCtor{22, "Exit", 1, False{}}, IrCtor{23, "Pair", 2, False{}}, IrCtor{24, "Inl", 1, False{}}, IrCtor{25, "Inr", 1, False{}}]
+def elf_core_ctors() -> List<&2, IrCtor>:
+  [IrCtor{0, "SNil", 0, False{}}, IrCtor{1, "SCon", 2, False{}}, IrCtor{2, "WNil", 0, False{}}, IrCtor{3, "WCon", 2, False{}}, IrCtor{4, "Nil", 0, False{}},
+    IrCtor{5, "Con", 2, False{}}, IrCtor{6, "Tuple", 2, False{}}, IrCtor{7, "Unit", 0, False{}}, IrCtor{8, "None", 0, False{}}, IrCtor{9, "Some", 1, False{}},
+    IrCtor{10, "Fail", 1, False{}}, IrCtor{11, "Done", 1, False{}}, IrCtor{12, "Emit", 1, False{}}, IrCtor{13, "Halt", 2, False{}},
+    IrCtor{14, "True", 0, False{}}, IrCtor{15, "False", 0, False{}}, IrCtor{16, "LT", 0, False{}}, IrCtor{17, "EQ", 0, False{}}, IrCtor{18, "GT", 0, False{}},
+    IrCtor{19, "Chr", 1, False{}}, IrCtor{20, "Zero", 0, False{}}, IrCtor{21, "Succ", 1, False{}}, IrCtor{22, "Exit", 1, False{}},
+    IrCtor{23, "Pair", 2, False{}}, IrCtor{24, "Inl", 1, False{}}, IrCtor{25, "Inr", 1, False{}}]
 def elf_has_ctor_name(ctors: List<&2, IrCtor>, +nm: String) -> Bool:
   match ctors:
     case Nil{}: False{}
@@ -515,7 +576,15 @@ def elf_hot_fn_fin(rd: Nat, +fid: U32, +ar: U32, fst: HotFnSt) -> HotSt:
   +nw = U32.or(old, U32.and(ra_vec_get(U32, rd, 0, 0, kr), Bool.pick(U32, U32.is_ge(ar, 32), 4294967295, U32.sub(U32.shln(1, U32.to_nat(ar)), 1))))
   +diff = U32.is_ne(nw, old)
   HotSt{hc, ra_vec_set_if(U32, 7n, diff, fid, nw, kp), kret, Bool.or(chg, diff)}
-def elf_hot_fns(+reach: RaVec<U32>, fns: List<&2, IrFn>, hs: HotSt) -> HotSt: opt_foldl(~IrFn, ~RaVec<U32>, ~HotSt, ~(rc => f => +h => opt_un_fn(HotSt, f, fid => _ => ar => nregs => _ => _ => _ => blks => (+f0 = fid; +nr = nregs; +rd = Bool.pick(Nat, U32.is_lt(nr, 512), 2n, Bool.pick(Nat, U32.is_lt(nr, 2048), 3n, 5n)); opt_if(HotSt, elf_bs_has(4n, f0, rc), _ => elf_hot_fn_fin(rd, f0, ar, elf_hot_fn_fix(16n, rd, f0, b5k_list_rev(IrBlock, blks), HotFnSt{RVEmpty{}, True{}, h})), _ => h)))), reach, fns, hs)
+def elf_hot_fns(+reach: RaVec<U32>, fns: List<&2, IrFn>, hs: HotSt) -> HotSt:
+  opt_foldl(~IrFn, ~RaVec<U32>, ~HotSt,
+    ~(rc => f => +h => opt_un_fn(HotSt, f,
+      fid => _ => ar => nregs => _ => _ => _ => blks => (+f0 = fid;
+        +nr = nregs;
+        +rd = Bool.pick(Nat, U32.is_lt(nr, 512), 2n, Bool.pick(Nat, U32.is_lt(nr, 2048), 3n, 5n));
+        opt_if(HotSt, elf_bs_has(4n, f0, rc),
+          _ => elf_hot_fn_fin(rd, f0, ar, elf_hot_fn_fix(16n, rd, f0, b5k_list_rev(IrBlock, blks), HotFnSt{RVEmpty{}, True{}, h})), _ => h)))),
+    reach, fns, hs)
 def elf_hot_mark_cids(cids: List<&2, U32>, hs: HotSt) -> HotSt:
   match cids hs:
     case Nil{} _: hs
@@ -562,7 +631,13 @@ def elf_ser_rela_u_m(is_new: Bool, +sym: String, b2: ByteBuf, +next_idx: U32, un
   match is_new:
     case True{}: RelaAcc{b2, strmap_set(m1, sym, U32.add(next_idx, 1)), U32.add(next_idx, 1), Con{ElfSym{sym, 16, 0, 0, 0}, undefs}}
     case False{}: RelaAcc{b2, m1, next_idx, undefs}
-def elf_ser_rela_u_k(roff: U32, +sym: String, rtype: U32, +addend: U32, off: U32, rev: List<&2, U32>, +next_idx: U32, undefs: List<&2, ElfSym>, m1: RaVec<List<&2, StrEnt>>, +found: U32) -> RelaAcc: (+is_new = U32.is_zero(found); +sidx = Bool.pick(U32, is_new, next_idx, U32.sub(found, 1)); b2: ByteBuf = ByteBuf{U32.add(off, 24), e_u32(e_u32(e_u32(e_u32(e_u32(e_u32(rev, roff), 0), rtype), sidx), addend), Bool.pick(U32, U32.is_ge(addend, 2147483648), 4294967295, 0))}; elf_ser_rela_u_m(is_new, sym, b2, next_idx, undefs, m1))
+def elf_ser_rela_u_k(roff: U32, +sym: String, rtype: U32, +addend: U32, off: U32, rev: List<&2, U32>, +next_idx: U32, undefs: List<&2, ElfSym>,
+  m1: RaVec<List<&2, StrEnt>>, +found: U32) -> RelaAcc:
+  +is_new = U32.is_zero(found)
+  +sidx = Bool.pick(U32, is_new, next_idx, U32.sub(found, 1))
+  b2: ByteBuf = ByteBuf{U32.add(off, 24),
+    e_u32(e_u32(e_u32(e_u32(e_u32(e_u32(rev, roff), 0), rtype), sidx), addend), Bool.pick(U32, U32.is_ge(addend, 2147483648), 4294967295, 0))}
+  elf_ser_rela_u_m(is_new, sym, b2, next_idx, undefs, m1)
 def elf_ser_rela_u(rels: List<&2, ElfReloc>, ra: RelaAcc) -> RelaAcc:
   match rels ra:
     case Nil{} _: ra
@@ -632,9 +707,26 @@ def elf_emit_elf_core(+n_segs: U32, seg_fids: List<&2, U32>, +statics: List<&2, 
   +ta3 = elf_emit_ro_ptrs(elf_ro_offs(rs1), ta2)
   +ta4 = elf_emit_ro_ptrs(elf_ro_offs(rs2), ta3)
   +ta6 = elf_un_ta(TextAcc, elf_emit_ro_ptrs(elf_ro_offs(rs3), ta4), b6 => r6 => TextAcc{elf_pad_to(b6, 8), r6})
-  q6 = elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_ta_u64s([11102, 192, n_segs, n_ctors, main_fid, Bool.to_u32(main_pure), U32.max(2, max_ar), 1, n_stat, n_show, n_sname, 9], ta6), True{}, "p111_segments", 0), True{}, "p111_fid_arity", 0), True{}, "p111_fid_flags", 0), True{}, "p111_fid_results", 0), True{}, "p111_cid_arity", 0), True{}, "p111_cid_hot", 0), True{}, "p111_cid_names", 0), U32.is_gt(n_stat, 0), "p111_static_image", 0)
+  q6 = elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_emit_ptr_slot(elf_ta_u64s([11102,
+    192, n_segs, n_ctors, main_fid, Bool.to_u32(main_pure), U32.max(2, max_ar), 1, n_stat, n_show, n_sname, 9],
+    ta6),
+    True{}, "p111_segments", 0),
+    True{}, "p111_fid_arity", 0),
+    True{}, "p111_fid_flags", 0),
+    True{}, "p111_fid_results", 0),
+    True{}, "p111_cid_arity", 0),
+    True{}, "p111_cid_hot", 0),
+    True{}, "p111_cid_names", 0),
+    U32.is_gt(n_stat, 0), "p111_static_image", 0)
   q7 = elf_emit_ptr_slot(elf_ta_u64s([n_eff], elf_emit_ptr_slot(elf_emit_ptr_slot(q6, U32.is_gt(n_show, 0), "p111_show_desc", 0), U32.is_gt(n_sname, 0), ".data", elf_ta_len(ta3))), U32.is_gt(n_eff, 0), ".data", elf_ta_len(ta4))
-  +locals = b5k_list_app(ElfSym, [ElfSym{"", 0, 0, 0, 0}, ElfSym{".text", 3, 1, 0, 0}, ElfSym{".rodata", 3, 3, 0, 0}, ElfSym{".data", 3, 4, 0, 0}, ElfSym{"p111_fid_arity", 1, 3, bb_len(luts), n_segs}, ElfSym{"p111_fid_flags", 1, 3, bb_len(ro1), n_segs}, ElfSym{"p111_fid_results", 1, 3, bb_len(ro2), n_segs}, ElfSym{"p111_cid_arity", 1, 3, bb_len(ro3), n_ctors}, ElfSym{"p111_show_desc", 1, 3, bb_len(ro6), U32.mul(n_show, 4)}, ElfSym{"p111_static_image", 1, 3, bb_len(ro10), U32.mul(n_stat, 8)}, ElfSym{"p111_cid_hot", 1, 4, 0, n_ctors}, ElfSym{"p111_segments", 1, 4, bb_len(da1), U32.mul(n_segs, 8)}, ElfSym{"p111_cid_names", 1, 4, elf_ta_len(ta2), U32.mul(n_ctors, 8)}], b5k_list_rev(ElfSym, text_lsyms))
+  +locals = b5k_list_app(ElfSym,
+    [ElfSym{"", 0, 0, 0, 0}, ElfSym{".text", 3, 1, 0, 0}, ElfSym{".rodata", 3, 3, 0, 0}, ElfSym{".data", 3, 4, 0, 0},
+      ElfSym{"p111_fid_arity", 1, 3, bb_len(luts), n_segs}, ElfSym{"p111_fid_flags", 1, 3, bb_len(ro1), n_segs},
+      ElfSym{"p111_fid_results", 1, 3, bb_len(ro2), n_segs}, ElfSym{"p111_cid_arity", 1, 3, bb_len(ro3), n_ctors},
+      ElfSym{"p111_show_desc", 1, 3, bb_len(ro6), U32.mul(n_show, 4)}, ElfSym{"p111_static_image", 1, 3, bb_len(ro10), U32.mul(n_stat, 8)},
+      ElfSym{"p111_cid_hot", 1, 4, 0, n_ctors}, ElfSym{"p111_segments", 1, 4, bb_len(da1), U32.mul(n_segs, 8)},
+      ElfSym{"p111_cid_names", 1, 4, elf_ta_len(ta2), U32.mul(n_ctors, 8)}],
+    b5k_list_rev(ElfSym, text_lsyms))
   +def_globs: List<&2, ElfSym> = Con{ElfSym{"p111_program", 17, 4, elf_ta_len(ta6), 192}, b5k_list_rev(ElfSym, text_gsyms)}
   elf_un_ta(ElfOut, q7, data_buf => dr_rev => elf_pack_fin_s0(sz_text, text_chunks, ro_buf, data_buf, text_rels, b5k_list_rev(ElfReloc, dr_rev), b5k_list_len(ElfSym, locals), elf_ser_syms_go(def_globs, elf_ser_syms_go(locals, SymTabRes{bb_new(), bb_emit_u8(bb_new(), 0), RVEmpty{}, 0}))))
 def elf_collect_fids(fns: List<&2, IrFn>, acc: List<&2, U32>) -> List<&2, U32>:

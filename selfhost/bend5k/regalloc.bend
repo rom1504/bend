@@ -20,7 +20,11 @@ def ra_touch_upd(cur: RaIv, +v: U32, +idx: U32, +dw: U32, +ldw: U32) -> RaIv:
   Bool.pick(RaIv, seen, RaIv{v, U32.min(s, idx), U32.max(e, idx), U32.add(u, dw), U32.add(lu, ldw), True{}}, RaIv{v, idx, idx, 1, ldw, True{}})
 def ra_touch_w(+vd: Nat, +ib: U32, +ivs: RaVec<RaIv>, +v: U32, +idx: U32, +dw: U32) -> RaVec<RaIv>: ra_vec_set(RaIv, vd, v, ra_touch_upd(ra_vec_get(RaIv, vd, RaIv{v, idx, idx, 0, 0, False{}}, v, ivs), v, idx, dw, Bool.pick(U32, U32.is_zero(ib), 0, dw)), ivs)
 def ra_touch(vd: Nat, ib: U32, ivs: RaVec<RaIv>, v: U32, idx: U32) -> RaVec<RaIv>: ra_touch_w(vd, ib, ivs, v, idx, 1)
-def ra_touch_rhs(+vd: Nat, ib: U32, +ivs: RaVec<RaIv>, +r: U32, idx: U32, +bop: U32, cvals: RaVec<U32>) -> RaVec<RaIv>: (+cv = ra_vec_get(U32, vd, 0, r, cvals); skip = Bool.or(Bool.and(Bool.or(U32.is_le(bop, 1), Bool.or(U32.is_eq(bop, 15), Bool.and(U32.is_ge(bop, 5), U32.is_le(bop, 7)))), U32.is_ne(cv, 0)), Bool.and(Bool.or(U32.is_eq(bop, 8), Bool.or(U32.is_eq(bop, 9), U32.is_eq(bop, 16))), U32.is_eq(cv, 1))); opt_if(RaVec<RaIv>, skip, _ => ivs, _ => ra_touch_w(vd, ib, ivs, r, idx, 2)))
+def ra_touch_rhs(+vd: Nat, ib: U32, +ivs: RaVec<RaIv>, +r: U32, idx: U32, +bop: U32, cvals: RaVec<U32>) -> RaVec<RaIv>:
+  +cv = ra_vec_get(U32, vd, 0, r, cvals)
+  skip = Bool.or(Bool.and(Bool.or(U32.is_le(bop, 1), Bool.or(U32.is_eq(bop, 15), Bool.and(U32.is_ge(bop, 5), U32.is_le(bop, 7)))), U32.is_ne(cv, 0)),
+    Bool.and(Bool.or(U32.is_eq(bop, 8), Bool.or(U32.is_eq(bop, 9), U32.is_eq(bop, 16))), U32.is_eq(cv, 1)))
+  opt_if(RaVec<RaIv>, skip, _ => ivs, _ => ra_touch_w(vd, ib, ivs, r, idx, 2))
 def ra_vec_set_if(-A: Data, d: Nat, cond: Bool, idx: U32, val: A, t: RaVec<A>) -> RaVec<A>: opt_rv_put(A, cond, d, idx, val, t)
 def ra_vec_set_all(-A: Data, +vd: Nat, +val: A, vs: List<&2, U32>, t: RaVec<A>) -> RaVec<A>:
   match vs:
@@ -66,7 +70,13 @@ def ra_scan_op(+vd: Nat, cd: Nat, +track_f: Bool, +ib: U32, st: RaScan, op: IrOp
     case IFlt{+d, _}: ra_rec(cd, 0, ra_touch(vd, ib, ivs, d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, track_f, d, f32s), nf32s, hs, cvals, idx)
     case ICopy{+d, +s}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch(vd, ib, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, f32s)), d, f32s), ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, nf32s)), d, nf32s), ra_set_hint(vd, d, s, hs), cvals, idx)
     case IBin{+d, +bop, +l, +r}: (+isf = Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13)); ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_rhs(vd, ib, ra_touch_w(vd, ib, ivs, l, idx, 2), r, idx, bop, cvals), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, isf), d, ra_mark_b2(vd, Bool.and(track_f, isf), l, r, f32s)), ra_mark_b(vd, Bool.and(track_f, Bool.not(isf)), d, ra_mark_b2(vd, Bool.and(track_f, Bool.not(isf)), l, r, nf32s)), ra_set_hint(vd, d, l, hs), cvals, idx))
-    case IUn{+d, +uop, +s}: ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_w(vd, ib, ivs, s, idx, 2), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_eq(uop, 2), Bool.or(U32.is_eq(uop, 3), U32.is_eq(uop, 5)))), s, ra_mark_b(vd, Bool.and(track_f, Bool.and(U32.is_ge(uop, 2), U32.is_le(uop, 4))), d, f32s)), ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_lt(uop, 2), U32.is_eq(uop, 4))), s, ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_lt(uop, 2), U32.is_eq(uop, 5))), d, nf32s)), ra_set_hint(vd, d, s, hs), cvals, idx)
+    case IUn{+d, +uop, +s}:
+      ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_w(vd, ib, ivs, s, idx, 2), d, idx), bs, cb, nc, rb, nr, es,
+        ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_eq(uop, 2), Bool.or(U32.is_eq(uop, 3), U32.is_eq(uop, 5)))), s,
+          ra_mark_b(vd, Bool.and(track_f, Bool.and(U32.is_ge(uop, 2), U32.is_le(uop, 4))), d, f32s)),
+        ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_lt(uop, 2), U32.is_eq(uop, 4))), s,
+          ra_mark_b(vd, Bool.and(track_f, Bool.or(U32.is_lt(uop, 2), U32.is_eq(uop, 5))), d, nf32s)),
+        ra_set_hint(vd, d, s, hs), cvals, idx)
     case ICmp{+d, +cop, +l, +r}: (+isf = U32.is_ge(cop, 6); ra_rec(cd, 0, ra_touch(vd, ib, ra_touch_rhs(vd, ib, ra_touch_w(vd, ib, ivs, l, idx, 2), r, idx, Bool.pick(U32, isf, 99, 0), cvals), d, idx), bs, cb, nc, rb, nr, es, ra_mark_b2(vd, Bool.and(track_f, isf), l, r, f32s), ra_mark_b2(vd, Bool.and(track_f, Bool.not(isf)), l, r, ra_mark_b(vd, track_f, d, nf32s)), hs, cvals, idx))
     case ICallDirect{d, cfid, args}: ra_rec(cd, Bool.pick(U32, U32.is_ge(cfid, 131072), 1, 2), ra_touch(vd, ib, ra_touch_list(vd, ib, args, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, idx)
     case ICallClosure{+d, _, caps}: ra_rec(cd, 2, ra_touch(vd, ib, ra_touch_list(vd, ib, caps, ivs, idx), d, idx), bs, cb, nc, rb, nr, es, f32s, ra_mark_b(vd, track_f, d, nf32s), hs, cvals, idx)
@@ -120,7 +130,15 @@ def ra_ext_end_all(+arity: U32, es: List<&2, RaEdge>, iv: RaIv) -> RaIv:
 def ra_weight_edges(es: List<&2, RaEdge>, iv: RaIv) -> RaIv:
   match es iv:
     case Nil{} _: iv
-    case Con{RaEdge{+ls, +be, _}, t} RaIv{v, +s, +e, +u, +lu, seen}: (+hot = U32.is_gt(lu, 0); u_span = Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_lt(s, ls), Bool.and(U32.is_gt(e, be), U32.is_gt(u, 2)))), U32.add(2, U32.mul(U32.min(U32.sub(u, 2), 1000000), 8)), u); ra_weight_edges(t, RaIv{v, s, e, Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_lt(s, ls), Bool.and(U32.is_ge(e, ls), U32.is_le(e, be)))), U32.mul(U32.min(u, 1000000), 12), Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_ge(s, ls), U32.is_le(e, be))), U32.mul(U32.min(u, 1000000), 8), u_span)), lu, seen}))
+    case Con{RaEdge{+ls, +be, _}, t} RaIv{v, +s, +e, +u, +lu, seen}:
+      +hot = U32.is_gt(lu, 0)
+      u_span = Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_lt(s, ls), Bool.and(U32.is_gt(e, be), U32.is_gt(u, 2)))),
+        U32.add(2, U32.mul(U32.min(U32.sub(u, 2), 1000000), 8)), u)
+      ra_weight_edges(t,
+        RaIv{v, s, e,
+          Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_lt(s, ls), Bool.and(U32.is_ge(e, ls), U32.is_le(e, be)))), U32.mul(U32.min(u, 1000000), 12),
+            Bool.pick(U32, Bool.and(hot, Bool.and(U32.is_ge(s, ls), U32.is_le(e, be))), U32.mul(U32.min(u, 1000000), 8), u_span)),
+          lu, seen})
 type RaParts is Data:
   RaParts{cross: List<&2, RaIv>, xmm_nc: List<&2, RaIv>, gpr_nc: List<&2, RaIv>}
 def ra_iv_is_leaf(+cd: Nat, no_lf: Bool, +s: U32, +e: U32, +cb: RaVec<U32>) -> Bool: opt_if(Bool, no_lf, _ => False{}, _ => Bool.and(U32.is_gt(s, 0), Bool.and(U32.is_lt(U32.add(e, 1), 65536), U32.is_eq(ra_vec_get(U32, cd, 0, U32.add(e, 1), cb), ra_vec_get(U32, cd, 0, s, cb)))))
@@ -175,7 +193,14 @@ def ra_try_go(+mode: U32, pool: List<&2, RaSlot>, found: Bool, +reg: U32, +pref:
   match pool found:
     case rest True{}: RaTry{True{}, reg, b5k_list_rev_go(RaSlot, acc, rest)}
     case Nil{} False{}: RaTry{False{}, 0, b5k_list_rev(RaSlot, acc)}
-    case Con{RaSlot{+r, +ov, os, +le, ow, +u}, t} False{}: (+free = Bool.or(Bool.not(u), U32.is_lt(le, s)); +hit = Bool.pick(Bool, U32.is_zero(mode), free, Bool.pick(Bool, U32.is_eq(mode, 1), Bool.and(U32.is_eq(r, pref), Bool.or(Bool.and(u, Bool.and(U32.is_eq(ov, src), U32.is_le(le, s))), Bool.and(Bool.not(only_used), free))), U32.is_eq(r, pref))); ra_try_go(mode, t, hit, r, pref, src, only_used, v, s, e, w, Con{Bool.pick(RaSlot, hit, RaSlot{r, v, s, e, w, True{}}, RaSlot{r, ov, os, le, ow, u}), acc}))
+    case Con{RaSlot{+r, +ov, os, +le, ow, +u}, t} False{}:
+      +free = Bool.or(Bool.not(u), U32.is_lt(le, s))
+      +hit = Bool.pick(Bool, U32.is_zero(mode), free,
+        Bool.pick(Bool, U32.is_eq(mode, 1),
+          Bool.and(U32.is_eq(r, pref), Bool.or(Bool.and(u, Bool.and(U32.is_eq(ov, src), U32.is_le(le, s))), Bool.and(Bool.not(only_used), free))),
+          U32.is_eq(r, pref)))
+      ra_try_go(mode, t, hit, r, pref, src, only_used, v, s, e, w,
+        Con{Bool.pick(RaSlot, hit, RaSlot{r, v, s, e, w, True{}}, RaSlot{r, ov, os, le, ow, u}), acc})
 def ra_un_try(-R: Type, t: RaTry, k: Bool -> U32 -> List<&2, RaSlot> -> R) -> R:
   RaTry{ok, r, pl} = t
   k(ok, r, pl)
@@ -224,7 +249,13 @@ def ra_put_pool(+which: U32, ev: RaEvictRes, +ce: List<&2, RaSlot>, +cr: List<&2
 def ra_min_lt(a: RaMin, b: RaMin) -> Bool:
   match a b:
     case RaMin{+fa, _, _, _, +wa, +lea} RaMin{+fb, _, _, _, +wb, +leb}: Bool.and(fa, Bool.or(Bool.not(fb), Bool.or(U32.is_lt(wa, wb), Bool.and(U32.is_eq(wa, wb), U32.is_gt(lea, leb)))))
-def ra_evict_lce(can_ce: Bool, +vd: Nat, +ml: RaMin, +mc: RaMin, +me: RaMin, +v: U32, +s: U32, +e: U32, +w: U32, +hints: RaVec<U32>, +rm: RaVec<U32>, +ce: List<&2, RaSlot>, +cr: List<&2, RaSlot>, +lf: List<&2, RaSlot>, +sp: RaSpills) -> RaAllocSt: (+pick_lf = ra_min_lt(ml, mc); opt_if(RaAllocSt, Bool.and(can_ce, ra_min_lt(me, Bool.pick(RaMin, pick_lf, ml, mc))), _ => ra_put_pool(0, ra_evict_pool(vd, me, v, s, e, w, hints, rm, ce, sp), Nil{}, cr, lf), _ => opt_if(RaAllocSt, pick_lf, _ => ra_put_pool(2, ra_evict_pool(vd, ml, v, s, e, w, hints, rm, lf, sp), ce, cr, Nil{}), _ => ra_put_pool(1, ra_evict_pool(vd, mc, v, s, e, w, hints, rm, cr, sp), ce, Nil{}, lf))))
+def ra_evict_lce(can_ce: Bool, +vd: Nat, +ml: RaMin, +mc: RaMin, +me: RaMin, +v: U32, +s: U32, +e: U32, +w: U32, +hints: RaVec<U32>, +rm: RaVec<U32>,
+  +ce: List<&2, RaSlot>, +cr: List<&2, RaSlot>, +lf: List<&2, RaSlot>, +sp: RaSpills) -> RaAllocSt:
+  +pick_lf = ra_min_lt(ml, mc)
+  opt_if(RaAllocSt, Bool.and(can_ce, ra_min_lt(me, Bool.pick(RaMin, pick_lf, ml, mc))),
+    _ => ra_put_pool(0, ra_evict_pool(vd, me, v, s, e, w, hints, rm, ce, sp), Nil{}, cr, lf),
+    _ => opt_if(RaAllocSt, pick_lf, _ => ra_put_pool(2, ra_evict_pool(vd, ml, v, s, e, w, hints, rm, lf, sp), ce, cr, Nil{}),
+      _ => ra_put_pool(1, ra_evict_pool(vd, mc, v, s, e, w, hints, rm, cr, sp), ce, Nil{}, lf)))
 def ra_assign_cross_k(tr: RaTry, vd: Nat, hints: RaVec<U32>, v: U32, s: U32, e: U32, w: U32, rm: RaVec<U32>, cr: List<&2, RaSlot>, lf: List<&2, RaSlot>, sp: RaSpills) -> RaAllocSt:
   match tr:
     case RaTry{True{}, r, ce2}: RaAllocSt{ra_vec_set(U32, vd, v, r, rm), ce2, cr, lf, sp}
@@ -273,7 +304,15 @@ def ra_assign_xmm_ov(+vd: Nat, +hints: RaVec<U32>, xs: List<&2, RaIv>, st: RaXmm
 def ra_finish_res(vd: Nat, st: RaAllocSt) -> RegAllocRes:
   RaAllocSt{rm, ce, _, _, RaSpills{sp, _, _}} = st
   RegAllocRes{rm, vd, ra_used_callee(ce), sp}
-def ra_finish_gpr(+vd: Nat, +cd: Nat, +hints: RaVec<U32>, no_calls: Bool, +res_h: Bool, +can_ce: Bool, +arity: U32, +cb: RaVec<U32>, +rm0: RaVec<U32>, +cr: List<&2, RaIv>, +nc: List<&2, RaIv>) -> RegAllocRes: ra_finish_res(vd, opt_if(RaAllocSt, no_calls, _ => ra_assign_nc_leaf(True{}, True{}, vd, cd, hints, RVEmpty{}, ra_msort(20n, nc), RaAllocSt{rm0, ra_mk_slots([3, 12, 13, 14, 15]), b5k_list_app(RaSlot, ra_mk_slots([8, 9, 10, 11]), ra_init_leaf(arity)), Nil{}, RaSpills{0, RVEmpty{}, RVEmpty{}}}), _ => cr0 = ra_mk_slots(Bool.pick(List<&2, U32>, res_h, [8, 9], [8, 9, 10, 11])); st1 = ra_assign_cross(vd, hints, ra_msort(20n, cr), RaAllocSt{rm0, ra_mk_slots([3, 12, 13, 14, 15]), cr0, ra_init_leaf(arity), RaSpills{0, RVEmpty{}, RVEmpty{}}}); ra_assign_nc_leaf(can_ce, False{}, vd, cd, hints, cb, ra_msort(20n, nc), st1)))
+def ra_finish_gpr(+vd: Nat, +cd: Nat, +hints: RaVec<U32>, no_calls: Bool, +res_h: Bool, +can_ce: Bool, +arity: U32, +cb: RaVec<U32>, +rm0: RaVec<U32>,
+  +cr: List<&2, RaIv>, +nc: List<&2, RaIv>) -> RegAllocRes:
+  ra_finish_res(vd,
+    opt_if(RaAllocSt, no_calls, _ => ra_assign_nc_leaf(True{}, True{}, vd, cd, hints, RVEmpty{}, ra_msort(20n, nc),
+      RaAllocSt{rm0, ra_mk_slots([3, 12, 13, 14, 15]), b5k_list_app(RaSlot, ra_mk_slots([8, 9, 10, 11]), ra_init_leaf(arity)), Nil{},
+        RaSpills{0, RVEmpty{}, RVEmpty{}}}), _ => cr0 = ra_mk_slots(Bool.pick(List<&2, U32>, res_h, [8, 9], [8, 9, 10, 11]));
+      st1 = ra_assign_cross(vd, hints, ra_msort(20n, cr),
+        RaAllocSt{rm0, ra_mk_slots([3, 12, 13, 14, 15]), cr0, ra_init_leaf(arity), RaSpills{0, RVEmpty{}, RVEmpty{}}});
+      ra_assign_nc_leaf(can_ce, False{}, vd, cd, hints, cb, ra_msort(20n, nc), st1)))
 def ra_blks_info_walk(blks: List<&2, IrBlock>, ops: List<&2, IrOp>, +acc: U32) -> U32:
   match blks ops:
     case Nil{} Nil{}: acc
@@ -318,7 +357,11 @@ def ra_v4_split(xs: List<&2, RaIv>, p0: List<&2, RaIv>, p1: List<&2, RaIv>) -> L
     case Con{iv, t}: ra_v4_split(t, p0, Con{iv, p1})
 def b5k_ra_v4_parts(+vd: Nat, +hints: RaVec<U32>, pts: RaParts) -> RegAllocRes:
   RaParts{_, xm, nc} = pts
-  ra_un_pair(List<&2, RaIv>, List<&2, RaIv>, RegAllocRes, ra_v4_split(b5k_list_app(RaIv, xm, nc), Nil{}, Nil{}), p0 => p1 => ra_un_xmm3(RegAllocRes, ra_assign_xmm_ov(vd, hints, ra_msort(20n, p0), RaXmmSt{RVEmpty{}, ra_mk_slots([22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]), Nil{}}), rm0 => xp0 => ov0 => ra_un_xmm3(RegAllocRes, ra_assign_xmm_ov(vd, hints, ra_msort(20n, p1), RaXmmSt{rm0, xp0, ov0}), rm1 => _ => ov1 => ra_spill_list(vd, ra_msort(20n, ov1), RaEvictRes{rm1, Nil{}, RaSpills{0, RVEmpty{}, RVEmpty{}}}))))
+  ra_un_pair(List<&2, RaIv>, List<&2, RaIv>, RegAllocRes, ra_v4_split(b5k_list_app(RaIv, xm, nc), Nil{}, Nil{}),
+    p0 => p1 => ra_un_xmm3(RegAllocRes,
+      ra_assign_xmm_ov(vd, hints, ra_msort(20n, p0), RaXmmSt{RVEmpty{}, ra_mk_slots([22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]), Nil{}}),
+      rm0 => xp0 => ov0 => ra_un_xmm3(RegAllocRes, ra_assign_xmm_ov(vd, hints, ra_msort(20n, p1), RaXmmSt{rm0, xp0, ov0}),
+        rm1 => _ => ov1 => ra_spill_list(vd, ra_msort(20n, ov1), RaEvictRes{rm1, Nil{}, RaSpills{0, RVEmpty{}, RVEmpty{}}}))))
 def b5k_ra_v4_scan(+vd: Nat, cd: Nat, arity: U32, tot: U32, sc: RaScan) -> RegAllocRes:
   RaScan{ivs, _, cb, _, rb, _, es, f32s, nf32s, +hints, cvals, _} = sc
   b5k_ra_v4_parts(vd, hints, ra_collect_ivs(vd, cd, True{}, True{}, arity, U32.to_nat(tot), 0, ivs, cvals, cb, rb, es, f32s, nf32s, RaParts{Nil{}, Nil{}, Nil{}}))
@@ -361,7 +404,15 @@ def peep_reg_use(+r: U32, inst: X64Inst) -> U32:
     case _: 2
 def peep_xmm_use(+x: U32, inst: X64Inst) -> U32:
   match inst:
-    case XXmmRR{+op, +d, +s}: (+v = U32.and(op, 15); +rd = Bool.pick(Bool, U32.is_ge(op, 256), Bool.or(U32.is_eq(s, x), Bool.and(Bool.and(U32.is_ne(v, 4), U32.is_ne(v, 7)), U32.is_eq(U32.and(U32.shrn(op, 4n), 15), x))), Bool.or(U32.is_eq(op, 14), Bool.or(U32.is_eq(s, x), Bool.and(Bool.and(U32.is_ne(op, 7), Bool.and(U32.is_ne(op, 4), U32.is_ne(op, 12))), U32.is_eq(d, x))))); +kl = Bool.and(U32.is_eq(d, x), Bool.and(Bool.not(rd), Bool.or(U32.is_ge(op, 256), Bool.or(U32.is_eq(op, 7), Bool.or(U32.is_eq(op, 4), U32.is_eq(op, 12)))))); Bool.pick(U32, kl, 1, Bool.pick(U32, rd, 2, 0)))
+    case XXmmRR{+op, +d, +s}:
+      +v = U32.and(op, 15)
+      +rd = Bool.pick(Bool, U32.is_ge(op, 256),
+        Bool.or(U32.is_eq(s, x), Bool.and(Bool.and(U32.is_ne(v, 4), U32.is_ne(v, 7)), U32.is_eq(U32.and(U32.shrn(op, 4n), 15), x))),
+        Bool.or(U32.is_eq(op, 14),
+          Bool.or(U32.is_eq(s, x), Bool.and(Bool.and(U32.is_ne(op, 7), Bool.and(U32.is_ne(op, 4), U32.is_ne(op, 12))), U32.is_eq(d, x)))))
+      +kl = Bool.and(U32.is_eq(d, x),
+        Bool.and(Bool.not(rd), Bool.or(U32.is_ge(op, 256), Bool.or(U32.is_eq(op, 7), Bool.or(U32.is_eq(op, 4), U32.is_eq(op, 12))))))
+      Bool.pick(U32, kl, 1, Bool.pick(U32, rd, 2, 0))
     case XXmmLoad{d, _, _}: Bool.to_u32(U32.is_eq(U32.and(d, 15), x))
     case XXmmStore{_, _, s}: Bool.pick(U32, U32.is_eq(U32.and(s, 15), x), 2, 0)
     case XCvt{+op, d, s}: Bool.pick(U32, Bool.and(Bool.or(U32.is_eq(op, 0), U32.is_eq(op, 2)), U32.is_eq(d, x)), 1, Bool.pick(U32, Bool.and(Bool.or(U32.is_eq(op, 1), U32.is_eq(op, 3)), U32.is_eq(s, x)), 2, 0))
@@ -460,7 +511,14 @@ def peep_next_flag_cc(mode: U32, xs: List<&2, X64Inst>) -> Bool:
     case m Con{h, t}: (+c1 = peep_flag_cc(h); peep_and_nflags(Bool.and(U32.is_ne(c1, 0), Bool.pick(Bool, U32.is_eq(m, 1), peep_is_zs_cc(U32.sub(c1, 1)), peep_is_z_or_nz(U32.sub(c1, 1)))), 3n, t))
     case _ _: False{}
 def peep_drop_m32_test(ok: Bool, +inst: X64Inst, +s1: X64Inst, +s2: X64Inst, tst: X64Inst, +t4: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt: Bool.pick(PeepSt, ok, PeepSt{t4, Con{s2, Con{s1, Con{inst, acc}}}}, PeepSt{Con{s1, Con{s2, Con{tst, t4}}}, Con{inst, acc}})
-def peep_mov_m32(+r1: U32, +r0: U32, +rd: U32, +rs: U32, +m1: U32, +m2: U32, +r2: U32, +s: U32, ni: X64Inst, oi: X64Inst, +t5: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt: Bool.pick(PeepSt, peep_and_dead(Bool.and(Bool.and(Bool.and(U32.is_eq(rd, r1), U32.is_eq(m1, r1)), Bool.and(U32.is_eq(m2, r1), U32.is_eq(s, r1))), Bool.and(U32.is_eq(r2, r0), Bool.and(U32.is_ne(r2, r1), U32.is_ne(r2, rs)))), 8n, r1, t5), PeepSt{t5, Con{XShift{9, r2, 32, False{}}, Con{XShift{8, r2, 32, False{}}, Con{ni, acc}}}}, PeepSt{Con{oi, Con{XShift{8, m1, 32, False{}}, Con{XShift{9, m2, 32, False{}}, Con{XMovRR{r2, s}, t5}}}}, Con{XMovRR{r1, r0}, acc}})
+def peep_mov_m32(+r1: U32, +r0: U32, +rd: U32, +rs: U32, +m1: U32, +m2: U32, +r2: U32, +s: U32, ni: X64Inst, oi: X64Inst, +t5: List<&2, X64Inst>, +acc: List<&2,
+  X64Inst>) -> PeepSt:
+  Bool.pick(PeepSt,
+    peep_and_dead(Bool.and(Bool.and(Bool.and(U32.is_eq(rd, r1), U32.is_eq(m1, r1)), Bool.and(U32.is_eq(m2, r1), U32.is_eq(s, r1))),
+      Bool.and(U32.is_eq(r2, r0), Bool.and(U32.is_ne(r2, r1), U32.is_ne(r2, rs)))),
+      8n, r1, t5),
+    PeepSt{t5, Con{XShift{9, r2, 32, False{}}, Con{XShift{8, r2, 32, False{}}, Con{ni, acc}}}},
+    PeepSt{Con{oi, Con{XShift{8, m1, 32, False{}}, Con{XShift{9, m2, 32, False{}}, Con{XMovRR{r2, s}, t5}}}}, Con{XMovRR{r1, r0}, acc}})
 # Jump Threading & Branch-to-Return (O(N), Short-Circuiting, Skip If Empty)
 type PeepLbls is Data:
   PeepLbls{tbl: RaVec<U32>, any: Bool}
@@ -586,7 +644,15 @@ def peep_st_fwd(+b1: U32, +d1: U32, +r1: U32, t: List<&2, X64Inst>, +acc: List<&
     case Con{XStore{+b2, +d2, +r2}, +t2}: opt_if(PeepSt, Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), _ => PeepSt{Con{XStore{b2, d2, r2}, t2}, acc}, _ => peep_st_fwd2(b1, d1, r1, Con{XStore{b2, d2, r2}, t2}, acc))
     case Con{XLoad{+r2, +b2, +d2}, +t2}: opt_if(PeepSt, Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), _ => PeepSt{peep_sl_tail(True{}, U32.is_eq(r1, r2), XMovRR{r2, r1}, XLoad{r2, b2, d2}, t2), Con{XStore{b1, d1, r1}, acc}}, _ => peep_st_fwd2(b1, d1, r1, Con{XLoad{r2, b2, d2}, t2}, acc))
     case rest: peep_st_fwd2(b1, d1, r1, rest, acc)
-def peep_xmm_fwd3(n1: X64Inst, o1: X64Inst, +x0: U32, +op: U32, +xd: U32, +xs: U32, +x2: U32, +s: U32, +t3: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt: Bool.pick(PeepSt, peep_and_scan(Bool.and(Bool.and(Bool.and(Bool.or(U32.is_lt(op, 4), Bool.and(U32.is_ge(op, 8), U32.is_le(op, 11))), U32.is_eq(xd, x0)), Bool.and(U32.is_eq(s, x0), U32.is_ne(x2, x0))), Bool.or(U32.is_eq(xs, x0), U32.is_ne(x2, xs))), 1, 8n, x0, t3), PeepSt{t3, Con{XXmmRR{op, x2, Bool.pick(U32, U32.is_eq(xs, x0), x2, xs)}, Con{n1, acc}}}, PeepSt{Con{XXmmRR{op, xd, xs}, Con{XXmmRR{7, x2, s}, t3}}, Con{o1, acc}})
+def peep_xmm_fwd3(n1: X64Inst, o1: X64Inst, +x0: U32, +op: U32, +xd: U32, +xs: U32, +x2: U32, +s: U32, +t3: List<&2, X64Inst>, +acc: List<&2,
+  X64Inst>) -> PeepSt:
+  Bool.pick(PeepSt,
+    peep_and_scan(Bool.and(Bool.and(Bool.and(Bool.or(U32.is_lt(op, 4), Bool.and(U32.is_ge(op, 8), U32.is_le(op, 11))), U32.is_eq(xd, x0)),
+      Bool.and(U32.is_eq(s, x0), U32.is_ne(x2, x0))),
+      Bool.or(U32.is_eq(xs, x0), U32.is_ne(x2, xs))),
+      1, 8n, x0, t3),
+    PeepSt{t3, Con{XXmmRR{op, x2, Bool.pick(U32, U32.is_eq(xs, x0), x2, xs)}, Con{n1, acc}}},
+    PeepSt{Con{XXmmRR{op, xd, xs}, Con{XXmmRR{7, x2, s}, t3}}, Con{o1, acc}})
 def peep_step_cmp(h: X64Inst, t: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt:
   match h t:
     case XCmpRR{a, b} Con{XMovRI32{z1, zi}, Con{XSetcc{cc, d}, Con{tst, Con{XJcc{jcc, lbl}, t5}}}}: peep_try_r6a(XCmpRR{a, b}, z1, zi, cc, d, tst, jcc, lbl, t5, acc)
@@ -609,7 +675,11 @@ def peep_step_imm(dlim: Nat, +r1: U32, +imm: U32, t: List<&2, X64Inst>, +acc: Li
 def peep_step_alu(dlim: Nat, h: X64Inst, t: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt:
   match h t:
     case XAluRI{5, +d, +imm} Con{XShift{8, +r2, 32, False{}}, Con{XShift{9, +r3, 32, False{}}, +t3}}: peep_drop_mask(peep_and_nflags(Bool.and(Bool.and(U32.is_eq(d, r2), U32.is_eq(d, r3)), U32.is_lt(imm, 2147483648)), 3n, t3), XAluRI{5, d, imm}, XShift{8, r2, 32, False{}}, XShift{9, r3, 32, False{}}, t3, acc)
-    case XAluRI{+op, +d, +imm} Con{XShift{8, +r2, 32, False{}}, Con{XShift{9, +r3, 32, False{}}, Con{XTestRR{+a, +b}, +t4}}}: peep_drop_m32_test(Bool.and(Bool.and(peep_is_alu_fl(op), Bool.not(peep_is_zero_alu(op, imm))), Bool.and(Bool.and(Bool.and(U32.is_eq(r2, d), U32.is_eq(r3, d)), Bool.and(U32.is_eq(a, d), U32.is_eq(b, d))), Bool.and(peep_next_flag_cc(0, t4), Bool.or(U32.is_eq(op, 1), Bool.not(peep_is_lut_jcc(d, t4)))))), XAluRI{op, d, imm}, XShift{8, r2, 32, False{}}, XShift{9, r3, 32, False{}}, XTestRR{a, b}, t4, acc)
+    case XAluRI{+op, +d, +imm} Con{XShift{8, +r2, 32, False{}}, Con{XShift{9, +r3, 32, False{}}, Con{XTestRR{+a, +b}, +t4}}}:
+      peep_drop_m32_test(Bool.and(Bool.and(peep_is_alu_fl(op), Bool.not(peep_is_zero_alu(op, imm))),
+        Bool.and(Bool.and(Bool.and(U32.is_eq(r2, d), U32.is_eq(r3, d)), Bool.and(U32.is_eq(a, d), U32.is_eq(b, d))),
+          Bool.and(peep_next_flag_cc(0, t4), Bool.or(U32.is_eq(op, 1), Bool.not(peep_is_lut_jcc(d, t4)))))),
+        XAluRI{op, d, imm}, XShift{8, r2, 32, False{}}, XShift{9, r3, 32, False{}}, XTestRR{a, b}, t4, acc)
     case XAluRI{+op, +d, +imm} Con{XTestRR{+a, +b}, +t2}: (+za = peep_is_zero_alu(op, imm); Bool.pick(PeepSt, Bool.and(Bool.and(peep_is_alu_fl(op), Bool.not(za)), Bool.and(Bool.and(U32.is_eq(a, d), U32.is_eq(b, d)), Bool.and(peep_next_flag_cc(1, t2), Bool.or(U32.is_eq(op, 1), Bool.not(peep_is_lut_jcc(d, t2)))))), PeepSt{t2, Con{XAluRI{op, d, imm}, acc}}, peep_drop_dead(peep_and_nflags(za, 3n, Con{XTestRR{a, b}, t2}), XAluRI{op, d, imm}, Con{XTestRR{a, b}, t2}, acc)))
     case XAluRI{+op, d, +imm} +t1: peep_drop_dead(peep_and_nflags(peep_is_zero_alu(op, imm), 3n, t1), XAluRI{op, d, imm}, t1, acc)
     case XShift{9, +d, +amt, False{}} Con{XShift{8, +r2, 32, False{}}, Con{XShift{9, +r3, 32, False{}}, +t3}}: peep_drop_mask(peep_and_nflags(Bool.and(Bool.and(U32.is_eq(d, r2), U32.is_eq(d, r3)), U32.is_ge(amt, 32)), 3n, t3), XShift{9, d, amt, False{}}, XShift{8, r2, 32, False{}}, XShift{9, r3, 32, False{}}, t3, acc)
@@ -629,7 +699,13 @@ def peep_step_xmm(dlim: Nat, h: X64Inst, t: List<&2, X64Inst>, +acc: List<&2, X6
     case XXmmLoad{+x0, +b, +d} Con{XXmmRR{7, +x2, +s}, +t2}: peep_xmm_fwd(Bool.and(U32.is_lt(x0, 32), Bool.and(U32.is_eq(U32.and(x0, 15), s), U32.is_ne(U32.and(x0, 15), x2))), U32.and(x0, 15), XXmmLoad{x0, b, d}, XXmmLoad{U32.or(U32.and(x0, 16), x2), b, d}, XXmmRR{7, x2, s}, t2, acc)
     case XCvt{+op, +x0, +g} Con{XXmmRR{7, +x2, +s}, +t2}: peep_xmm_fwd(Bool.and(Bool.or(U32.is_eq(op, 0), U32.is_eq(op, 2)), Bool.and(U32.is_eq(x0, s), U32.is_ne(x0, x2))), x0, XCvt{op, x0, g}, XCvt{op, x2, g}, XXmmRR{7, x2, s}, t2, acc)
     case XCvt{2, +x0, g} +t1: peep_drop_dead(peep_scan_go(1, dlim, 0, x0, t1), XCvt{2, x0, g}, t1, acc)
-    case XXmmStore{+b1, +d1, +x1} Con{XXmmLoad{+x2, +b2, +d2}, t2}: PeepSt{peep_sl_tail(Bool.and(Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), Bool.or(Bool.and(U32.is_lt(x1, 32), U32.is_eq(U32.shrn(x1, 4n), U32.shrn(x2, 4n))), Bool.and(U32.is_ge(x1, 48), Bool.and(U32.is_ge(x2, 32), U32.is_lt(x2, 48))))), U32.is_eq(U32.and(x1, 15), U32.and(x2, 15)), XXmmRR{Bool.pick(U32, U32.is_ge(x1, 48), 263, 7), U32.and(x2, 15), U32.and(x1, 15)}, XXmmLoad{x2, b2, d2}, t2), Con{XXmmStore{b1, d1, x1}, acc}}
+    case XXmmStore{+b1, +d1, +x1} Con{XXmmLoad{+x2, +b2, +d2}, t2}:
+      PeepSt{peep_sl_tail(Bool.and(Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)),
+        Bool.or(Bool.and(U32.is_lt(x1, 32), U32.is_eq(U32.shrn(x1, 4n), U32.shrn(x2, 4n))),
+          Bool.and(U32.is_ge(x1, 48), Bool.and(U32.is_ge(x2, 32), U32.is_lt(x2, 48))))),
+        U32.is_eq(U32.and(x1, 15), U32.and(x2, 15)), XXmmRR{Bool.pick(U32, U32.is_ge(x1, 48), 263, 7), U32.and(x2, 15), U32.and(x1, 15)}, XXmmLoad{x2, b2, d2},
+        t2),
+        Con{XXmmStore{b1, d1, x1}, acc}}
     case inst rest: PeepSt{rest, Con{inst, acc}}
 def peep_step(dlim: Nat, use_cmov: Bool, lcnt: RaVec<U32>, h: X64Inst, t: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt:
   match h t:
@@ -691,20 +767,65 @@ def peep_cm_upd(lcnt: RaVec<U32>, inst: X64Inst, st: PeepCSt) -> PeepCSt:
     case h PeepCSt{+cm, sl, scm, _}:
       +w = peep_wr_gpr(h)
       PeepCSt{ra_vec_set_if(U32, 2n, U32.is_ne(w, 0), U32.sub(w, 1), 0, cm), sl, scm, False{}}
-def peep_asr_ok(+k: U32, mask: U32, +d: U32, +s: U32, s2: U32, s3: U32, s4: U32, +tr: U32, tr2: U32, tr3: U32, zr: U32, cm: RaVec<U32>, +rest: List<&2, X64Inst>) -> Bool: (+m = Bool.pick(U32, Bool.and(U32.is_ge(k, 1), U32.is_le(k, 31)), U32.shln(4294967295, U32.to_nat(U32.sub(32, k))), 0); +c1 = peep_and_dead(Bool.and(Bool.and(Bool.and(U32.is_eq(s, s2), Bool.and(U32.is_eq(s, s3), U32.is_eq(s, s4))), Bool.and(U32.is_eq(tr, tr2), U32.is_eq(tr, tr3))), Bool.and(Bool.and(U32.is_ne(m, 0), U32.is_eq(mask, m)), Bool.and(U32.is_eq(ra_vec_get(U32, 2n, 0, zr, cm), 1), Bool.and(U32.is_ne(d, s), U32.is_ne(tr, d))))), 24n, s, rest); peep_and_nflags(Bool.pick(Bool, U32.is_eq(tr, s), c1, peep_and_dead(c1, 24n, tr, rest)), 3n, rest))
+def peep_asr_ok(+k: U32, mask: U32, +d: U32, +s: U32, s2: U32, s3: U32, s4: U32, +tr: U32, tr2: U32, tr3: U32, zr: U32, cm: RaVec<U32>, +rest: List<&2,
+  X64Inst>) -> Bool:
+  +m = Bool.pick(U32, Bool.and(U32.is_ge(k, 1), U32.is_le(k, 31)), U32.shln(4294967295, U32.to_nat(U32.sub(32, k))), 0)
+  +c1 = peep_and_dead(Bool.and(Bool.and(Bool.and(U32.is_eq(s, s2), Bool.and(U32.is_eq(s, s3), U32.is_eq(s, s4))),
+    Bool.and(U32.is_eq(tr, tr2), U32.is_eq(tr, tr3))),
+    Bool.and(Bool.and(U32.is_ne(m, 0), U32.is_eq(mask, m)),
+      Bool.and(U32.is_eq(ra_vec_get(U32, 2n, 0, zr, cm), 1), Bool.and(U32.is_ne(d, s), U32.is_ne(tr, d))))),
+    24n, s, rest)
+  peep_and_nflags(Bool.pick(Bool, U32.is_eq(tr, s), c1, peep_and_dead(c1, 24n, tr, rest)), 3n, rest)
 def peep_mul_scale(+c: U32) -> U32: Bool.pick(U32, U32.is_eq(c, 3), 1, Bool.pick(U32, U32.is_eq(c, 5), 2, Bool.pick(U32, U32.is_eq(c, 9), 3, 0)))
 def peep_asr_res(ok: Bool, lcnt: RaVec<U32>, +d: U32, +s: U32, +k: U32, +h0: X64Inst, rest_ok: List<&2, X64Inst>, rest_fail: List<&2, X64Inst>, +st: PeepCSt, cm_ok: RaVec<U32>, acc_ok: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSSt:
   PeepCSt{_, sl, scm, _} = st
   Bool.pick(PeepSSt, ok, PeepSSt{rest_ok, PeepCSt{cm_ok, sl, scm, False{}}, Con{XShift{10, d, k, False{}}, Con{XMovRR{d, s}, acc_ok}}}, PeepSSt{rest_fail, peep_cm_upd(lcnt, h0, st), Con{h0, acc}})
 def peep_sar_mov(lcnt: RaVec<U32>, scnt: RaVec<U32>, +d: U32, +s: U32, t: List<&2, X64Inst>, st: PeepCSt, +acc: List<&2, X64Inst>) -> PeepSSt:
   match t st:
-    case Con{XShift{9, +d2, +k, False{}}, Con{XShift{9, +s2, 31, False{}}, Con{XMovRI32{+mr, +mask}, Con{XTestRR{+s3, +s4}, Con{XMovRR{+tr, +zr}, Con{XCmov{5, +tr2, +mr2}, Con{XAluRR{6, +d3, +tr3}, +t8}}}}}}} PeepCSt{+cm, sl, scm, nf}: peep_asr_res(Bool.and(Bool.and(Bool.and(U32.is_eq(d, d2), U32.is_eq(d, d3)), Bool.and(U32.is_eq(mr, mr2), Bool.and(U32.is_ne(mr, d), U32.is_ne(mr, s)))), peep_asr_ok(k, mask, d, s, s2, s3, s4, tr, tr2, tr3, zr, cm, t8)), lcnt, d, s, k, XMovRR{d, s}, t8, Con{XShift{9, d2, k, False{}}, Con{XShift{9, s2, 31, False{}}, Con{XMovRI32{mr, mask}, Con{XTestRR{s3, s4}, Con{XMovRR{tr, zr}, Con{XCmov{5, tr2, mr2}, Con{XAluRR{6, d3, tr3}, t8}}}}}}}, PeepCSt{cm, sl, scm, nf}, ra_vec_set(U32, 2n, d, 0, ra_vec_set(U32, 2n, mr, mask, cm)), Con{XMovRI32{mr, mask}, acc}, acc)
-    case Con{XShift{9, +d2, +k, False{}}, Con{XShift{9, +s2, 31, False{}}, Con{XTestRR{+s3, +s4}, Con{XMovRR{+tr, +zr}, Con{XCmov{5, +tr2, +mr}, Con{XAluRR{6, +d3, +tr3}, +t7}}}}}} PeepCSt{+cm, sl, scm, nf}: peep_asr_res(Bool.and(Bool.and(U32.is_eq(d, d2), U32.is_eq(d, d3)), peep_asr_ok(k, ra_vec_get(U32, 2n, 0, mr, cm), d, s, s2, s3, s4, tr, tr2, tr3, zr, cm, t7)), lcnt, d, s, k, XMovRR{d, s}, t7, Con{XShift{9, d2, k, False{}}, Con{XShift{9, s2, 31, False{}}, Con{XTestRR{s3, s4}, Con{XMovRR{tr, zr}, Con{XCmov{5, tr2, mr}, Con{XAluRR{6, d3, tr3}, t7}}}}}}, PeepCSt{cm, sl, scm, nf}, ra_vec_set(U32, 2n, d, 0, cm), acc, acc)
-    case Con{XShift{9, +t0b, +k, False{}}, Con{XStore{5, +dp, +t0c}, Con{XShift{9, +s2, 31, False{}}, Con{XTestRR{+s3, +s4}, Con{XMovRR{+tr, +zr}, Con{XCmov{5, +tr2, +mr}, Con{XLoad{+d1, 5, +dp2}, Con{XAluRR{6, +d2, +tr3}, +t9}}}}}}}} PeepCSt{+cm, sl, scm, nf}: (+dk = peep_rbp_key(dp); +c1 = Bool.and(Bool.and(Bool.and(U32.is_eq(d, t0b), U32.is_eq(d, t0c)), Bool.and(Bool.and(U32.is_eq(dp, dp2), Bool.and(U32.is_ne(dk, 0), U32.is_eq(ra_vec_get(U32, 5n, 0, dk, scnt), 1))), U32.is_eq(d1, d2))), peep_asr_ok(k, ra_vec_get(U32, 2n, 0, mr, cm), d1, s, s2, s3, s4, tr, tr2, tr3, zr, cm, t9)); peep_asr_res(Bool.pick(Bool, Bool.or(U32.is_eq(d, d1), Bool.or(U32.is_eq(d, s), U32.is_eq(d, tr))), c1, peep_and_dead(c1, 24n, d, t9)), lcnt, d1, s, k, XMovRR{d, s}, t9, Con{XShift{9, t0b, k, False{}}, Con{XStore{5, dp, t0c}, Con{XShift{9, s2, 31, False{}}, Con{XTestRR{s3, s4}, Con{XMovRR{tr, zr}, Con{XCmov{5, tr2, mr}, Con{XLoad{d1, 5, dp2}, Con{XAluRR{6, d2, tr3}, t9}}}}}}}}, PeepCSt{cm, sl, scm, nf}, ra_vec_set(U32, 2n, d1, 0, cm), acc, acc))
+    case Con{XShift{9, +d2, +k, False{}},
+      Con{XShift{9, +s2, 31, False{}},
+        Con{XMovRI32{+mr, +mask},
+          Con{XTestRR{+s3, +s4}, Con{XMovRR{+tr, +zr}, Con{XCmov{5, +tr2, +mr2}, Con{XAluRR{6, +d3, +tr3}, +t8}}}}}}} PeepCSt{+cm, sl, scm, nf}:
+      peep_asr_res(Bool.and(Bool.and(Bool.and(U32.is_eq(d, d2), U32.is_eq(d, d3)), Bool.and(U32.is_eq(mr, mr2), Bool.and(U32.is_ne(mr, d), U32.is_ne(mr, s)))),
+        peep_asr_ok(k, mask, d, s, s2, s3, s4, tr, tr2, tr3, zr, cm, t8)),
+        lcnt, d, s, k, XMovRR{d, s}, t8,
+        Con{XShift{9, d2, k, False{}},
+          Con{XShift{9, s2, 31, False{}},
+            Con{XMovRI32{mr, mask}, Con{XTestRR{s3, s4}, Con{XMovRR{tr, zr}, Con{XCmov{5, tr2, mr2}, Con{XAluRR{6, d3, tr3}, t8}}}}}}},
+        PeepCSt{cm, sl, scm, nf}, ra_vec_set(U32, 2n, d, 0, ra_vec_set(U32, 2n, mr, mask, cm)), Con{XMovRI32{mr, mask}, acc}, acc)
+    case Con{XShift{9, +d2, +k, False{}},
+      Con{XShift{9, +s2, 31, False{}},
+        Con{XTestRR{+s3, +s4}, Con{XMovRR{+tr, +zr}, Con{XCmov{5, +tr2, +mr}, Con{XAluRR{6, +d3, +tr3}, +t7}}}}}} PeepCSt{+cm, sl, scm, nf}:
+      peep_asr_res(Bool.and(Bool.and(U32.is_eq(d, d2), U32.is_eq(d, d3)),
+        peep_asr_ok(k, ra_vec_get(U32, 2n, 0, mr, cm), d, s, s2, s3, s4, tr, tr2, tr3, zr, cm, t7)),
+        lcnt, d, s, k, XMovRR{d, s}, t7,
+        Con{XShift{9, d2, k, False{}},
+          Con{XShift{9, s2, 31, False{}}, Con{XTestRR{s3, s4}, Con{XMovRR{tr, zr}, Con{XCmov{5, tr2, mr}, Con{XAluRR{6, d3, tr3}, t7}}}}}},
+        PeepCSt{cm, sl, scm, nf}, ra_vec_set(U32, 2n, d, 0, cm), acc, acc)
+    case Con{XShift{9, +t0b, +k, False{}},
+      Con{XStore{5, +dp, +t0c},
+        Con{XShift{9, +s2, 31, False{}},
+          Con{XTestRR{+s3, +s4},
+            Con{XMovRR{+tr, +zr}, Con{XCmov{5, +tr2, +mr}, Con{XLoad{+d1, 5, +dp2}, Con{XAluRR{6, +d2, +tr3}, +t9}}}}}}}} PeepCSt{+cm, sl, scm, nf}:
+      +dk = peep_rbp_key(dp)
+      +c1 = Bool.and(Bool.and(Bool.and(U32.is_eq(d, t0b), U32.is_eq(d, t0c)),
+        Bool.and(Bool.and(U32.is_eq(dp, dp2), Bool.and(U32.is_ne(dk, 0), U32.is_eq(ra_vec_get(U32, 5n, 0, dk, scnt), 1))), U32.is_eq(d1, d2))),
+        peep_asr_ok(k, ra_vec_get(U32, 2n, 0, mr, cm), d1, s, s2, s3, s4, tr, tr2, tr3, zr, cm, t9))
+      peep_asr_res(Bool.pick(Bool, Bool.or(U32.is_eq(d, d1), Bool.or(U32.is_eq(d, s), U32.is_eq(d, tr))), c1, peep_and_dead(c1, 24n, d, t9)), lcnt, d1, s, k,
+        XMovRR{d, s}, t9,
+        Con{XShift{9, t0b, k, False{}},
+          Con{XStore{5, dp, t0c},
+            Con{XShift{9, s2, 31, False{}},
+              Con{XTestRR{s3, s4}, Con{XMovRR{tr, zr}, Con{XCmov{5, tr2, mr}, Con{XLoad{d1, 5, dp2}, Con{XAluRR{6, d2, tr3}, t9}}}}}}}},
+        PeepCSt{cm, sl, scm, nf}, ra_vec_set(U32, 2n, d1, 0, cm), acc, acc)
     case t1 _: PeepSSt{t1, peep_cm_upd(lcnt, XMovRR{d, s}, st), Con{XMovRR{d, s}, acc}}
 def peep_sar_step(lcnt: RaVec<U32>, scnt: RaVec<U32>, h: X64Inst, t: List<&2, X64Inst>, st: PeepCSt, +acc: List<&2, X64Inst>) -> PeepSSt:
   match h t st:
-    case XMovRI32{+r1, +imm} Con{XMul{+d, +s}, +t2} PeepCSt{+cm, +sl, +scm, nf}: (+sc = Bool.pick(U32, Bool.and(U32.is_eq(s, r1), Bool.and(U32.is_ne(d, r1), U32.is_ne(d, 4))), peep_mul_scale(imm), 0); Bool.pick(PeepSSt, peep_and_dead(peep_and_nflags(U32.is_ne(sc, 0), 3n, t2), 6n, r1, t2), PeepSSt{t2, PeepCSt{ra_vec_set(U32, 2n, d, 0, ra_vec_set(U32, 2n, r1, 0, cm)), sl, scm, False{}}, Con{XMul{d, U32.add(16, sc)}, acc}}, PeepSSt{Con{XMul{d, s}, t2}, peep_cm_upd(lcnt, XMovRI32{r1, imm}, PeepCSt{cm, sl, scm, nf}), Con{XMovRI32{r1, imm}, acc}}))
+    case XMovRI32{+r1, +imm} Con{XMul{+d, +s}, +t2} PeepCSt{+cm, +sl, +scm, nf}:
+      +sc = Bool.pick(U32, Bool.and(U32.is_eq(s, r1), Bool.and(U32.is_ne(d, r1), U32.is_ne(d, 4))), peep_mul_scale(imm), 0)
+      Bool.pick(PeepSSt, peep_and_dead(peep_and_nflags(U32.is_ne(sc, 0), 3n, t2), 6n, r1, t2),
+        PeepSSt{t2, PeepCSt{ra_vec_set(U32, 2n, d, 0, ra_vec_set(U32, 2n, r1, 0, cm)), sl, scm, False{}}, Con{XMul{d, U32.add(16, sc)}, acc}},
+        PeepSSt{Con{XMul{d, s}, t2}, peep_cm_upd(lcnt, XMovRI32{r1, imm}, PeepCSt{cm, sl, scm, nf}), Con{XMovRI32{r1, imm}, acc}})
     case XMul{+d, +s} +t1 PeepCSt{+cm, +sl, +scm, nf}:
       +sc = Bool.pick(U32, U32.is_ne(d, 4), peep_mul_scale(ra_vec_get(U32, 2n, 0, s, cm)), 0)
       PeepSSt{t1, peep_cm_upd(lcnt, XMul{d, s}, PeepCSt{cm, sl, scm, nf}), Con{Bool.pick(X64Inst, peep_and_nflags(U32.is_ne(sc, 0), 3n, t1), XMul{d, U32.add(16, sc)}, XMul{d, s}), acc}}

@@ -732,7 +732,10 @@ def find_cold_boundary(lines: list[str]) -> int:
                     # the cold stub section).
                     has_cold_rt = any(
                         RELOC_RE.match(lines[k])
-                        and "p111_rt_" in RELOC_RE.match(lines[k]).group(2)  # type: ignore[union-attr]
+                        and (
+                            "p111_rt_" in RELOC_RE.match(lines[k]).group(2)  # type: ignore[union-attr]
+                            or "p113_rt_" in RELOC_RE.match(lines[k]).group(2)  # type: ignore[union-attr]
+                        )
                         for k in range(last_hot_anchor_line + 1, idx)
                     )
                     if not has_cold_rt and idx > last_hot_anchor_line:

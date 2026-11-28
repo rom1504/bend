@@ -66,17 +66,67 @@ def opt_alll3(~A: Data, ~E1: Data, ~E2: Data, ~E3: Data, ~f: E1 -> E2 -> E3 -> A
 type CoreCtorSpec is Data:
   CoreCtorSpec{name: String, arity: U32}
 def low_core_specs() -> List<&2, CoreCtorSpec>:
-  [CoreCtorSpec{"SNil", 0}, CoreCtorSpec{"SCon", 2}, CoreCtorSpec{"WNil", 0}, CoreCtorSpec{"WCon", 2}, CoreCtorSpec{"Nil", 0}, CoreCtorSpec{"Con", 2}, CoreCtorSpec{"Tuple", 2}, CoreCtorSpec{"Unit", 0}, CoreCtorSpec{"None", 0}, CoreCtorSpec{"Some", 1}, CoreCtorSpec{"Fail", 1}, CoreCtorSpec{"Done", 1}, CoreCtorSpec{"Emit", 2}, CoreCtorSpec{"Halt", 1}, CoreCtorSpec{"True", 0}, CoreCtorSpec{"LT", 0}, CoreCtorSpec{"EQ", 0}, CoreCtorSpec{"GT", 0}, CoreCtorSpec{"False", 0}, CoreCtorSpec{"Pair", 2}, CoreCtorSpec{"Inl", 1}, CoreCtorSpec{"Inr", 1}, CoreCtorSpec{"ALeaf", 1}, CoreCtorSpec{"ANode", 2}, CoreCtorSpec{"MTip", 0}, CoreCtorSpec{"MLeaf", 2}, CoreCtorSpec{"MNode", 3}, CoreCtorSpec{"Exit", 1}, CoreCtorSpec{"IO.print", 2}, CoreCtorSpec{"IO.print_err", 2}, CoreCtorSpec{"IO.args", 1}, CoreCtorSpec{"IO.now", 1}, CoreCtorSpec{"File.open", 3}, CoreCtorSpec{"File.read", 3}, CoreCtorSpec{"File.size", 2}, CoreCtorSpec{"File.write", 3}, CoreCtorSpec{"File.write_bytes", 3}, CoreCtorSpec{"File.close", 2}, CoreCtorSpec{"__io_emit", 0}]
+  [CoreCtorSpec{"SNil", 0}, CoreCtorSpec{"SCon", 2}, CoreCtorSpec{"WNil", 0}, CoreCtorSpec{"WCon", 2}, CoreCtorSpec{"Nil", 0}, CoreCtorSpec{"Con", 2},
+    CoreCtorSpec{"Tuple", 2}, CoreCtorSpec{"Unit", 0}, CoreCtorSpec{"None", 0}, CoreCtorSpec{"Some", 1}, CoreCtorSpec{"Fail", 1}, CoreCtorSpec{"Done", 1},
+    CoreCtorSpec{"Emit", 2}, CoreCtorSpec{"Halt", 1}, CoreCtorSpec{"True", 0}, CoreCtorSpec{"LT", 0}, CoreCtorSpec{"EQ", 0}, CoreCtorSpec{"GT", 0},
+    CoreCtorSpec{"False", 0}, CoreCtorSpec{"Pair", 2}, CoreCtorSpec{"Inl", 1}, CoreCtorSpec{"Inr", 1}, CoreCtorSpec{"ALeaf", 1}, CoreCtorSpec{"ANode", 2},
+    CoreCtorSpec{"MTip", 0}, CoreCtorSpec{"MLeaf", 2}, CoreCtorSpec{"MNode", 3}, CoreCtorSpec{"Exit", 1}, CoreCtorSpec{"IO.print", 2},
+    CoreCtorSpec{"IO.print_err", 2}, CoreCtorSpec{"IO.args", 1}, CoreCtorSpec{"IO.now", 1}, CoreCtorSpec{"File.open", 3}, CoreCtorSpec{"File.read", 3},
+    CoreCtorSpec{"File.size", 2}, CoreCtorSpec{"File.write", 3}, CoreCtorSpec{"File.write_bytes", 3}, CoreCtorSpec{"File.close", 2},
+    CoreCtorSpec{"__io_emit", 0}]
 def low_seed_u32_map(+syms: SymTab, xs: List<&2, CoreCtorSpec>, +acc: U32Map) -> U32Map:
   match xs:
     case Nil{}: acc
     case Con{CoreCtorSpec{nm, +code}, t}: low_seed_u32_map(syms, t, chk_maybe(U32, U32Map, symtab_lookup(syms, nm), acc, s => um_set(acc, s, code)))
 def low_intr_specs() -> List<&2, CoreCtorSpec>:
-  [CoreCtorSpec{"U32.add", 1}, CoreCtorSpec{"U32.sub", 2}, CoreCtorSpec{"U32.mul", 3}, CoreCtorSpec{"U32.div", 4}, CoreCtorSpec{"U32.mod", 5}, CoreCtorSpec{"U32.and", 6}, CoreCtorSpec{"Bool.and", 6}, CoreCtorSpec{"U32.or", 7}, CoreCtorSpec{"Bool.or", 7}, CoreCtorSpec{"U32.xor", 8}, CoreCtorSpec{"Bool.xor", 8}, CoreCtorSpec{"U32.is_eq", 11}, CoreCtorSpec{"U32.is_ne", 12}, CoreCtorSpec{"U32.is_lt", 13}, CoreCtorSpec{"U32.is_le", 14}, CoreCtorSpec{"U32.is_gt", 15}, CoreCtorSpec{"U32.is_ge", 16}, CoreCtorSpec{"U32.min", 17}, CoreCtorSpec{"U32.max", 18}, CoreCtorSpec{"U32.inc", 19}, CoreCtorSpec{"U32.dec", 20}, CoreCtorSpec{"U32.is_zero", 21}, CoreCtorSpec{"Bool.not", 21}, CoreCtorSpec{"U32.shl", 22}, CoreCtorSpec{"U32.shr", 23}, CoreCtorSpec{"U32.shln", 24},
-   CoreCtorSpec{"U32.shrn", 25}, CoreCtorSpec{"U32.not", 26}, CoreCtorSpec{"U32.from_nat", 27}, CoreCtorSpec{"U32.to_nat", 27}, CoreCtorSpec{"F32.bits", 27}, CoreCtorSpec{"Bool.to_u32", 27}, CoreCtorSpec{"Char.to_u32", 27}, CoreCtorSpec{"Char.from_u32", 27}, CoreCtorSpec{"__io_print", 31}, CoreCtorSpec{"__io_print_err", 32}, CoreCtorSpec{"__io_args", 33}, CoreCtorSpec{"__io_now", 34}, CoreCtorSpec{"__file_open", 35}, CoreCtorSpec{"__file_read", 36}, CoreCtorSpec{"__file_size", 37}, CoreCtorSpec{"__file_write", 38}, CoreCtorSpec{"__file_write_bytes", 39}, CoreCtorSpec{"__file_close", 54}, CoreCtorSpec{"F32.add", 40}, CoreCtorSpec{"F32.sub", 41}, CoreCtorSpec{"F32.mul", 42}, CoreCtorSpec{"F32.div", 43}, CoreCtorSpec{"F32.is_eq", 44}, CoreCtorSpec{"F32.is_ne", 45}, CoreCtorSpec{"F32.is_lt", 46},
-   CoreCtorSpec{"F32.is_le", 47}, CoreCtorSpec{"F32.is_gt", 48}, CoreCtorSpec{"F32.is_ge", 49}, CoreCtorSpec{"F32.neg", 50}, CoreCtorSpec{"F32.sqrt", 51}, CoreCtorSpec{"U32.to_f32", 52}, CoreCtorSpec{"F32.from_u32", 52}, CoreCtorSpec{"F32.to_u32", 53}, CoreCtorSpec{"Array.new", 60}, CoreCtorSpec{"Array.get", 61}, CoreCtorSpec{"Array.get_unchecked", 61}, CoreCtorSpec{"Array.set", 62}, CoreCtorSpec{"Array.set_unchecked", 62}, CoreCtorSpec{"Array.swap", 63}, CoreCtorSpec{"Array.size", 64}, CoreCtorSpec{"Array.clone", 65}, CoreCtorSpec{"U32.cmp", 66}, CoreCtorSpec{"U32.log2", 67}, CoreCtorSpec{"String.length", 67}, CoreCtorSpec{"String.eq", 67}, CoreCtorSpec{"String.is_empty", 67}, CoreCtorSpec{"String.starts_with", 67}, CoreCtorSpec{"Cmp.is_eq", 67},
-   CoreCtorSpec{"F32.exp", 137}, CoreCtorSpec{"F32.log", 138}, CoreCtorSpec{"F32.log2", 139}, CoreCtorSpec{"F32.log10", 140}, CoreCtorSpec{"F32.sin", 141}, CoreCtorSpec{"F32.cos", 142}, CoreCtorSpec{"F32.tan", 143}, CoreCtorSpec{"F32.asin", 144}, CoreCtorSpec{"F32.acos", 145}, CoreCtorSpec{"F32.atan", 146}, CoreCtorSpec{"F32.sinh", 147}, CoreCtorSpec{"F32.cosh", 148}, CoreCtorSpec{"F32.tanh", 149}, CoreCtorSpec{"F32.floor", 150}, CoreCtorSpec{"F32.ceil", 151}, CoreCtorSpec{"F32.trunc", 152}, CoreCtorSpec{"F32.abs", 153}, CoreCtorSpec{"F32.pow", 154}, CoreCtorSpec{"F32.atan2", 155}, CoreCtorSpec{"F32.mod", 156}, CoreCtorSpec{"F32.show", 160}, CoreCtorSpec{"F32.read", 161}, CoreCtorSpec{"__nat_add", 162}, CoreCtorSpec{"Nat.add", 162}, CoreCtorSpec{"Nat.sub", 163}, CoreCtorSpec{"__nat_mul", 164},
-   CoreCtorSpec{"Nat.mul", 164}, CoreCtorSpec{"Nat.double", 165}, CoreCtorSpec{"Nat.cmp", 166}, CoreCtorSpec{"Nat.is_lt", 167}, CoreCtorSpec{"Nat.divmod", 170}, CoreCtorSpec{"Array.atomic.add", 177}, CoreCtorSpec{"Array.atomic.min", 178}, CoreCtorSpec{"Array.atomic.max", 179}, CoreCtorSpec{"Array.atomic.and", 180}, CoreCtorSpec{"Array.atomic.or", 181}, CoreCtorSpec{"Array.atomic.xor", 182}, CoreCtorSpec{"Array.atomic.exch", 183}, CoreCtorSpec{"Array.atomic.cas", 184}, CoreCtorSpec{"Array.atomic.fadd", 185}, CoreCtorSpec{"F32.from_nat", 186}]
+  [CoreCtorSpec{"U32.add",
+    1}, CoreCtorSpec{"U32.sub",
+      2}, CoreCtorSpec{"U32.mul", 3}, CoreCtorSpec{"U32.div", 4}, CoreCtorSpec{"U32.mod", 5}, CoreCtorSpec{"U32.and", 6}, CoreCtorSpec{"Bool.and",
+    6}, CoreCtorSpec{"U32.or", 7}, CoreCtorSpec{"Bool.or", 7}, CoreCtorSpec{"U32.xor", 8}, CoreCtorSpec{"Bool.xor", 8}, CoreCtorSpec{"U32.is_eq",
+    11}, CoreCtorSpec{"U32.is_ne",
+      12}, CoreCtorSpec{"U32.is_lt",
+        13}, CoreCtorSpec{"U32.is_le",
+          14}, CoreCtorSpec{"U32.is_gt",
+            15}, CoreCtorSpec{"U32.is_ge",
+              16}, CoreCtorSpec{"U32.min",
+                17}, CoreCtorSpec{"U32.max", 18}, CoreCtorSpec{"U32.inc", 19}, CoreCtorSpec{"U32.dec", 20}, CoreCtorSpec{"U32.is_zero",
+    21}, CoreCtorSpec{"Bool.not", 21}, CoreCtorSpec{"U32.shl", 22}, CoreCtorSpec{"U32.shr", 23}, CoreCtorSpec{"U32.shln", 24},
+   CoreCtorSpec{"U32.shrn", 25}, CoreCtorSpec{"U32.not", 26}, CoreCtorSpec{"U32.from_nat",
+     27}, CoreCtorSpec{"U32.to_nat", 27}, CoreCtorSpec{"F32.bits", 27}, CoreCtorSpec{"Bool.to_u32",
+       27}, CoreCtorSpec{"Char.to_u32", 27}, CoreCtorSpec{"Char.from_u32",
+     27}, CoreCtorSpec{"__io_print", 31}, CoreCtorSpec{"__io_print_err",
+     32}, CoreCtorSpec{"__io_args", 33}, CoreCtorSpec{"__io_now", 34}, CoreCtorSpec{"__file_open",
+       35}, CoreCtorSpec{"__file_read", 36}, CoreCtorSpec{"__file_size", 37}, CoreCtorSpec{"__file_write",
+       38}, CoreCtorSpec{"__file_write_bytes",
+     39}, CoreCtorSpec{"__file_close",
+       54}, CoreCtorSpec{"F32.add", 40}, CoreCtorSpec{"F32.sub", 41}, CoreCtorSpec{"F32.mul", 42}, CoreCtorSpec{"F32.div", 43}, CoreCtorSpec{"F32.is_eq",
+         44}, CoreCtorSpec{"F32.is_ne", 45}, CoreCtorSpec{"F32.is_lt", 46},
+   CoreCtorSpec{"F32.is_le",
+     47}, CoreCtorSpec{"F32.is_gt", 48}, CoreCtorSpec{"F32.is_ge", 49}, CoreCtorSpec{"F32.neg", 50}, CoreCtorSpec{"F32.sqrt", 51}, CoreCtorSpec{"U32.to_f32",
+     52}, CoreCtorSpec{"F32.from_u32",
+     52}, CoreCtorSpec{"F32.to_u32", 53}, CoreCtorSpec{"Array.new", 60}, CoreCtorSpec{"Array.get", 61}, CoreCtorSpec{"Array.get_unchecked",
+     61}, CoreCtorSpec{"Array.set", 62}, CoreCtorSpec{"Array.set_unchecked",
+       62}, CoreCtorSpec{"Array.swap", 63}, CoreCtorSpec{"Array.size", 64}, CoreCtorSpec{"Array.clone",
+         65}, CoreCtorSpec{"U32.cmp", 66}, CoreCtorSpec{"U32.log2", 67}, CoreCtorSpec{"String.length",
+         67}, CoreCtorSpec{"String.eq", 67}, CoreCtorSpec{"String.is_empty",
+         67}, CoreCtorSpec{"String.starts_with",
+         67}, CoreCtorSpec{"Cmp.is_eq", 67},
+   CoreCtorSpec{"F32.exp", 137}, CoreCtorSpec{"F32.log", 138}, CoreCtorSpec{"F32.log2", 139}, CoreCtorSpec{"F32.log10",
+     140}, CoreCtorSpec{"F32.sin", 141}, CoreCtorSpec{"F32.cos", 142}, CoreCtorSpec{"F32.tan", 143}, CoreCtorSpec{"F32.asin",
+       144}, CoreCtorSpec{"F32.acos",
+         145}, CoreCtorSpec{"F32.atan",
+           146}, CoreCtorSpec{"F32.sinh", 147}, CoreCtorSpec{"F32.cosh", 148}, CoreCtorSpec{"F32.tanh", 149}, CoreCtorSpec{"F32.floor",
+       150}, CoreCtorSpec{"F32.ceil", 151}, CoreCtorSpec{"F32.trunc",
+         152}, CoreCtorSpec{"F32.abs", 153}, CoreCtorSpec{"F32.pow", 154}, CoreCtorSpec{"F32.atan2",
+           155}, CoreCtorSpec{"F32.mod", 156}, CoreCtorSpec{"F32.show", 160}, CoreCtorSpec{"F32.read", 161}, CoreCtorSpec{"__nat_add",
+             162}, CoreCtorSpec{"Nat.add", 162}, CoreCtorSpec{"Nat.sub", 163}, CoreCtorSpec{"__nat_mul", 164},
+   CoreCtorSpec{"Nat.mul", 164}, CoreCtorSpec{"Nat.double",
+     165}, CoreCtorSpec{"Nat.cmp", 166}, CoreCtorSpec{"Nat.is_lt", 167}, CoreCtorSpec{"Nat.divmod", 170}, CoreCtorSpec{"Array.atomic.add",
+     177}, CoreCtorSpec{"Array.atomic.min",
+       178}, CoreCtorSpec{"Array.atomic.max",
+         179}, CoreCtorSpec{"Array.atomic.and",
+           180}, CoreCtorSpec{"Array.atomic.or", 181}, CoreCtorSpec{"Array.atomic.xor", 182}, CoreCtorSpec{"Array.atomic.exch",
+     183}, CoreCtorSpec{"Array.atomic.cas", 184}, CoreCtorSpec{"Array.atomic.fadd", 185}, CoreCtorSpec{"F32.from_nat", 186}]
 def low_kind_specs() -> List<&2, CoreCtorSpec>:
   [CoreCtorSpec{"False", 1}, CoreCtorSpec{"True", 2}, CoreCtorSpec{"Zero", 3}, CoreCtorSpec{"Succ", 4}, CoreCtorSpec{"Chr", 5}, CoreCtorSpec{"ALeaf", 8}, CoreCtorSpec{"ANode", 9}, CoreCtorSpec{"LT", 10}, CoreCtorSpec{"EQ", 11}, CoreCtorSpec{"GT", 12}, CoreCtorSpec{"Pair", 13}, CoreCtorSpec{"U32", 14}, CoreCtorSpec{"Nat", 15}, CoreCtorSpec{"F32", 16}, CoreCtorSpec{"Char", 17}, CoreCtorSpec{"Bool", 18}, CoreCtorSpec{"WNil", 19}, CoreCtorSpec{"WCon", 20}, CoreCtorSpec{"Word", 21}]
 def low_is_scalar_type(+skind: U32Map, ty: Expr) -> Bool:
@@ -102,7 +152,13 @@ def low_seed_core(specs: List<&2, CoreCtorSpec>, acc: CtorTabAcc) -> CtorTabAcc:
 def low_add_ctors(+skind: U32Map, +tsym: U32, cs: List<&2, CtorDef>, acc: CtorTabAcc) -> CtorTabAcc:
   match cs acc:
     case Nil{} a: a
-    case Con{CtorDef{+sym, _, +fields}, t} CtorTabAcc{+syms, +cid, +by_sym, +smask, +single, +arity, +owner, +rev}: (sm = low_param_mask_go(False{}, skind, fields, 0, 0); +far = b5k_list_len(Param, fields); low_add_ctors(skind, tsym, t, Bool.pick(CtorTabAcc, U32.is_ne(um_get(by_sym, sym), 0), CtorTabAcc{syms, cid, by_sym, smask, single, arity, um_set(owner, sym, U32.add(tsym, 1)), rev}, CtorTabAcc{syms, U32.add(cid, 1), um_set(by_sym, sym, U32.add(cid, 1)), um_set(smask, sym, sm), single, um_set(arity, sym, U32.add(far, 1)), um_set(owner, sym, U32.add(tsym, 1)), Con{IrCtor{cid, symtab_name(syms, sym), far, False{}}, rev}})))
+    case Con{CtorDef{+sym, _, +fields}, t} CtorTabAcc{+syms, +cid, +by_sym, +smask, +single, +arity, +owner, +rev}:
+      sm = low_param_mask_go(False{}, skind, fields, 0, 0)
+      +far = b5k_list_len(Param, fields)
+      low_add_ctors(skind, tsym, t,
+        Bool.pick(CtorTabAcc, U32.is_ne(um_get(by_sym, sym), 0), CtorTabAcc{syms, cid, by_sym, smask, single, arity, um_set(owner, sym, U32.add(tsym, 1)), rev},
+          CtorTabAcc{syms, U32.add(cid, 1), um_set(by_sym, sym, U32.add(cid, 1)), um_set(smask, sym, sm), single, um_set(arity, sym, U32.add(far, 1)),
+            um_set(owner, sym, U32.add(tsym, 1)), Con{IrCtor{cid, symtab_name(syms, sym), far, False{}}, rev}}))
 def low_mark_single(sym: U32, acc: CtorTabAcc) -> CtorTabAcc:
   CtorTabAcc{syms, cid, by_sym, smask, single, arity, owner, rev} = acc; CtorTabAcc{syms, cid, by_sym, smask, um_set(single, sym, 1), arity, owner, rev}
 def low_add_types(+skind: U32Map, ts: List<&2, TypeDef>, acc: CtorTabAcc) -> CtorTabAcc:
@@ -389,10 +445,31 @@ def low_emit_u32_intr_go(st: CfgSt, +code: U32, vargs: List<&2, U32>) -> CfgSt:
     case 54 Con{va, Con{vb, Nil{}}}: low_emit_io_eff(st, 37, [va], vb)
     case 60 Con{va, Con{vb, Nil{}}}: low_emit_arr_one(st, 71, [va, vb])
     case 61 Con{+va, Con{vb, Nil{}}}: low_emit_arr_get_pair(st, va, vb)
-    case _ Con{+va, Con{+vb, Nil{}}}: (+st0 = st; +is_flt = U32.is_ge(code, 40); +is_cmp = Bool.pick(Bool, is_flt, U32.is_ge(code, 44), U32.is_gt(code, 10)); sub_k = Bool.pick(U32, is_flt, Bool.pick(U32, is_cmp, 38, 30), Bool.pick(U32, is_cmp, 11, 1)); Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 17), U32.is_eq(code, 18)), low_emit_minmax(st0, Bool.pick(U32, U32.is_eq(code, 17), B5K_CMP_LT(), B5K_CMP_GT()), va, vb), Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 24), U32.is_eq(code, 25)), low_emit_safe_shift(st0, U32.is_eq(code, 25), va, vb), Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 28), U32.is_eq(code, 29)), low_emit_bin_or_cmp(st0, False{}, Bool.pick(U32, U32.is_eq(code, 28), B5K_OP_SHL(), B5K_OP_SHR()), va, vb), Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 31), Bool.or(U32.is_eq(code, 32), U32.is_eq(code, 37))), low_emit_io_eff(st0, U32.sub(code, 3), [va], vb), low_emit_bin_or_cmp(st0, is_cmp, U32.sub(code, sub_k), va, vb))))))
+    case _ Con{+va, Con{+vb, Nil{}}}:
+      +st0 = st
+      +is_flt = U32.is_ge(code, 40)
+      +is_cmp = Bool.pick(Bool, is_flt, U32.is_ge(code, 44), U32.is_gt(code, 10))
+      sub_k = Bool.pick(U32, is_flt, Bool.pick(U32, is_cmp, 38, 30), Bool.pick(U32, is_cmp, 11, 1))
+      Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 17), U32.is_eq(code, 18)),
+        low_emit_minmax(st0, Bool.pick(U32, U32.is_eq(code, 17), B5K_CMP_LT(), B5K_CMP_GT()), va, vb),
+        Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 24), U32.is_eq(code, 25)), low_emit_safe_shift(st0, U32.is_eq(code, 25), va, vb),
+          Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 28), U32.is_eq(code, 29)),
+            low_emit_bin_or_cmp(st0, False{}, Bool.pick(U32, U32.is_eq(code, 28), B5K_OP_SHL(), B5K_OP_SHR()), va, vb),
+            Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 31), Bool.or(U32.is_eq(code, 32), U32.is_eq(code, 37))), low_emit_io_eff(st0, U32.sub(code, 3), [va], vb),
+              low_emit_bin_or_cmp(st0, is_cmp, U32.sub(code, sub_k), va, vb)))))
     case 26 Con{va, Nil{}}: low_emit_un(st, 1, va)
     case 27 Con{va, Nil{}}: cfg_set_res(st, va)
-    case _ Con{+va, Nil{}}: (+st0 = st; +is_z = U32.is_eq(code, 21); +st1 = low_emit_const(st0, Bool.pick(U32, is_z, 0, 1)); op = Bool.pick(U32, U32.is_eq(code, 19), B5K_OP_ADD(), Bool.pick(U32, U32.is_eq(code, 20), B5K_OP_SUB(), Bool.pick(U32, U32.is_eq(code, 22), B5K_OP_SHL(), Bool.pick(U32, U32.is_eq(code, 23), B5K_OP_SHR(), B5K_CMP_EQ())))); Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 33), U32.is_eq(code, 34)), low_emit_io_eff(st0, U32.sub(code, 3), Nil{}, va), Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 64), U32.is_eq(code, 65)), low_emit_arr_pair(st0, U32.add(code, 11), [va]), Bool.pick(CfgSt, Bool.and(U32.is_ge(code, 50), U32.is_le(code, 53)), low_emit_un(st0, U32.sub(code, 48), va), low_emit_bin_or_cmp(st1, is_z, op, va, cfg_res(st1))))))
+    case _ Con{+va, Nil{}}:
+      +st0 = st
+      +is_z = U32.is_eq(code, 21)
+      +st1 = low_emit_const(st0, Bool.pick(U32, is_z, 0, 1))
+      op = Bool.pick(U32, U32.is_eq(code, 19), B5K_OP_ADD(),
+        Bool.pick(U32, U32.is_eq(code, 20), B5K_OP_SUB(),
+          Bool.pick(U32, U32.is_eq(code, 22), B5K_OP_SHL(), Bool.pick(U32, U32.is_eq(code, 23), B5K_OP_SHR(), B5K_CMP_EQ()))))
+      Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 33), U32.is_eq(code, 34)), low_emit_io_eff(st0, U32.sub(code, 3), Nil{}, va),
+        Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 64), U32.is_eq(code, 65)), low_emit_arr_pair(st0, U32.add(code, 11), [va]),
+          Bool.pick(CfgSt, Bool.and(U32.is_ge(code, 50), U32.is_le(code, 53)), low_emit_un(st0, U32.sub(code, 48), va),
+            low_emit_bin_or_cmp(st1, is_z, op, va, cfg_res(st1)))))
     case _ _: low_emit_const(st, 0)
 def low_if(-A: Data, c: Bool, t: U32 -> A, f: U32 -> A) -> A: chk_if(A, c, t, f)
 def low_emit_u32_intr(+st: CfgSt, +code: U32, +vargs: List<&2, U32>) -> CfgSt:
@@ -465,19 +542,41 @@ def low_pat_arr_defer(skind: U32Map, has_fail: Bool, pt: List<&2, Pat>) -> Bool:
 def low_pat_arr_step(+kind: U32, +env: LowEnv, +st: CfgSt, +sym: U32, +fs1: List<&2, Pat>, +pt: List<&2, Pat>, +r: U32, +rt: List<&2, U32>, +sc0: U32, +st_tail: List<&2, U32>, +tr0: U32, +tr_tail: List<&2, U32>, +fail_blk: U32, +has_fail: Bool) -> PatStep:
   low_if(PatStep, low_pat_arr_defer(env_map(env, 6), has_fail, pt),
     _ => PSNext{st, b5k_list_app(Pat, pt, [PCtr{sym, fs1}]), b5k_list_app(U32, rt, [r]), b5k_list_app(U32, st_tail, [sc0]), b5k_list_app(U32, tr_tail, [tr0])},
-    _ => (+nf = Bool.pick(U32, U32.is_eq(kind, 8), 1, 2); +stT = low_if(CfgSt, has_fail, _ => (+st1 = low_emit_arr_one(st, U32.add(200, kind), [r]); low_test_bool(st1, True{}, cfg_res(st1), fail_blk)), _ => st); +stK = low_maybe_keep(stT, Bool.and(has_fail, Bool.or(pat_is_refut(16n, fs1), pat_is_refut(16n, pt))), r); +st2 = low_alloc_regs_go(U32.to_nat(nf), stK, Nil{}); +fregs = cfg_rlist(st2); PSNext{cfg_emit(st2, IArrOp{fregs, U32.add(210, kind), [cfg_res(stK)]}), b5k_list_app(Pat, fs1, pt), b5k_list_app(U32, fregs, rt), b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), st_tail), b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), tr_tail)}))
+    _ => (+nf = Bool.pick(U32, U32.is_eq(kind, 8), 1, 2);
+      +stT = low_if(CfgSt, has_fail, _ => (+st1 = low_emit_arr_one(st, U32.add(200, kind), [r]); low_test_bool(st1, True{}, cfg_res(st1), fail_blk)), _ => st);
+      +stK = low_maybe_keep(stT, Bool.and(has_fail, Bool.or(pat_is_refut(16n, fs1), pat_is_refut(16n, pt))), r);
+      +st2 = low_alloc_regs_go(U32.to_nat(nf), stK, Nil{});
+      +fregs = cfg_rlist(st2);
+      PSNext{cfg_emit(st2, IArrOp{fregs, U32.add(210, kind), [cfg_res(stK)]}), b5k_list_app(Pat, fs1, pt), b5k_list_app(U32, fregs, rt),
+        b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), st_tail), b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), tr_tail)}))
 def low_pat_ctr_step(+kind: U32, +env: LowEnv, +st: CfgSt, +sym: U32, +fs: List<&2, Pat>, +pt: List<&2, Pat>, +r: U32, +rt: List<&2, U32>, +sc0: U32, +st_tail: List<&2, U32>, +tr0: U32, +tr_tail: List<&2, U32>, +body: Expr, +fail_blk: U32, +has_fail: Bool) -> PatStep:
   match kind fs:
     case 4 Con{inner, Nil{}}: low_pat_nat_succ(low_peel_nat(U32.to_nat(1024), env_map(env, 6), 1, inner), st, pt, r, rt, st_tail, tr_tail, body, fail_blk, has_fail)
     case 4 _: (+st2 = low_emit_const(low_opt_test_bool(has_fail, True{}, st, r, fail_blk), 1); +st3 = low_emit_bin_or_cmp(st2, False{}, 15, r, cfg_res(st2)); PSNext{st3, b5k_list_app(Pat, fs, pt), Con{cfg_res(st3), rt}, Con{1, st_tail}, Con{0, tr_tail}})
     case 20 _: (+st1 = low_emit_const(st, 1); +st2 = low_emit_bin_or_cmp(st1, False{}, B5K_OP_AND(), r, cfg_res(st1)); +st3 = low_emit_bin_or_cmp(st2, False{}, B5K_OP_SHR(), r, cfg_res(st1)); PSNext{st3, b5k_list_app(Pat, fs, pt), Con{cfg_res(st2), Con{cfg_res(st3), rt}}, Con{1, Con{1, st_tail}}, Con{0, Con{0, tr_tail}}})
     case 19 _: PSNext{st, pt, rt, st_tail, tr_tail}
-    case _ Nil{}: Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 1), Bool.or(U32.is_eq(kind, 2), U32.is_eq(kind, 3))), PSNext{low_opt_test_bool(has_fail, U32.is_eq(kind, 2), st, r, fail_blk), pt, rt, st_tail, tr_tail}, Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 5), Bool.or(U32.is_eq(kind, 14), U32.is_eq(kind, 16))), PSNext{st, pt, Con{r, rt}, Con{1, st_tail}, Con{0, tr_tail}}, Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 8), U32.is_eq(kind, 9)), low_pat_arr_step(kind, env, st, sym, Nil{}, pt, r, rt, sc0, st_tail, tr0, tr_tail, fail_blk, has_fail), PSNext{low_opt_test_tag(Bool.and(has_fail, U32.is_zero(um_get(env_map(env, 1), sym))), st, r, tr0, um_get0(env_map(env, 0), sym), fail_blk), pt, rt, st_tail, tr_tail})))
+    case _ Nil{}:
+      Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 1), Bool.or(U32.is_eq(kind, 2), U32.is_eq(kind, 3))),
+        PSNext{low_opt_test_bool(has_fail, U32.is_eq(kind, 2), st, r, fail_blk), pt, rt, st_tail, tr_tail},
+        Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 5), Bool.or(U32.is_eq(kind, 14), U32.is_eq(kind, 16))),
+          PSNext{st, pt, Con{r, rt}, Con{1, st_tail}, Con{0, tr_tail}},
+          Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 8), U32.is_eq(kind, 9)),
+            low_pat_arr_step(kind, env, st, sym, Nil{}, pt, r, rt, sc0, st_tail, tr0, tr_tail, fail_blk, has_fail),
+            PSNext{low_opt_test_tag(Bool.and(has_fail, U32.is_zero(um_get(env_map(env, 1), sym))), st, r, tr0, um_get0(env_map(env, 0), sym), fail_blk), pt, rt,
+              st_tail, tr_tail})))
     case _ +fs0:
       low_if(PatStep, Bool.or(U32.is_eq(kind, 1), Bool.or(U32.is_eq(kind, 2), U32.is_eq(kind, 3))), _ => PSNext{low_opt_test_bool(has_fail, U32.is_eq(kind, 2), st, r, fail_blk), pt, rt, st_tail, tr_tail},
       _ => low_if(PatStep, Bool.or(U32.is_eq(kind, 5), Bool.or(U32.is_eq(kind, 14), U32.is_eq(kind, 16))), _ => PSNext{st, b5k_list_app(Pat, fs0, pt), Con{r, rt}, Con{1, st_tail}, Con{0, tr_tail}},
       _ => low_if(PatStep, Bool.or(U32.is_eq(kind, 8), U32.is_eq(kind, 9)), _ => low_pat_arr_step(kind, env, st, sym, fs0, pt, r, rt, sc0, st_tail, tr0, tr_tail, fail_blk, has_fail),
-      _ => (+cid = um_get0(env_map(env, 0), sym); +nf = b5k_list_len(Pat, fs0); sm = Bool.pick(U32, U32.is_eq(cid, 6), U32.shrn(sc0, 1n), um_get(env_map(env, 7), sym)); +stK = low_maybe_keep(low_opt_test_tag(Bool.and(has_fail, U32.is_zero(um_get(env_map(env, 1), sym))), st, r, tr0, cid, fail_blk), Bool.and(has_fail, Bool.or(pat_is_refut(16n, fs0), pat_is_refut(16n, pt))), r); +st2 = low_alloc_regs_go(U32.to_nat(nf), stK, Nil{}); +fregs = cfg_rlist(st2); PSNext{cfg_emit(st2, ITake{fregs, cfg_res(stK)}), b5k_list_app(Pat, fs0, pt), b5k_list_app(U32, fregs, rt), b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), sm, 0), st_tail), b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), tr_tail)}))))
+      _ => (+cid = um_get0(env_map(env, 0), sym);
+        +nf = b5k_list_len(Pat, fs0);
+        sm = Bool.pick(U32, U32.is_eq(cid, 6), U32.shrn(sc0, 1n), um_get(env_map(env, 7), sym));
+        +stK = low_maybe_keep(low_opt_test_tag(Bool.and(has_fail, U32.is_zero(um_get(env_map(env, 1), sym))), st, r, tr0, cid, fail_blk),
+          Bool.and(has_fail, Bool.or(pat_is_refut(16n, fs0), pat_is_refut(16n, pt))), r);
+        +st2 = low_alloc_regs_go(U32.to_nat(nf), stK, Nil{});
+        +fregs = cfg_rlist(st2);
+        PSNext{cfg_emit(st2, ITake{fregs, cfg_res(stK)}), b5k_list_app(Pat, fs0, pt), b5k_list_app(U32, fregs, rt),
+          b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), sm, 0), st_tail), b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), tr_tail)}))))
 def low_take2(st: CfgSt, r: U32, ps: List<&2, Pat>, rt: List<&2, U32>, sc0: U32, sc1: U32, st_tail: List<&2, U32>, tr_tail: List<&2, U32>) -> PatStep:
   +st1 = cfg_alloc(st, False{}); +st2 = cfg_alloc(st1, False{}); PSNext{cfg_emit(st2, ITake{[cfg_res(st1), cfg_res(st2)], r}), ps, Con{cfg_res(st1), Con{cfg_res(st2), rt}}, Con{sc0, Con{sc1, st_tail}}, Con{0, Con{0, tr_tail}}}
 def low_pat_one(+env: LowEnv, st: CfgSt, p0: Pat, +pt: List<&2, Pat>, +r: U32, rt: List<&2, U32>, +sc0: U32, st_tail: List<&2, U32>, tr0: U32, tr_tail: List<&2, U32>, body: Expr, fail_blk: U32, +has_fail: Bool) -> PatStep:
@@ -1095,7 +1194,15 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
     case Succ{p} LTExpr{EUnOp{+op, a}}: (+st1 = low_go(p, env, st, LTExpr{a}, False{}); low_emit_un(st1, Bool.pick(U32, U32.is_eq(op, 9), 1, op), cfg_res(st1)))
     case Succ{+p} LTLetUnbox{pa, pb, UArrGet{a, i, sc}, +body}: (+st0 = st; +st1 = low_go(p, env, st0, LTExpr{a}, False{}); +st2 = low_go(p, env, st1, LTExpr{i}, False{}); +st3 = low_emit_arr_one(st2, 78, [cfg_res(st1), cfg_res(st2)]); cfg_set_vm_nvm(low_go(p, env, low_match_pats_sc(64n, env, st3, [pa, pb], [cfg_res(st1), cfg_res(st3)], [0, sc], body, 0, False{}), LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{})))
     case Succ{+p} LTLetUnbox{pa, pb, UArrOp2{aop, args, sc1}, +body}: (+st0 = st; +st1 = low_go(p, env, st0, LTExprs{args, Nil{}}, False{}); +st2 = cfg_alloc(st1, False{}); +st3 = cfg_alloc(st2, False{}); cfg_set_vm_nvm(low_go(p, env, low_match_pats_sc(64n, env, cfg_emit(st3, IArrOp{[cfg_res(st2), cfg_res(st3)], aop, cfg_rlist(st1)}), [pa, pb], [cfg_res(st2), cfg_res(st3)], [0, sc1], body, 0, False{}), LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{})))
-    case Succ{+p} LTLetUnbox{pa, pb, UArrPair{+a, +b}, +body}: (+st0 = st; sa = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), a); sb = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), b); +st1 = low_go(p, env, st0, LTExpr{a}, False{}); +st2 = low_go(p, env, st1, LTExpr{b}, False{}); cfg_set_vm_nvm(low_go(p, env, low_match_pats_sc(64n, env, st2, [pa, pb], [cfg_res(st1), cfg_res(st2)], [sa, sb], body, 0, False{}), LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{})))
+    case Succ{+p} LTLetUnbox{pa, pb, UArrPair{+a, +b}, +body}:
+      +st0 = st
+      sa = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), a)
+      sb = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), b)
+      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
+      +st2 = low_go(p, env, st1, LTExpr{b}, False{})
+      cfg_set_vm_nvm(low_go(p, env, low_match_pats_sc(64n, env, st2, [pa, pb], [cfg_res(st1), cfg_res(st2)], [sa, sb], body, 0, False{}), LTExpr{body},
+        is_tail),
+        cfg_map(st0, False{}), cfg_map(st0, True{}))
     case Succ{+p} LTLetUnbox{pa, pb, UArrNone{val}, body}: low_go(p, env, st, LTLetPat{PPair{pa, pb}, val, body}, is_tail)
     case Succ{+p} LTLetPat{pat, +val, +body}: (+st0 = st; val_sc = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val); +st1 = low_go(p, env, st0, LTExpr{val}, False{}); cfg_set_vm_nvm(low_go(p, env, low_match_pats_sc(64n, env, st1, [pat], [cfg_res(st1)], [val_sc], body, 0, False{}), LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{})))
     case Succ{+p} LTExpr{ELet{PPair{pa, pb}, val, body}}: (+st0 = st; low_go(p, env, st0, LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), val), body}, is_tail))
@@ -1155,7 +1262,13 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
 def low_mk_apply_arms(entries: List<&2, CloEntry>, +blk_id: U32, arms: List<&2, IrSwitchArm>, blks: List<&2, IrBlock>) -> List<&2, IrBlock> & List<&2, IrSwitchArm>:
   match entries:
     case Nil{}: (b5k_list_rev(IrBlock, blks), b5k_list_rev(IrSwitchArm, arms))
-    case Con{CloEntry{cid, +fid, +ncaps}, t}: (st0 = low_alloc_regs_go(U32.to_nat(ncaps), cfg_new(0, 2, CloBank{0, 0, Nil{}, Nil{}, Nil{}, 0, Nil{}, RVEmpty{}}), Nil{}); +res_reg = U32.add(2, ncaps); +cap_regs = cfg_rlist(st0); ops = Bool.pick(List<&2, IrOp>, U32.is_zero(ncaps), [ISink{0}, ICallDirect{res_reg, fid, [1]}], [ITake{cap_regs, 0}, ICallDirect{res_reg, fid, b5k_list_app(U32, cap_regs, [1])}]); low_mk_apply_arms(t, U32.add(blk_id, 1), Con{IrArm{cid, blk_id}, arms}, Con{IrBlock{blk_id, ops, TRet{res_reg}}, blks}))
+    case Con{CloEntry{cid, +fid, +ncaps}, t}:
+      st0 = low_alloc_regs_go(U32.to_nat(ncaps), cfg_new(0, 2, CloBank{0, 0, Nil{}, Nil{}, Nil{}, 0, Nil{}, RVEmpty{}}), Nil{})
+      +res_reg = U32.add(2, ncaps)
+      +cap_regs = cfg_rlist(st0)
+      ops = Bool.pick(List<&2, IrOp>, U32.is_zero(ncaps), [ISink{0}, ICallDirect{res_reg, fid, [1]}],
+        [ITake{cap_regs, 0}, ICallDirect{res_reg, fid, b5k_list_app(U32, cap_regs, [1])}])
+      low_mk_apply_arms(t, U32.add(blk_id, 1), Con{IrArm{cid, blk_id}, arms}, Con{IrBlock{blk_id, ops, TRet{res_reg}}, blks})
 def low_max_caps_one(e: CloEntry, acc: U32) -> U32:
   CloEntry{_, _, nc} = e; U32.max(acc, nc)
 def low_mk_apply_fn(+entries: List<&2, CloEntry>) -> IrFn:
@@ -1461,10 +1574,23 @@ def low_filter_pdefs(+um: U32Map, ps: List<&2, Def>) -> List<&2, Def>:
     case Con{Def{+s, a, b, c, d, e}, t}: (+rest = low_filter_pdefs(um, t); Bool.pick(List<&2, Def>, U32.is_ne(um_get(um, s), 0), rest, Con{Def{s, a, b, c, d, e}, rest}))
 def b5k_lower_fin(da: DefAcc, ctors_rev: List<&2, IrCtor>, main_fid: U32, is_pure: Bool, sdesc: List<&2, U32>, snames: List<&2, String>) -> LowerRes:
   DefAcc{def_fns_rev, CloBank{_, _, lam_ctors_rev, lam_fns_rev, entries_rev, _, stats_rev, _}} = da
-  LowerRes{True{}, "", IrProg{Con{low_mk_apply_fn(b5k_list_rev(CloEntry, entries_rev)), Con{IrFn{1, "__b5k_io_run", 2, 4, True{}, False{}, False{}, [IrBlock{0, [ISink{1}, ICtor{2, 38, Nil{}}, ICallDirect{3, 0, [0, 2]}], TRet{3}}]}, Con{IrFn{2, "__b5k_io_cont", 2, 3, True{}, False{}, False{}, [IrBlock{0, [ICallDirect{2, 0, [0, 1]}], TRet{2}}]}, b5k_list_app(IrFn, b5k_list_rev(IrFn, def_fns_rev), b5k_list_rev(IrFn, lam_fns_rev))}}}, b5k_list_app(IrCtor, b5k_list_rev(IrCtor, ctors_rev), b5k_list_rev(IrCtor, lam_ctors_rev)), b5k_list_rev(U32, stats_rev), main_fid, is_pure, Nil{}, sdesc, snames}}
+  LowerRes{True{}, "",
+    IrProg{Con{low_mk_apply_fn(b5k_list_rev(CloEntry, entries_rev)),
+      Con{IrFn{1, "__b5k_io_run", 2, 4, True{}, False{}, False{}, [IrBlock{0, [ISink{1}, ICtor{2, 38, Nil{}}, ICallDirect{3, 0, [0, 2]}], TRet{3}}]},
+        Con{IrFn{2, "__b5k_io_cont", 2, 3, True{}, False{}, False{}, [IrBlock{0, [ICallDirect{2, 0, [0, 1]}], TRet{2}}]},
+          b5k_list_app(IrFn, b5k_list_rev(IrFn, def_fns_rev), b5k_list_rev(IrFn, lam_fns_rev))}}},
+      b5k_list_app(IrCtor, b5k_list_rev(IrCtor, ctors_rev), b5k_list_rev(IrCtor, lam_ctors_rev)), b5k_list_rev(U32, stats_rev), main_fid, is_pure, Nil{}, sdesc,
+      snames}}
 def b5k_lower_run(si: ShowInfo, mret: Maybe<&2, Expr>, +st: SymTab, +sym_tmp: U32, sym_t2: U32, defs: List<&2, Def>, laws: List<&2, LawDef>, ca: CtorTabAcc, fa: FnTabAcc) -> LowerRes:
   ShowInfo{+is_pure, sdesc, snames} = si; CtorTabAcc{_, next_cid, ctor_by_sym, ctor_smask, ctor_single, ctor_arity, ctor_owner, ctors_rev} = ca; FnTabAcc{next_fid, fn_by_sym, fn_arity, fn_emask, +main_fid, main_sym} = fa
-  b5k_lower_fin(low_defs(low_maybe_patch_main(is_pure, mret, defs, main_sym, st, sym_tmp, sym_t2, Maybe.default(&2, U32, symtab_lookup(st, "Array.to_list"), 0)), LowEnv{st, ctor_by_sym, ctor_smask, ctor_single, ctor_arity, ctor_owner, fn_by_sym, fn_arity, fn_emask, low_seed_u32_map(st, low_intr_specs(), UM0{}), low_seed_u32_map(st, low_kind_specs(), UM0{}), main_fid, is_pure, Maybe.default(&2, U32, symtab_lookup(st, "IO.bind"), 0), Maybe.default(&2, U32, symtab_lookup(st, "IO.pure"), 0), Maybe.default(&2, U32, symtab_lookup(st, "__b5k_str_append"), 0), sym_tmp, Maybe.default(&2, U32, symtab_lookup(st, "__arr_len"), 0)}, laws, 3, DefAcc{Nil{}, CloBank{next_fid, next_cid, Nil{}, Nil{}, Nil{}, 0, Nil{}, RVEmpty{}}}), ctors_rev, main_fid, is_pure, sdesc, snames)
+  b5k_lower_fin(low_defs(low_maybe_patch_main(is_pure, mret, defs, main_sym, st, sym_tmp, sym_t2,
+    Maybe.default(&2, U32, symtab_lookup(st, "Array.to_list"), 0)),
+    LowEnv{st, ctor_by_sym, ctor_smask, ctor_single, ctor_arity, ctor_owner, fn_by_sym, fn_arity, fn_emask, low_seed_u32_map(st, low_intr_specs(), UM0{}),
+      low_seed_u32_map(st, low_kind_specs(), UM0{}), main_fid, is_pure, Maybe.default(&2, U32, symtab_lookup(st, "IO.bind"), 0),
+      Maybe.default(&2, U32, symtab_lookup(st, "IO.pure"), 0), Maybe.default(&2, U32, symtab_lookup(st, "__b5k_str_append"), 0), sym_tmp,
+      Maybe.default(&2, U32, symtab_lookup(st, "__arr_len"), 0)},
+    laws, 3, DefAcc{Nil{}, CloBank{next_fid, next_cid, Nil{}, Nil{}, Nil{}, 0, Nil{}, RVEmpty{}}}),
+    ctors_rev, main_fid, is_pure, sdesc, snames)
 def b5k_lower_s2(+cta: CtorTabAcc, +fta: FnTabAcc, sr1: SymRes, sr2: SymRes, types: List<&2, TypeDef>, +defs: List<&2, Def>, +laws: List<&2, LawDef>) -> LowerRes:
   CtorTabAcc{_, _, ctor_by_sym, _, _, _, _, _} = cta; FnTabAcc{_, _, _, _, _, +main_sym} = fta; SymRes{_, sym_tmp} = sr1; SymRes{+st, sym_t2} = sr2; +mret = low_find_main_ret(defs, laws, main_sym)
   b5k_lower_run(low_show_info(st, types, defs, ctor_by_sym, mret), mret, st, sym_tmp, sym_t2, defs, laws, cta, fta)

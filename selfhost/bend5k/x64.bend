@@ -1412,7 +1412,7 @@ def x64_emit_ops_cmov(+ctx: X64Ctx, +fn_map: RaVec<String>, +reuse: RaVec<Bool>,
   match ops step:
     case Nil{} X64Step{_, _, _, _, _, st}: x64_emit_cmov_sel(ctx, cond, dst, vt, ve, j1, nxt, st)
     case Con{_, t} X64Step{1n+p, cs, fcs, ub, xm0, st}: x64_emit_ops_cmov(ctx, fn_map, reuse, t, X64Step{p, cs, fcs, ub, xm0, st}, uc, cond, dst, vt, ve, j1, nxt)
-    case Con{ICmp{+cd, +cop, +l, +r}, Nil{}} X64Step{0n, +cs, _, _, _, X64Acc{+acc, +lbl, +cold}}: low_if(X64Acc, Bool.and(Bool.and(U32.is_lt(cop, 6), U32.is_eq(cd, cond)), U32.is_eq(ra_vec_get(U32, x64_ctx_vd(ctx), 0, cd, uc), 1)), _ => x64_cmov_cc_go(ctx, cs, cop, x64_cmp_cc(cop), l, r, dst, vt, ve, j1, nxt, acc, lbl, cold), _ => x64_emit_cmov_sel(ctx, cond, dst, vt, ve, j1, nxt, X64Acc{x64_emit_cmp_go(ctx, cs, U32.is_ge(cop, 6), cond, cop, l, r, acc), lbl, cold}))
+    case Con{ICmp{+cd, +cop, +l, +r}, Nil{}} X64Step{0n, +cs, _, _, _, X64Acc{+acc, +lbl, +cold}}: low_if(X64Acc, Bool.and(Bool.and(U32.is_lt(cop, 6), U32.is_eq(cd, cond)), U32.is_eq(ra_vec_get(U32, x64_ctx_vd(ctx), 0, cd, uc), 1)), _ => x64_cmov_cc_go(ctx, cs, cop, x64_cmp_cc(cop), l, r, dst, vt, ve, j1, nxt, acc, lbl, cold), _ => x64_emit_cmov_sel(ctx, cond, dst, vt, ve, j1, nxt, X64Acc{x64_emit_cmp_go(ctx, cs, U32.is_ge(cop, 6), cd, cop, l, r, acc), lbl, cold}))
     case Con{ICmp{+t1, +cop1, +l1, +r1}, Con{ICmp{+cd, 0, +l2, +r2}, Nil{}}} X64Step{0n, +cs, _, _, _, X64Acc{+acc, +lbl, +cold}}:
       +vd = x64_ctx_vd(ctx)
       low_if(X64Acc,
@@ -1421,7 +1421,7 @@ def x64_emit_ops_cmov(+ctx: X64Ctx, +fn_map: RaVec<String>, +reuse: RaVec<Bool>,
             U32.is_eq(x64_const_val(ctx, cs, r2), 1))),
         _ => x64_cmov_cc_go(ctx, cs, cop1, U32.xor(x64_cmp_cc(cop1), 1), l1, r1, dst, vt, ve, j1, nxt, acc, lbl, cold),
         _ => x64_emit_cmov_sel(ctx, cond, dst, vt, ve, j1, nxt,
-          X64Acc{x64_emit_cmp_go(ctx, x64_clr_const(vd, t1, cs), False{}, cond, 0, l2, r2, x64_emit_cmp_go(ctx, cs, U32.is_ge(cop1, 6), t1, cop1, l1, r1, acc)),
+          X64Acc{x64_emit_cmp_go(ctx, x64_clr_const(vd, t1, cs), False{}, cd, 0, l2, r2, x64_emit_cmp_go(ctx, cs, U32.is_ge(cop1, 6), t1, cop1, l1, r1, acc)),
             lbl, cold}))
     case Con{ICmp{+t1, 2, +lx, +rc},
       Con{IBin{+d1, 1, +l1, +r1}, Con{IBin{+d2, 1, +l2, +r2}, Con{ICmp{+cd, 0, +lc, +rz}, Nil{}}}}} X64Step{0n, +cs, _, _, _, X64Acc{+acc, +lbl, +cold}}:

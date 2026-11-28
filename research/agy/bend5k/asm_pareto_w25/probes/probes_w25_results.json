@@ -1,0 +1,204 @@
+[
+  {
+    "id": "probe_1_isel",
+    "bucket": "ISEL_ADDR_BRANCH",
+    "pareto_rank": 1,
+    "target": "unseen_oracle_w19/u6_crc32_lut",
+    "bend": "research/agy/bend5k/unseen_oracle_w19/u6_crc32_lut.bend",
+    "c": "research/agy/bend5k/unseen_oracle_w19/u6_crc32_lut.c",
+    "c_args": [],
+    "symbol": "$direct.run_rounds",
+    "asm": "p1_crc32_isel.S",
+    "mechanism": "Hoist .rodata LUT base + scaled-index (%r10,%rdx,4) + 4x unroll (0 redundant lea/mov)",
+    "checksum": "798446871",
+    "base_ms": 107.62,
+    "probe_ms": 59.22,
+    "c_o2_ms": 58.53,
+    "c_o3_ms": 58.45,
+    "speedup_vs_base": 1.817,
+    "base_vs_c_o3": 1.841,
+    "probe_vs_c_o3": 1.013,
+    "probe_vs_c_o2": 1.012,
+    "raw_base_ms": [
+      108.19,
+      107.57,
+      107.45,
+      108.08,
+      107.62
+    ],
+    "raw_probe_ms": [
+      59.03,
+      59.39,
+      59.22,
+      58.92,
+      59.23
+    ],
+    "raw_c_o2_ms": [
+      58.77,
+      58.77,
+      58.35,
+      58.22,
+      58.53
+    ],
+    "raw_c_o3_ms": [
+      58.45,
+      58.39,
+      58.72,
+      58.33,
+      58.66
+    ]
+  },
+  {
+    "id": "probe_2_spill",
+    "bucket": "SPILL_TRAFFIC",
+    "pareto_rank": 2,
+    "target": "eval_split_w22/validation/v3_dsu_kruskal_union/std",
+    "bend": "research/agy/bend5k/eval_split_w22/validation/v3_dsu_kruskal_union_std.bend",
+    "c": "research/agy/bend5k/eval_split_w22/validation/v3_dsu_kruskal_union.c",
+    "c_args": [
+      "std"
+    ],
+    "symbol": "$direct.run_edges",
+    "asm": "p2_dsu_regalloc.S",
+    "mechanism": "Register-resident 6-word DSU state + hoisted par/rnk bases (0 loop spills vs 53.1% SPILL_TRAFFIC)",
+    "checksum": "2423000577",
+    "base_ms": 23.57,
+    "probe_ms": 12.1,
+    "c_o2_ms": 11.37,
+    "c_o3_ms": 10.14,
+    "speedup_vs_base": 1.948,
+    "base_vs_c_o3": 2.324,
+    "probe_vs_c_o3": 1.193,
+    "probe_vs_c_o2": 1.064,
+    "raw_base_ms": [
+      23.97,
+      23.49,
+      23.57,
+      23.51,
+      23.97
+    ],
+    "raw_probe_ms": [
+      12.91,
+      11.66,
+      11.94,
+      12.1,
+      12.38
+    ],
+    "raw_c_o2_ms": [
+      11.37,
+      11.13,
+      11.37,
+      11.36,
+      11.48
+    ],
+    "raw_c_o3_ms": [
+      10.35,
+      10.03,
+      10.14,
+      10.39,
+      10.04
+    ]
+  },
+  {
+    "id": "probe_3_rt_rc",
+    "bucket": "RT_ALLOC_RC",
+    "pareto_rank": 3,
+    "target": "eval_split_w23/validation/v1_fenwick_bit_range/std",
+    "bend": "research/agy/bend5k/eval_split_w23/validation/v1_fenwick_bit_range_std.bend",
+    "c": "research/agy/bend5k/eval_split_w23/validation/v1_fenwick_bit_range.c",
+    "c_args": [
+      "std"
+    ],
+    "symbol": "$direct.run_ops",
+    "asm": "p3_fenwick_norc.S",
+    "mechanism": "Direct in-place BIT ops eliminating 100% of inner p113_rt_array_pair / p111_rt_op calls",
+    "checksum": "996210161",
+    "base_ms": 49.06,
+    "probe_ms": 28.17,
+    "c_o2_ms": 14.18,
+    "c_o3_ms": 13.87,
+    "speedup_vs_base": 1.742,
+    "base_vs_c_o3": 3.537,
+    "probe_vs_c_o3": 2.031,
+    "probe_vs_c_o2": 1.987,
+    "raw_base_ms": [
+      48.45,
+      49.32,
+      49.06,
+      49.21,
+      47.98
+    ],
+    "raw_probe_ms": [
+      28.25,
+      28.3,
+      27.51,
+      27.59,
+      28.17
+    ],
+    "raw_c_o2_ms": [
+      14.22,
+      13.88,
+      14.36,
+      14.17,
+      14.18
+    ],
+    "raw_c_o3_ms": [
+      13.96,
+      13.87,
+      13.63,
+      13.98,
+      13.56
+    ]
+  },
+  {
+    "id": "probe_4_array_guard",
+    "bucket": "ARRAY_GUARD_DECODE",
+    "pareto_rank": 4,
+    "target": "eval_split_w21/test_sealed/t1_csr_dijkstra_relax/std",
+    "bend": "research/agy/bend5k/eval_split_w21/test_sealed/t1_csr_dijkstra_relax_std.bend",
+    "c": "research/agy/bend5k/eval_split_w21/test_sealed/t1_csr_dijkstra_relax.c",
+    "c_args": [
+      "std"
+    ],
+    "symbol": "$direct.sweep_vertices",
+    "asm": "p4_dijkstra_guard.S",
+    "mechanism": "Hoist all 5 CSR Array<U32> header decodes & bounds guards out of vertex/edge relaxation loops",
+    "checksum": "2992686248",
+    "base_ms": 34.09,
+    "probe_ms": 12.36,
+    "c_o2_ms": 11.78,
+    "c_o3_ms": 11.37,
+    "speedup_vs_base": 2.758,
+    "base_vs_c_o3": 2.998,
+    "probe_vs_c_o3": 1.087,
+    "probe_vs_c_o2": 1.049,
+    "raw_base_ms": [
+      35.87,
+      34.97,
+      33.76,
+      33.67,
+      34.09
+    ],
+    "raw_probe_ms": [
+      12.72,
+      12.56,
+      12.21,
+      12.16,
+      12.36
+    ],
+    "raw_c_o2_ms": [
+      11.78,
+      11.86,
+      11.61,
+      11.81,
+      11.43
+    ],
+    "raw_c_o3_ms": [
+      11.61,
+      11.49,
+      11.24,
+      11.37,
+      11.37
+    ]
+  }
+]

@@ -32,7 +32,7 @@ def load_manifest(manifest: Path = MANIFEST_FILE) -> list[str]:
 
 
 MODULES = load_manifest()
-MAX_LOC = 15000
+MAX_BYTES = 1_400_000
 
 LOCKED_BUN = ROOT / "research/agy/locked_bun.sh"
 N9_O2 = ROOT / "selfhost/build/agy/wave18-native-mod/n9_o2"
@@ -164,10 +164,11 @@ def main() -> int:
         return 0
 
     assembled, total_loc, counts = assemble(args.out_dir, modules)
+    total_bytes = sum((SRC_DIR / m).stat().st_size for m in modules)
     breakdown = ", ".join(f"{n}:{c}" for n, c in counts)
-    print(f"[assemble] {assembled} ({total_loc}/{MAX_LOC} LOC: {breakdown})", flush=True)
-    if total_loc > MAX_LOC:
-        print(f"ERROR: LOC cap exceeded ({total_loc} > {MAX_LOC})", file=sys.stderr)
+    print(f"[assemble] {assembled} ({total_loc} LOC, {total_bytes}/{MAX_BYTES} B: {breakdown})", flush=True)
+    if total_bytes > MAX_BYTES:
+        print(f"ERROR: byte cap exceeded ({total_bytes} > {MAX_BYTES})", file=sys.stderr)
         return 1
 
     if not args.skip_check:

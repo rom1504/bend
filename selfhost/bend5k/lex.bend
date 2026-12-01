@@ -20,21 +20,10 @@ def lex_is_hex(+c: U32) -> Bool: Bool.or(lex_is_digit(c), Bool.or(lex_in(c, 97, 
 def lex_hex_val(+c: U32) -> U32:
   Bool.pick(U32, lex_is_digit(c), U32.sub(c, 48), Bool.pick(U32, U32.is_ge(c, 97), U32.sub(c, 87), U32.sub(c, 55)))
 def lex_is_alpha(+c: U32) -> Bool: Bool.or(Bool.or(lex_in(c, 97, 122), lex_in(c, 65, 90)), U32.is_eq(c, 95))
-def lex_is_alnum(+c: U32) -> Bool: Bool.or(lex_is_alpha(c), lex_is_digit(c))
 def lex_peek_u32(s: String) -> U32:
   match s:
     case SNil{}: 0
     case SCon{c, _}: Char.to_u32(c)
-def lex_is_valid_esc(u: U32) -> Bool:
-  match u:
-    case 48: True{}
-    case 114: True{}
-    case 116: True{}
-    case 110: True{}
-    case 92: True{}
-    case 39: True{}
-    case 34: True{}
-    case _: False{}
 def lex_is_sp(u: U32) -> Bool:
   match u:
     case 32: True{}
@@ -49,18 +38,13 @@ def lex_unesc(u: U32) -> U32:
     case 116: 9
     case 110: 10
     case other: other
-def lex_digits_no_n(fuel: Nat, go: Bool, s: String) -> Bool:
-  match fuel go s:
-    case 0n _ _: False{}
-    case _ False{} _: False{}
-    case _ True{} SNil{}: True{}
-    case 1n+p True{} SCon{Chr{+u}, t}:
-      is_d = Bool.or(lex_is_digit(u), U32.is_eq(u, 95))
-      Bool.pick(Bool, is_d, lex_digits_no_n(p, True{}, t), Bool.not(U32.is_eq(u, 110)))
-def lex_nat_plus_u32_bad(s: String) -> Bool:
-  match s:
-    case SCon{Chr{u}, t}: lex_digits_no_n(16n, lex_is_digit(u), t)
-    case SNil{}: False{}
+def lex_nat_plus_u32_bad(fuel: Nat, +first: Bool, s: String) -> Bool:
+  match fuel s:
+    case 0n _: False{}
+    case _ SNil{}: Bool.not(first)
+    case 1n+p SCon{Chr{+u}, t}:
+      is_d = Bool.or(lex_is_digit(u), Bool.and(Bool.not(first), U32.is_eq(u, 95)))
+      Bool.pick(Bool, is_d, lex_nat_plus_u32_bad(p, False{}, t), Bool.and(Bool.not(first), Bool.not(U32.is_eq(u, 110))))
 def lex_kw_code(+w: String) -> U32:
   match w:
     case SCon{Chr{100}, _}: Bool.pick(U32, String.eq(w, "def"), 1, Bool.pick(U32, String.eq(w, "do"), 9, 0))
@@ -124,12 +108,14 @@ def lex_scan_str_go(s: String, mode: U32, hval: U32, acc: String) -> StrScan:
     case SCon{Chr{92}, t} 0: lex_scan_str_go(t, 1, 0, acc)
     case SCon{c, t} 0: lex_scan_str_go(t, 0, 0, SCon{c, acc})
     case SCon{Chr{117}, t} 1: lex_scan_str_go(t, 2, 0, acc)
-    case SCon{ec, t} 1:
-      +eu = Char.to_u32(ec)
-      Bool.pick(
-        StrScan, lex_is_valid_esc(eu),
-        lex_scan_str_go(t, 0, 0, SCon{Char.from_u32(lex_unesc(eu)), acc}), StrScan{"", SNil{}, False{}}
-      )
+    case SCon{Chr{48}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{0}, acc})
+    case SCon{Chr{114}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{13}, acc})
+    case SCon{Chr{116}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{9}, acc})
+    case SCon{Chr{110}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{10}, acc})
+    case SCon{Chr{92}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{92}, acc})
+    case SCon{Chr{39}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{39}, acc})
+    case SCon{Chr{34}, t} 1: lex_scan_str_go(t, 0, 0, SCon{Chr{34}, acc})
+    case SCon{_, _} 1: StrScan{"", SNil{}, False{}}
     case SCon{Chr{123}, t} 2: lex_scan_str_go(t, 3, 0, acc)
     case SCon{Chr{125}, t} 3: lex_scan_str_go(t, 0, 0, SCon{Char.from_u32(hval), acc})
     case SCon{Chr{+u}, t} 3:
@@ -144,7 +130,8 @@ def lex_ident_go(s: String, go: Bool, prev: Char, +acc: String) -> StrScan:
     case SNil{} True{}: StrScan{String.reverse(acc), SNil{}, True{}}
     case SCon{+c, +t} True{}:
       +u = Char.to_u32(c)
-      +k = Bool.or(lex_is_alnum(u), Bool.and(U32.is_eq(u, 46), lex_is_alpha(lex_peek_u32(t))))
+      +k = Bool.or(Bool.or(lex_is_alpha(u), lex_is_digit(u)),
+        Bool.and(U32.is_eq(u, 46), lex_is_alpha(lex_peek_u32(t))))
       lex_ident_go(t, k, c, Bool.pick(String, k, SCon{c, acc}, acc))
 def lex_u64_m10(is_hi: Bool, hi: U32, +lo: U32, +d: U32) -> U32:
   +t0 = U32.add(U32.mul(U32.and(lo, 65535), 10), d)
@@ -223,6 +210,7 @@ def lex_dedent_all(stk: List<&2, U32>, +line: U32, rev: List<&2, Tok>) -> List<&
 # Main Lexer Step & Loop
 def lex_emit(s: String, k: TokKind, stk: List<&2, U32>, d: U32, +ln: U32, rev: List<&2, Tok>, syms: SymTab) -> LStep:
   LNext{s, False{}, False{}, stk, d, ln, Con{Tok{k, ln}, rev}, syms}
+def lex_err(syms: SymTab, msg: String) -> LStep: LDone{LexRes{Nil{}, syms, msg}}
 def lex_eof(stk: List<&2, U32>, +ln: U32, +rev: List<&2, Tok>, syms: SymTab) -> LexRes:
   rev1 = Bool.pick(List<&2, Tok>, lex_need_nl(rev), Con{Tok{TkNewline{}, ln}, rev}, rev)
   LexRes{b5k_list_rev(Tok, Con{Tok{TkEof{}, ln}, lex_dedent_all(stk, ln, rev1)}), syms, ""}
@@ -240,19 +228,15 @@ def lex_bol_scan(
         case 35: LNext{lex_skip_comment(t), True{}, True{}, stk, d, ln, rev, syms}
         case _:
           +s1: String = SCon{Chr{u}, t}
-          Bool.pick(
-            LStep, U32.is_gt(col, lex_stk_top(stk)),
+          Bool.pick(LStep, U32.is_gt(col, lex_stk_top(stk)),
             LNext{s1, False{}, True{}, Con{col, stk}, d, ln, Con{Tok{TkIndent{}, ln}, rev}, syms},
-            lex_bol_ded(s1, d, ln, syms, lex_dedent_go(stk, True{}, 0, col, ln, rev))
-          )
-def lex_ident_intern(
-  rest: String, stk: List<&2, U32>, d: U32, +ln: U32, rev: List<&2, Tok>, sr: SymRes
-) -> LStep:
+            lex_bol_ded(s1, d, ln, syms, lex_dedent_go(stk, True{}, 0, col, ln, rev)))
+def lex_ident_intern(rest: String, stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, sr: SymRes) -> LStep:
   SymRes{syms2, id} = sr
-  LNext{rest, False{}, False{}, stk, d, ln, Con{Tok{TkIdent{id}, ln}, rev}, syms2}
+  lex_emit(rest, TkIdent{id}, stk, d, ln, rev, syms2)
 def lex_ident_kw(
   word: String, rest: String, kw: U32,
-  stk: List<&2, U32>, d: U32, +ln: U32, rev: List<&2, Tok>, syms: SymTab
+  stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab
 ) -> LStep:
   match kw:
     case 0: lex_ident_intern(rest, stk, d, ln, rev, symtab_intern(syms, word))
@@ -260,14 +244,10 @@ def lex_ident_kw(
 def lex_ident_done(stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab, sc: StrScan) -> LStep:
   StrScan{+word, rest, _} = sc
   lex_ident_kw(word, rest, lex_kw_code(word), stk, d, ln, rev, syms)
-def lex_str_done(
-  +stk: List<&2, U32>, +d: U32, +ln: U32, +rev: List<&2, Tok>, +syms: SymTab, sc: StrScan
-) -> LStep:
+def lex_str_done(+stk: List<&2, U32>, +d: U32, +ln: U32, +rev: List<&2, Tok>, +syms: SymTab, sc: StrScan) -> LStep:
   StrScan{val, rest, ok} = sc
-  Bool.pick(
-    LStep, ok, lex_emit(rest, TkStr{val}, stk, d, ln, rev, syms),
-    LDone{LexRes{Nil{}, syms, "unterminated or invalid string literal"}}
-  )
+  Bool.pick(LStep, ok, lex_emit(rest, TkStr{val}, stk, d, ln, rev, syms),
+    lex_err(syms, "unterminated or invalid string literal"))
 def lex_num_nat_emit(
   +val: U32, rt: String, +stk: List<&2, U32>, +d: U32, +ln: U32, +rev: List<&2, Tok>, +syms: SymTab
 ) -> LStep:
@@ -276,15 +256,13 @@ def lex_num_nat_emit(
       LNext{rt2, False{}, False{}, stk, d, ln, Con{Tok{TkSym{278}, ln}, Con{Tok{TkNum{val}, ln}, rev}}, syms}
     case SCon{Chr{43}, +rt1}:
       Bool.pick(
-        LStep, lex_nat_plus_u32_bad(rt1),
-        LDone{LexRes{Nil{}, syms, "nat successor requires Nat, not U32"}},
+        LStep, lex_nat_plus_u32_bad(17n, True{}, rt1),
+        lex_err(syms, "nat successor requires Nat, not U32"),
         LNext{rt1, False{}, False{}, stk, d, ln, Con{Tok{TkSym{277}, ln}, Con{Tok{TkNum{val}, ln}, rev}}, syms}
       )
     case other:
       LNext{other, False{}, False{}, stk, d, ln, Con{Tok{TkNum{val}, ln}, Con{Tok{TkSym{279}, ln}, rev}}, syms}
-def lex_flt_emit(
-  stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab, sc: StrScan
-) -> LStep:
+def lex_flt_emit(stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab, sc: StrScan) -> LStep:
   StrScan{fstr, rest, _} = sc
   lex_emit(rest, TkFlt{F32.bits(Maybe.default(&2, F32, F32.read(fstr), 0.0))}, stk, d, ln, rev, syms)
 def lex_num_dec_k(
@@ -295,12 +273,12 @@ def lex_num_dec_k(
     case True{} _: lex_flt_emit(stk, d, ln, rev, syms, lex_scan_flt_go(raw, True{}, Chr{0}, 0, SNil{}))
     case False{} True{}:
       Bool.pick(
-        LStep, ovf, LDone{LexRes{Nil{}, syms, "nat literal overflow (up to 4294967295n)"}},
+        LStep, ovf, lex_err(syms, "nat literal overflow (up to 4294967295n)"),
         lex_num_nat_emit(val, rt, stk, d, ln, rev, syms)
       )
     case False{} False{}:
       Bool.pick(
-        LStep, ovf, LDone{LexRes{Nil{}, syms, "u32 literal overflow"}},
+        LStep, ovf, lex_err(syms, "u32 literal overflow"),
         lex_emit(SCon{rc, rt}, TkNum{val}, stk, d, ln, rev, syms)
       )
 def lex_num_dec(
@@ -310,7 +288,7 @@ def lex_num_dec(
     case NumScan{val, hi, _, _, exp, SNil{}}:
       ovf = Bool.or(U32.is_gt(hi, 0), U32.is_gt(exp, 0))
       Bool.pick(
-        LStep, ovf, LDone{LexRes{Nil{}, syms, "u32 literal overflow"}},
+        LStep, ovf, lex_err(syms, "u32 literal overflow"),
         lex_emit(SNil{}, TkNum{val}, stk, d, ln, rev, syms)
       )
     case NumScan{val, hi, _, _, exp, SCon{+rc, +rt}}:
@@ -323,36 +301,29 @@ def lex_num_dec(
         is_f, U32.is_eq(ru, 110), Bool.or(U32.is_gt(hi, 0), U32.is_gt(exp, 0)),
         raw, val, rc, rt, stk, d, ln, rev, syms
       )
-def lex_num_if(
-  +u: U32, +t: String, stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab, hx: Bool
-) -> LStep:
-  match hx:
-    case True{}: LDone{LexRes{Nil{}, syms, "invalid hex literal"}}
-    case False{}:
-      +dg = U32.sub(u, 48)
-      sig0 = Bool.pick(U32, U32.is_gt(dg, 0), 1, 0)
-      lex_num_dec(SCon{Chr{u}, t}, stk, d, ln, rev, syms, lex_scnum_go(t, True{}, Chr{0}, False{}, dg, 0, 1, sig0, 0))
 def lex_num_start(
   +u: U32, t: String, stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab
 ) -> LStep:
-  match t:
-    case SNil{}: lex_num_dec(SCon{Chr{u}, SNil{}}, stk, d, ln, rev, syms, NumScan{U32.sub(u, 48), 0, 1, 1, 0, SNil{}})
-    case SCon{+c2, +r}:
-      +u2 = Char.to_u32(c2)
-      hx = Bool.and(U32.is_eq(u, 48), Bool.or(U32.is_eq(u2, 120), U32.is_eq(u2, 88)))
-      lex_num_if(u, SCon{c2, r}, stk, d, ln, rev, syms, hx)
+  match u t:
+    case 48 SCon{Chr{120}, _}: lex_err(syms, "invalid hex literal")
+    case 48 SCon{Chr{88}, _}: lex_err(syms, "invalid hex literal")
+    case _ +rest:
+      +dg = U32.sub(u, 48)
+      sig0 = Bool.pick(U32, U32.is_gt(dg, 0), 1, 0)
+      lex_num_dec(SCon{Chr{u}, rest}, stk, d, ln, rev, syms,
+        lex_scnum_go(rest, True{}, Chr{0}, False{}, dg, 0, 1, sig0, 0))
 def lex_chr_uni(stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab, ns: NumScan) -> LStep:
   match ns:
     case NumScan{val, _, _, _, _, SCon{Chr{125}, SCon{Chr{39}, t2}}}: lex_emit(t2, TkChr{val}, stk, d, ln, rev, syms)
-    case _: LDone{LexRes{Nil{}, syms, "unterminated char escape"}}
+    case _: lex_err(syms, "unterminated char escape")
 def lex_tok_chr(t: String, stk: List<&2, U32>, d: U32, ln: U32, rev: List<&2, Tok>, syms: SymTab) -> LStep:
   match t:
     case SCon{Chr{92}, SCon{Chr{117}, SCon{Chr{123}, t3}}}:
       lex_chr_uni(stk, d, ln, rev, syms, lex_scnum_go(t3, True{}, Chr{0}, True{}, 0, 0, 0, 0, 0))
     case SCon{Chr{92}, SCon{ec, SCon{_, t3}}}: lex_emit(t3, TkChr{lex_unesc(Char.to_u32(ec))}, stk, d, ln, rev, syms)
-    case SCon{Chr{92}, _}: LDone{LexRes{Nil{}, syms, "unterminated char escape"}}
+    case SCon{Chr{92}, _}: lex_err(syms, "unterminated char escape")
     case SCon{c1, SCon{_, t2}}: lex_emit(t2, TkChr{Char.to_u32(c1)}, stk, d, ln, rev, syms)
-    case _: LDone{LexRes{Nil{}, syms, "unterminated char literal"}}
+    case _: lex_err(syms, "unterminated char literal")
 def lex_dot_op(t: String) -> U32:
   match t:
     case SCon{Chr{38}, SCon{Chr{46}, _}}: 273
@@ -389,7 +360,7 @@ def lex_tok_val(
     case False{} True{}: lex_num_start(u, t, stk, d, ln, rev, syms)
     case False{} False{}:
       lex_sym_unsafe(u, t, sp, stk, d, ln, rev, syms, Bool.and(U32.is_eq(u, 64), String.starts_with(t, "unsafe")))
-def lex_tok(s: String, sp: Bool, stk: List<&2, U32>, +d: U32, +ln: U32, +rev: List<&2, Tok>, syms: SymTab) -> LStep:
+def lex_tok(s: String, sp: Bool, stk: List<&2, U32>, +d: U32, +ln: U32, +rev: List<&2, Tok>, +syms: SymTab) -> LStep:
   match s:
     case SNil{}: LDone{lex_eof(stk, ln, rev, syms)}
     case SCon{Chr{+u}, t}:

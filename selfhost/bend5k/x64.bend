@@ -1680,12 +1680,61 @@ def x64_sw_bs_work(fuel: Nat, +reg: U32, +db: U32, step: X64SwStep) -> X64Acc:
         _ => +mid = U32.shrn(n, 1n);
         x64_sw_bs_work(p1, reg, db,
         x64_sw_bs_step(x64_split_arms(U32.to_nat(mid), arms, Nil{}), reg, mid, n, rest, a0, lbl, cold)))
-def x64_emit_switch_bs(use_bs: Bool, +reg: U32, arms: List<&2, IrSwitchArm>, +n: U32, db: U32, st: X64Acc) -> X64Acc:
+def x64_arms_minmax(arms: List<&2, IrSwitchArm>, +lo: U32, +hi: U32) -> U32 & U32:
+  match arms:
+    case Nil{}: (lo, hi)
+    case Con{IrArm{+t, _}, rest}: x64_arms_minmax(rest, U32.min(lo, t), U32.max(hi, t))
+def x64_drop_lt(+k: U32, sarms: List<&2, IrSwitchArm>) -> List<&2, IrSwitchArm>:
+  match sarms:
+    case Nil{}: Nil{}
+    case Con{IrArm{+t, tgt}, +rest}:
+      low_if(List<&2, IrSwitchArm>, U32.is_lt(t, k), _ => x64_drop_lt(k, rest), _ => Con{IrArm{t, tgt}, rest})
+def x64_jtbl_one_k(eq: Bool, db: U32, t: U32, tgt: U32, rest: List<&2, IrSwitchArm>, acc: List<&2,
+  X64Inst>) -> List<&2, IrSwitchArm> & List<&2, X64Inst>:
+  match eq:
+    case True{}: (rest, x64_emit(XJcc{15, tgt}, acc))
+    case False{}: (Con{IrArm{t, tgt}, rest}, x64_emit(XJcc{15, db}, acc))
+def x64_jtbl_one(k: U32, db: U32, sarms: List<&2, IrSwitchArm>,
+  acc: List<&2, X64Inst>) -> List<&2, IrSwitchArm> & List<&2, X64Inst>:
+  match sarms:
+    case Nil{}: (Nil{}, x64_emit(XJcc{15, db}, acc))
+    case Con{IrArm{+t, tgt}, rest}: x64_jtbl_one_k(U32.is_eq(t, k), db, t, tgt, rest, acc)
+def x64_jtbl_fill(rem: Nat, +k: U32, +db: U32, sarms: List<&2, IrSwitchArm>, acc: List<&2, X64Inst>) -> List<&2,
+  X64Inst>:
+  match rem:
+    case 0n: acc
+    case 1n+p:
+      ra_un_pair(List<&2, IrSwitchArm>, List<&2, X64Inst>, List<&2, X64Inst>,
+        x64_jtbl_one(k, db, x64_drop_lt(k, sarms), acc),
+        s1 => a1 => x64_jtbl_fill(p, U32.add(k, 1), db, s1, a1))
+def x64_emit_switch_jt(+reg: U32, +sarms: List<&2, IrSwitchArm>, +lo: U32, +span: U32, +db: U32,
+  acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  +has_lo = U32.is_ne(lo, 0)
+  +idx = Bool.pick(U32, has_lo, 0, reg)
+  a0 = x64_when(has_lo, acc, a => x64_emit(XAluRI{1, 0, lo}, x64_emit_if(U32.is_ne(reg, 0), XMovRR{0, reg}, a)))
+  a1 = x64_emit(XExtReloc{5, "", U32.or(idx, U32.shln(span, 8n))},
+    x64_emit(XJcc{3, db}, x64_emit(XCmpRI{idx, span}, a0)))
+  x64_emit(XExtReloc{6, "", 0}, x64_jtbl_fill(U32.to_nat(span), lo, db, sarms, a1))
+def x64_emit_switch_sel(ok: Bool, +reg: U32, sarms: List<&2, IrSwitchArm>, +n: U32, +lo: U32, +span: U32, +db: U32,
+  st: X64Acc) -> X64Acc:
+  match ok st:
+    case True{} X64Acc{acc, lbl, cold}: X64Acc{x64_emit_switch_jt(reg, sarms, lo, span, db, acc), lbl, cold}
+    case False{} _:
+      x64_sw_bs_work(U32.to_nat(U32.mul(n, 2)), reg, db, X64SwStep{Con{X64SwTask{False{}, 0, sarms, n}, Nil{}}, st})
+def x64_emit_switch_hi(+reg: U32, sarms: List<&2, IrSwitchArm>, +n: U32, +lo: U32, +hi: U32, +db: U32,
+  st: X64Acc) -> X64Acc:
+  +span = U32.add(U32.sub(hi, lo), 1)
+  +ok = Bool.and(U32.is_ne(reg, 4),
+    Bool.and(U32.is_le(lo, 2147483647),
+    Bool.and(U32.is_le(lo, hi), Bool.and(U32.is_le(span, 256), U32.is_ge(U32.mul(n, 2), span)))))
+  x64_emit_switch_sel(ok, reg, sarms, n, lo, span, db, st)
+def x64_emit_switch_bs(use_bs: Bool, +reg: U32, arms: List<&2, IrSwitchArm>, +n: U32, +db: U32, st: X64Acc) -> X64Acc:
   match use_bs st:
     case False{} X64Acc{acc, lbl, cold}: X64Acc{x64_emit(XJmp{db}, x64_emit_switch_arms(reg, arms, acc)), lbl, cold}
     case True{} _:
-      x64_sw_bs_work(U32.to_nat(U32.mul(n, 2)), reg, db,
-        X64SwStep{Con{X64SwTask{False{}, 0, x64_sort_arms(arms, Nil{}), n}, Nil{}}, st})
+      +sarms = x64_sort_arms(arms, Nil{})
+      ra_un_pair(U32, U32, X64Acc, x64_arms_minmax(sarms, 4294967295, 0),
+        lo => hi => x64_emit_switch_hi(reg, sarms, n, lo, hi, db, st))
 def x64_emit_epilogue(acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
   x64_emit(XRet{}, x64_emit(XPop{5}, x64_emit(XMovRR{4, 5}, acc)))
 def x64_emit_epilogue_end(+is_ret: Bool, ctx: X64Ctx, end: X64Inst, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
@@ -3963,111 +4012,185 @@ def x64_fin_shared_ret(ctx: X64Ctx, st: X64Acc) -> X64Acc:
         a => x64_emit(XRet{}, x64_push_pop_list(False{}, b5k_list_rev(U32, ce), x64_emit(XLabel{2147614717}, a)))), lbl,
         cold}
     case _ _: st
-# General Counted Array<F32> Map Auto-Vectorizer (8-wide AVX1)
+# General Counted Array<F32> Map & 2D Stencil Auto-Vectorizer (8-wide AVX1)
+type V8ALd is Data:
+  V8ALd{ap: U32, bp: U32, off: U32, dv: U32}
 type V8Arr is Data:
-  V8Arr{ok: Bool, fid: U32, name: String, ar: U32, nregs: U32, idx_p: U32, in_p: U32, in_val: U32, out_p: U32,
-    out_val: U32, invs: List<&2, U32>, fops: List<&2, IrOp>}
+  V8Arr{ok: Bool, fid: U32, name: String, ar: U32, nregs: U32, hdr_id: U32, rem_v: U32, idx_p: U32, lds: List<&2,
+    V8ALd>, out_p: U32, out_bp: U32, out_off: U32, out_val: U32, invs: List<&2, U32>, fops: List<&2, IrOp>}
 type V8AScan is Data:
-  V8AScan{ok: Bool, idx_p: U32, idx_n: U32, in_p: U32, in_n: U32, in_v: U32, out_p: U32, out_n: U32, out_v: U32,
-    nf: U32, fops: List<&2, IrOp>}
-def v8a_no() -> V8Arr: V8Arr{False{}, 0, "", 0, 0, 0, 0, 0, 0, 0, Nil{}, Nil{}}
-def v8a_is_ctl(+pdec: U32, +ip: U32, +in0: U32, +ap: U32, +an: U32, +op: U32, +on: U32, +v: U32) -> Bool:
+  V8AScan{ok: Bool, aff: RaVec<U32>, amap: RaVec<U32>, alast: RaVec<U32>, lds: List<&2, V8ALd>, nld: U32, out_p: U32,
+    out_bp: U32, out_off: U32, out_v: U32, nf: U32, fops: List<&2, IrOp>}
+def v8a_no() -> V8Arr: V8Arr{False{}, 0, "", 0, 0, 0, 0, 0, Nil{}, 0, 0, 0, 0, Nil{}, Nil{}}
+def v8a_pack_aff(+bp: U32, +off: U32) -> U32:
+  U32.add(1, U32.or(U32.shln(bp, 8n), U32.and(U32.add(off, 16), 31)))
+def v8a_aff_bp(p: U32) -> U32: U32.shrn(U32.sub(p, 1), 8n)
+def v8a_aff_off(p: U32) -> U32: U32.sub(U32.and(U32.sub(p, 1), 31), 16)
+def v8a_aff_of(+vd: Nat, +ip: U32, +aff: RaVec<U32>, +v: U32) -> U32:
+  Bool.pick(U32, U32.is_eq(v, ip), v8a_pack_aff(0, 0), ra_vec_get(U32, vd, 0, v, aff))
+def v8a_orig_arr(+vd: Nat, +ar: U32, +amap: RaVec<U32>, +v: U32) -> U32:
+  +m = ra_vec_get(U32, vd, 0, v, amap)
+  Bool.pick(U32, U32.is_ne(m, 0), U32.sub(m, 1), Bool.pick(U32, Bool.and(U32.is_gt(v, 0), U32.is_lt(v, ar)), v, 0))
+def v8a_find_ip(+vd: Nat, +c31: RaVec<U32>, +ar: U32, ops: List<&2, IrOp>) -> U32 & U32:
+  match ops:
+    case Nil{}: (0, 0)
+    case Con{IBin{+d, 0, +l, +r}, t}:
+      +lr = Bool.and(U32.is_gt(l, 0), Bool.and(U32.is_lt(l, ar), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2)))
+      +rl = Bool.and(U32.is_gt(r, 0), Bool.and(U32.is_lt(r, ar), U32.is_eq(ra_vec_get(U32, vd, 0, l, c31), 2)))
+      Bool.pick(U32 & U32, Bool.or(lr, rl), (Bool.pick(U32, lr, l, r), d), v8a_find_ip(vd, c31, ar, t))
+    case Con{_, t}: v8a_find_ip(vd, c31, ar, t)
+def v8a_is_ctl(+vd: Nat, +pdec: U32, +ip: U32, +in0: U32, +aff: RaVec<U32>, +alast: RaVec<U32>, +v: U32) -> Bool:
   Bool.or(U32.is_zero(v),
     Bool.or(U32.is_eq(v, pdec),
     Bool.or(U32.is_eq(v, ip),
-    Bool.or(Bool.and(U32.is_ne(in0, 0), U32.is_eq(v, in0)),
-    Bool.or(Bool.and(U32.is_ne(ap, 0), U32.is_eq(v, ap)),
-    Bool.or(Bool.and(U32.is_ne(an, 0), U32.is_eq(v, an)),
-    Bool.or(Bool.and(U32.is_ne(op, 0), U32.is_eq(v, op)), Bool.and(U32.is_ne(on, 0), U32.is_eq(v, on)))))))))
-def v8a_scan_ops(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +pdec: U32, ops: List<&2, IrOp>, st: V8AScan) -> V8AScan:
+    Bool.or(U32.is_eq(v, in0),
+    Bool.or(U32.is_ne(ra_vec_get(U32, vd, 0, v, aff), 0), U32.is_ne(ra_vec_get(U32, vd, 0, v, alast), 0))))))
+def v8a_aff_add(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +defs: RaVec<Bool>, +is_in: Bool, +ip: U32, +aff: RaVec<U32>,
+  +l: U32, +r: U32) -> U32:
+  +al = v8a_aff_of(vd, ip, aff, l)
+  +ar0 = v8a_aff_of(vd, ip, aff, r)
+  +cl = ra_vec_get(U32, vd, 0, l, c31)
+  +cr = ra_vec_get(U32, vd, 0, r, c31)
+  +inv_r = Bool.and(U32.is_ne(r, ip), Bool.pick(Bool, is_in,
+    Bool.and(Bool.or(U32.is_zero(cr), U32.is_gt(cr, 2147483647)), Bool.not(ra_vec_get(Bool, vd, False{}, r, defs))),
+    Bool.and(U32.is_gt(r, 0), U32.is_lt(r, ar))))
+  +inv_l = Bool.and(U32.is_ne(l, ip), Bool.pick(Bool, is_in,
+    Bool.and(Bool.or(U32.is_zero(cl), U32.is_gt(cl, 2147483647)), Bool.not(ra_vec_get(Bool, vd, False{}, l, defs))),
+    Bool.and(U32.is_gt(l, 0), U32.is_lt(l, ar))))
+  +p_lr = Bool.and(U32.is_eq(l, ip), inv_r)
+  +p_rl = Bool.and(U32.is_eq(r, ip), inv_l)
+  +c_lr = Bool.and(U32.is_ne(al, 0), Bool.and(U32.is_ge(cr, 1), U32.is_le(cr, 16)))
+  +c_rl = Bool.and(U32.is_ne(ar0, 0), Bool.and(U32.is_ge(cl, 1), U32.is_le(cl, 16)))
+  Bool.pick(U32, p_lr, v8a_pack_aff(U32.add(r, 1), 0),
+    Bool.pick(U32, p_rl, v8a_pack_aff(U32.add(l, 1), 0),
+    Bool.pick(U32, c_lr, v8a_pack_aff(v8a_aff_bp(al), U32.add(v8a_aff_off(al), U32.sub(cr, 1))),
+    Bool.pick(U32, c_rl, v8a_pack_aff(v8a_aff_bp(ar0), U32.add(v8a_aff_off(ar0), U32.sub(cl, 1))), 0))))
+def v8a_scan_ops(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +defs: RaVec<Bool>, +is_in: Bool, +rem_v: U32, +pdec: U32,
+  +ip: U32, +in0: U32, ops: List<&2, IrOp>, st: V8AScan) -> V8AScan:
   match ops st:
     case Nil{} _: st
-    case _ V8AScan{False{}, _, _, _, _, _, _, _, _, _, _}: V8AScan{False{}, 0, 0, 0, 0, 0, 0, 0, 0, 0, Nil{}}
-    case Con{IConst{_, 1}, t} _: v8a_scan_ops(vd, c31, ar, pdec, t, st)
-    case Con{IBin{+d, +bop, 0, r}, t} _:
-      Bool.pick(V8AScan,
-        Bool.and(Bool.or(U32.is_eq(bop, 1), U32.is_eq(bop, 15)),
-        Bool.and(U32.is_eq(d, pdec), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2))),
-        v8a_scan_ops(vd, c31, ar, pdec, t, st), V8AScan{False{}, 0, 0, 0, 0, 0, 0, 0, 0, 0, Nil{}})
-    case Con{IBin{+d, 0, +l, +r}, t} V8AScan{_, +ip, +in0, ap, an, av, op, on, ov, nf, fops}:
-      +lr = Bool.and(U32.is_gt(l, 0), Bool.and(U32.is_lt(l, ar), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2)))
-      +rl = Bool.and(U32.is_gt(r, 0), Bool.and(U32.is_lt(r, ar), U32.is_eq(ra_vec_get(U32, vd, 0, l, c31), 2)))
-      +nip = Bool.pick(U32, lr, l, r)
-      +ok = Bool.and(U32.is_zero(in0), Bool.and(Bool.or(lr, rl), Bool.or(U32.is_zero(ip), U32.is_eq(nip, ip))))
-      v8a_scan_ops(vd, c31, ar, pdec, t, V8AScan{ok, nip, d, ap, an, av, op, on, ov, nf, fops})
-    case Con{IArrOp{Con{+a1, Con{+x0, Nil{}}}, 72, Con{+ap, Con{+iv, Nil{}}}}, t} V8AScan{_, +ip, in0, +ap0, an, av, op,
-      on, ov, nf, fops}:
-      +iok = Bool.pick(Bool, U32.is_zero(ip), Bool.and(U32.is_gt(iv, 0), U32.is_lt(iv, ar)), U32.is_eq(iv, ip))
-      +ok = Bool.and(U32.is_zero(ap0), Bool.and(U32.is_gt(ap, 0), Bool.and(U32.is_lt(ap, ar), iok)))
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{ok, Bool.pick(U32, U32.is_zero(ip), iv, ip), in0, ap, a1, x0, op, on, ov, nf, fops})
-    case Con{IArrOp{Con{+x0, Nil{}}, 78, Con{+ap, Con{+iv, Nil{}}}}, t} V8AScan{_, +ip, in0, +ap0, an, av, op, on, ov,
-      nf, fops}:
-      +iok = Bool.pick(Bool, U32.is_zero(ip), Bool.and(U32.is_gt(iv, 0), U32.is_lt(iv, ar)), U32.is_eq(iv, ip))
-      +ok = Bool.and(U32.is_zero(ap0), Bool.and(U32.is_gt(ap, 0), Bool.and(U32.is_lt(ap, ar), iok)))
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{ok, Bool.pick(U32, U32.is_zero(ip), iv, ip), in0, ap, ap, x0, op, on, ov, nf, fops})
-    case Con{IArrOp{Con{+o1, Nil{}}, +aop, Con{+op, Con{+iv, Con{+nv, Nil{}}}}}, t} V8AScan{_, +ip, in0, ap, an, av,
-      +op0, on, ov, nf, fops}:
-      +iok = Bool.pick(Bool, U32.is_zero(ip), Bool.and(U32.is_gt(iv, 0), U32.is_lt(iv, ar)), U32.is_eq(iv, ip))
+    case _ V8AScan{False{}, _, _, _, _, _, _, _, _, _, _, _}:
+      V8AScan{False{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, Nil{}, 0, 0, 0, 0, 0, 0, Nil{}}
+    case Con{IConst{_, _}, t} _: v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t, st)
+    case Con{IBin{+d, +bop, +l, +r}, t} V8AScan{_, +aff, +amap, +alast, lds, nld, op, obp, oof, ov, +nf, +fops}:
+      +is_dec = Bool.and(U32.is_eq(l, rem_v), Bool.and(Bool.or(U32.is_eq(bop, 1), U32.is_eq(bop, 15)),
+        Bool.and(U32.is_eq(d, pdec), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2))))
+      +is_inc = Bool.and(U32.is_zero(bop), U32.is_eq(d, in0))
+      +is_flt = Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13))
+      +pa = Bool.pick(U32, U32.is_zero(bop), v8a_aff_add(vd, c31, ar, defs, is_in, ip, aff, l, r), 0)
+      +al = v8a_aff_of(vd, ip, aff, l)
+      +cr = ra_vec_get(U32, vd, 0, r, c31)
+      +ps = Bool.pick(U32, Bool.and(U32.is_eq(bop, 1),
+        Bool.and(U32.is_ne(al, 0), Bool.and(U32.is_ge(cr, 1), U32.is_le(cr, 16)))),
+        v8a_pack_aff(v8a_aff_bp(al), U32.sub(v8a_aff_off(al), U32.sub(cr, 1))), 0)
+      +paff = Bool.pick(U32, U32.is_ne(pa, 0), pa, ps)
+      +fok = Bool.and(is_flt, Bool.and(Bool.not(v8a_is_ctl(vd, pdec, ip, in0, aff, alast, l)),
+        Bool.not(v8a_is_ctl(vd, pdec, ip, in0, aff, alast, r))))
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{Bool.or(is_dec, Bool.or(is_inc, Bool.or(U32.is_ne(paff, 0), fok))),
+          Bool.pick(RaVec<U32>, U32.is_ne(paff, 0), ra_vec_set(U32, vd, d, paff, aff), aff),
+          amap, alast, lds, nld, op, obp, oof, ov,
+          Bool.pick(U32, fok, U32.add(nf, 1), nf),
+          Bool.pick(List<&2, IrOp>, fok, Con{IBin{d, bop, l, r}, fops}, fops)})
+    case Con{IArrOp{Con{+a1, Con{+x0, Nil{}}}, 72, Con{+a, Con{+iv, Nil{}}}}, t} V8AScan{_, +aff, +amap, +alast, lds,
+      +nld, op, obp, oof, ov, nf, fops}:
+      +ap = v8a_orig_arr(vd, ar, amap, a)
+      +av = v8a_aff_of(vd, ip, aff, iv)
+      +ok = Bool.and(U32.is_ne(ap, 0), Bool.and(U32.is_ne(av, 0), U32.is_lt(nld, 6)))
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{ok, aff, ra_vec_set(U32, vd, a1, U32.add(ap, 1), amap), ra_vec_set(U32, vd, ap, a1, alast),
+          Con{V8ALd{ap, v8a_aff_bp(av), v8a_aff_off(av), x0}, lds}, U32.add(nld, 1), op, obp, oof, ov, nf, fops})
+    case Con{IArrOp{Con{+x0, Nil{}}, 78, Con{+a, Con{+iv, Nil{}}}}, t} V8AScan{_, +aff, +amap, +alast, lds, +nld, op,
+      obp, oof, ov, nf, fops}:
+      +ap = v8a_orig_arr(vd, ar, amap, a)
+      +av = v8a_aff_of(vd, ip, aff, iv)
+      +ok = Bool.and(U32.is_ne(ap, 0), Bool.and(U32.is_ne(av, 0), U32.is_lt(nld, 6)))
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{ok, aff, amap, Bool.pick(RaVec<U32>, U32.is_zero(ra_vec_get(U32, vd, 0, ap, alast)),
+          ra_vec_set(U32, vd, ap, ap, alast), alast),
+          Con{V8ALd{ap, v8a_aff_bp(av), v8a_aff_off(av), x0}, lds}, U32.add(nld, 1), op, obp, oof, ov, nf, fops})
+    case Con{IArrOp{Con{+o1, Nil{}}, +aop, Con{+o, Con{+iv, Con{+nv, Nil{}}}}}, t} V8AScan{_, +aff, +amap, +alast, lds,
+      nld, +op0, _, _, _, nf, fops}:
+      +op = v8a_orig_arr(vd, ar, amap, o)
+      +av = v8a_aff_of(vd, ip, aff, iv)
       +ok = Bool.and(Bool.or(U32.is_eq(aop, 73), U32.is_eq(aop, 79)),
-        Bool.and(U32.is_zero(op0), Bool.and(U32.is_gt(op, 0), Bool.and(U32.is_lt(op, ar), iok))))
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{ok, Bool.pick(U32, U32.is_zero(ip), iv, ip), in0, ap, an, av, op, o1, nv, nf, fops})
-    case Con{IFlt{d, b}, t} V8AScan{_, ip, in0, ap, an, av, op, on, ov, nf, fops}:
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{True{}, ip, in0, ap, an, av, op, on, ov, U32.add(nf, 1), Con{IFlt{d, b}, fops}})
-    case Con{ICopy{d, +s}, t} V8AScan{_, +ip, +in0, +ap, +an, av, +op, +on, ov, nf, fops}:
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{Bool.not(v8a_is_ctl(pdec, ip, in0, ap, an, op, on, s)), ip, in0, ap, an, av, op, on, ov, nf,
-        Con{ICopy{d, s}, fops}})
-    case Con{IBin{d, +bop, +l, +r}, t} V8AScan{_, +ip, +in0, +ap, +an, av, +op, +on, ov, nf, fops}:
-      +ok = Bool.and(Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13)),
-        Bool.and(Bool.not(v8a_is_ctl(pdec, ip, in0, ap, an, op, on, l)),
-        Bool.not(v8a_is_ctl(pdec, ip, in0, ap, an, op, on, r))))
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{ok, ip, in0, ap, an, av, op, on, ov, U32.add(nf, 1), Con{IBin{d, bop, l, r}, fops}})
-    case Con{IUn{d, +uop, +s}, t} V8AScan{_, +ip, +in0, +ap, +an, av, +op, +on, ov, nf, fops}:
+        Bool.and(U32.is_zero(op0), Bool.and(U32.is_ne(op, 0), U32.is_ne(av, 0))))
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{ok, aff, ra_vec_set(U32, vd, o1, U32.add(op, 1), amap), ra_vec_set(U32, vd, op, o1, alast), lds, nld,
+          op, v8a_aff_bp(av), v8a_aff_off(av), nv, nf, fops})
+    case Con{IFlt{d, b}, t} V8AScan{_, aff, amap, alast, lds, nld, op, obp, oof, ov, nf, fops}:
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{True{}, aff, amap, alast, lds, nld, op, obp, oof, ov, U32.add(nf, 1), Con{IFlt{d, b}, fops}})
+    case Con{ICopy{d, +s}, t} V8AScan{_, +aff, +amap, +alast, lds, nld, op, obp, oof, ov, nf, fops}:
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{Bool.not(v8a_is_ctl(vd, pdec, ip, in0, aff, alast, s)), aff, amap, alast, lds, nld, op, obp, oof,
+          ov, nf, Con{ICopy{d, s}, fops}})
+    case Con{IUn{d, +uop, +s}, t} V8AScan{_, +aff, +amap, +alast, lds, nld, op, obp, oof, ov, nf, fops}:
       +ok = Bool.and(Bool.or(U32.is_eq(uop, 2), U32.is_eq(uop, 3)),
-        Bool.not(v8a_is_ctl(pdec, ip, in0, ap, an, op, on, s)))
-      v8a_scan_ops(vd, c31, ar, pdec, t,
-        V8AScan{ok, ip, in0, ap, an, av, op, on, ov, U32.add(nf, 1), Con{IUn{d, uop, s}, fops}})
-    case _ _: V8AScan{False{}, 0, 0, 0, 0, 0, 0, 0, 0, 0, Nil{}}
-def v8a_chk_tf(tf: List<&2, U32>, +ip: U32, +in0: U32, +ap: U32, +an: U32, +op: U32, +on: U32, +idx: U32,
-  +invs: List<&2, U32>) -> Bool & List<&2, U32>:
+        Bool.not(v8a_is_ctl(vd, pdec, ip, in0, aff, alast, s)))
+      v8a_scan_ops(vd, c31, ar, defs, is_in, rem_v, pdec, ip, in0, t,
+        V8AScan{ok, aff, amap, alast, lds, nld, op, obp, oof, ov, U32.add(nf, 1), Con{IUn{d, uop, s}, fops}})
+    case _ _: V8AScan{False{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, Nil{}, 0, 0, 0, 0, 0, 0, Nil{}}
+def v8a_fop_uses(+v: U32, fops: List<&2, IrOp>) -> Bool:
+  match fops:
+    case Nil{}: False{}
+    case Con{IBin{_, _, l, r}, t}: Bool.or(Bool.or(U32.is_eq(l, v), U32.is_eq(r, v)), v8a_fop_uses(v, t))
+    case Con{IUn{_, _, s}, t}: Bool.or(U32.is_eq(s, v), v8a_fop_uses(v, t))
+    case Con{ICopy{_, s}, t}: Bool.or(U32.is_eq(s, v), v8a_fop_uses(v, t))
+    case Con{_, t}: v8a_fop_uses(v, t)
+def v8a_alias_ok(+op: U32, +obp: U32, +oof: U32, lds: List<&2, V8ALd>) -> Bool:
+  match lds:
+    case Nil{}: True{}
+    case Con{V8ALd{ap, bp, off, _}, t}:
+      Bool.and(Bool.or(U32.is_ne(ap, op), Bool.and(U32.is_eq(bp, obp), U32.is_eq(off, oof))),
+        v8a_alias_ok(op, obp, oof, t))
+def v8a_chk_tf(+vd: Nat, +alast: RaVec<U32>, +fops: List<&2, IrOp>, +ov: U32, tf: List<&2, U32>, +ip: U32, +in0: U32,
+  +idx: U32, +invs: List<&2, U32>) -> Bool & List<&2, U32>:
   match tf:
     case Nil{}: (True{}, b5k_list_rev(U32, invs))
     case Con{+a, t}:
       +is_i = U32.is_eq(idx, ip)
-      +is_a = U32.is_eq(idx, ap)
-      +is_o = U32.is_eq(idx, op)
-      +ok = Bool.pick(Bool, is_i, U32.is_eq(a, in0),
-        Bool.pick(Bool, is_a, U32.is_eq(a, an), Bool.pick(Bool, is_o, U32.is_eq(a, on), U32.is_eq(a, idx))))
-      +invs1 = Bool.pick(List<&2, U32>, Bool.or(is_i, Bool.or(is_a, is_o)), invs, Con{idx, invs})
-      Bool.pick(Bool & List<&2, U32>, ok, v8a_chk_tf(t, ip, in0, ap, an, op, on, U32.add(idx, 1), invs1),
+      +al = ra_vec_get(U32, vd, 0, idx, alast)
+      +is_a = U32.is_ne(al, 0)
+      +ok = Bool.pick(Bool, is_i, U32.is_eq(a, in0), Bool.pick(Bool, is_a, U32.is_eq(a, al), U32.is_eq(a, idx)))
+      +use_f = Bool.and(Bool.not(Bool.or(is_i, is_a)), Bool.or(U32.is_eq(idx, ov), v8a_fop_uses(idx, fops)))
+      +invs1 = Bool.pick(List<&2, U32>, use_f, Con{idx, invs}, invs)
+      Bool.pick(Bool & List<&2, U32>, ok, v8a_chk_tf(vd, alast, fops, ov, t, ip, in0, U32.add(idx, 1), invs1),
         (False{}, Nil{}))
 def v8a_find_blk(blks: List<&2, IrBlock>, +bid: U32) -> Maybe<&2, IrBlock>:
   match blks:
     case Nil{}: None{}
     case Con{IrBlock{+id, ops, term}, t}:
       Bool.pick(Maybe<&2, IrBlock>, U32.is_eq(id, bid), Some{IrBlock{id, ops, term}}, v8a_find_blk(t, bid))
-def v8a_match_scan(+fid: U32, +name: String, +ar: U32, +nregs: U32, +tf: List<&2, U32>, sc: V8AScan) -> V8Arr:
-  V8AScan{+sok, +ip, +in0, +ap, +an, +av, +op, +on, +ov, +nf, fops_r} = sc
+def v8a_match_scan(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +ip: U32, +in0: U32, +tf: List<&2, U32>,
+  sc: V8AScan) -> V8Arr:
+  V8AScan{+sok, _, _, +alast, +lds_r, +nld, +op, +obp, +oof, +ov, +nf, +fops_r} = sc
+  +lds = b5k_list_rev(V8ALd, lds_r)
+  +fops = b5k_list_rev(IrOp, fops_r)
   +ok1 = Bool.and(sok,
     Bool.and(U32.is_ge(nf, 1),
-    Bool.and(U32.is_ne(ip, 0), Bool.and(U32.is_ne(in0, 0), Bool.and(U32.is_ne(ap, 0), U32.is_ne(op, 0))))))
+    Bool.and(U32.is_ge(nld, 1),
+    Bool.and(U32.is_ne(op, 0), v8a_alias_ok(op, obp, oof, lds)))))
   low_if(V8Arr, ok1,
-    _ => ra_un_pair(Bool, List<&2, U32>, V8Arr, v8a_chk_tf(tf, ip, in0, ap, an, op, on, 1, Nil{}),
-    tok => +invs => V8Arr{Bool.and(tok, U32.is_le(b5k_u32_list_len(invs), 8)), fid, name, ar, nregs, ip, ap, av, op, ov,
-    invs, b5k_list_rev(IrOp, fops_r)}), _ => v8a_no())
+    _ => ra_un_pair(Bool, List<&2, U32>, V8Arr, v8a_chk_tf(vd, alast, fops, ov, tf, ip, in0, 1, Nil{}),
+    tok => +invs => V8Arr{Bool.and(tok, U32.is_le(b5k_u32_list_len(invs), 8)), fid, name, ar, nregs, 0, 0, ip, lds, op,
+      obp, oof, ov, invs, fops}), _ => v8a_no())
+def v8a_match_ip(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +pdec: U32,
+  +sops: List<&2, IrOp>, +tf: List<&2, U32>, +ip: U32, +in0: U32) -> V8Arr:
+  low_if(V8Arr, U32.is_ne(ip, 0),
+    _ => v8a_match_scan(fid, name, ar, nregs, vd, ip, in0, tf,
+      v8a_scan_ops(vd, c31, ar, RVEmpty{}, False{}, 0, pdec, ip, in0, sops,
+        V8AScan{True{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, Nil{}, 0, 0, 0, 0, 0, 0, Nil{}})),
+    _ => v8a_no())
 def v8a_match_step(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, mb: Maybe<&2,
   IrBlock>) -> V8Arr:
   match mb:
-    case Some{IrBlock{_, sops, TTailCall{+tfid, Con{+pdec, +tf}}}}:
+    case Some{IrBlock{_, +sops, TTailCall{+tfid, Con{+pdec, +tf}}}}:
       +ok0 = Bool.and(U32.is_eq(tfid, fid), U32.is_eq(b5k_u32_list_len(tf), U32.sub(ar, 1)))
       low_if(V8Arr, ok0,
-        _ => v8a_match_scan(fid, name, ar, nregs, tf,
-        v8a_scan_ops(vd, c31, ar, pdec, sops, V8AScan{True{}, 0, 0, 0, 0, 0, 0, 0, 0, 0, Nil{}})), _ => v8a_no())
+        _ => ra_un_pair(U32, U32, V8Arr, v8a_find_ip(vd, c31, ar, sops),
+          ip => in0 => v8a_match_ip(fid, name, ar, nregs, vd, c31, pdec, sops, tf, ip, in0)),
+        _ => v8a_no())
     case _: v8a_no()
 def v8a_match_b0(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +blks: List<&2,
   IrBlock>) -> V8Arr:
@@ -4081,13 +4204,196 @@ def v8a_match_b0(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31
       Bool.pick(V8Arr, Bool.and(U32.is_eq(ra_vec_get(U32, vd, 0, zr, c31), 1), U32.is_eq(cr, c)),
         v8a_match_step(fid, name, ar, nregs, vd, c31, v8a_find_blk(blks, fb)), v8a_no())
     case _: v8a_no()
-def v8a_dp_of(+p: U32, +h0: U32, +d0: U32, +ok0: Bool, +h1: U32, +d1: U32, +ok1: Bool, +h2: U32, +d2: U32,
-  +ok2: Bool) -> U32:
+def v8a_split_phis(rev: List<&2, IrOp>, phis: List<&2, IrOp>) -> List<&2, IrOp> & List<&2, IrOp>:
+  match rev:
+    case Con{ICopy{d, s}, t}: v8a_split_phis(t, Con{ICopy{d, s}, phis})
+    case _: (b5k_list_rev(IrOp, rev), phis)
+def v8a_def_list(+vd: Nat, ds: List<&2, U32>, m: RaVec<Bool>) -> RaVec<Bool>:
+  match ds:
+    case Nil{}: m
+    case Con{d, t}: v8a_def_list(vd, t, ra_vec_set(Bool, vd, d, True{}, m))
+def v8a_core_defs(+vd: Nat, ops: List<&2, IrOp>, m: RaVec<Bool>) -> RaVec<Bool>:
+  match ops:
+    case Nil{}: m
+    case Con{IConst{d, _}, t}: v8a_core_defs(vd, t, ra_vec_set(Bool, vd, d, True{}, m))
+    case Con{IFlt{d, _}, t}: v8a_core_defs(vd, t, ra_vec_set(Bool, vd, d, True{}, m))
+    case Con{IBin{d, _, _, _}, t}: v8a_core_defs(vd, t, ra_vec_set(Bool, vd, d, True{}, m))
+    case Con{IUn{d, _, _}, t}: v8a_core_defs(vd, t, ra_vec_set(Bool, vd, d, True{}, m))
+    case Con{ICopy{d, _}, t}: v8a_core_defs(vd, t, ra_vec_set(Bool, vd, d, True{}, m))
+    case Con{IArrOp{ds, _, _}, t}: v8a_core_defs(vd, t, v8a_def_list(vd, ds, m))
+    case Con{_, t}: v8a_core_defs(vd, t, m)
+def v8a_in_find_dec(+vd: Nat, +c31: RaVec<U32>, +rem_v: U32, ops: List<&2, IrOp>) -> U32:
+  match ops:
+    case Nil{}: 0
+    case Con{IBin{d, +bop, +l, +r}, t}:
+      Bool.pick(U32,
+        Bool.and(U32.is_eq(l, rem_v),
+        Bool.and(Bool.or(U32.is_eq(bop, 1), U32.is_eq(bop, 15)), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2))),
+        U32.add(d, 1), v8a_in_find_dec(vd, c31, rem_v, t))
+    case Con{_, t}: v8a_in_find_dec(vd, c31, rem_v, t)
+def v8a_in_find_ip(+vd: Nat, +c31: RaVec<U32>, +defs: RaVec<Bool>, ops: List<&2, IrOp>) -> U32 & U32:
+  match ops:
+    case Nil{}: (0, 0)
+    case Con{IBin{+d, 0, +l, +r}, t}:
+      +lr = Bool.and(Bool.not(ra_vec_get(Bool, vd, False{}, l, defs)), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2))
+      +rl = Bool.and(Bool.not(ra_vec_get(Bool, vd, False{}, r, defs)), U32.is_eq(ra_vec_get(U32, vd, 0, l, c31), 2))
+      Bool.pick(U32 & U32, Bool.or(lr, rl), (Bool.pick(U32, lr, l, r), d), v8a_in_find_ip(vd, c31, defs, t))
+    case Con{_, t}: v8a_in_find_ip(vd, c31, defs, t)
+def v8a_build_ao_ops(+vd: Nat, +ar: U32, ops: List<&2, IrOp>, +ao: RaVec<U32>) -> RaVec<U32>:
+  match ops:
+    case Nil{}: ao
+    case Con{ICopy{+d, +s}, t}:
+      +os = v8a_orig_arr(vd, ar, ao, s)
+      v8a_build_ao_ops(vd, ar, t,
+        Bool.pick(RaVec<U32>, Bool.and(U32.is_ne(os, 0), U32.is_ge(d, ar)), ra_vec_set(U32, vd, d, U32.add(os, 1), ao),
+          ao))
+    case Con{IArrOp{Con{+d, _}, +op, Con{+a, _}}, t}:
+      +oa = v8a_orig_arr(vd, ar, ao, a)
+      +is_a = Bool.or(U32.is_eq(op, 72), Bool.or(U32.is_eq(op, 73), U32.is_eq(op, 79)))
+      v8a_build_ao_ops(vd, ar, t,
+        Bool.pick(RaVec<U32>, Bool.and(is_a, Bool.and(U32.is_ne(oa, 0), U32.is_ge(d, ar))),
+          ra_vec_set(U32, vd, d, U32.add(oa, 1), ao), ao))
+    case Con{_, t}: v8a_build_ao_ops(vd, ar, t, ao)
+def v8a_build_ao(+vd: Nat, +ar: U32, blks: List<&2, IrBlock>, ao: RaVec<U32>) -> RaVec<U32>:
+  match blks:
+    case Nil{}: ao
+    case Con{IrBlock{_, ops, _}, t}: v8a_build_ao(vd, ar, t, v8a_build_ao_ops(vd, ar, ops, ao))
+type V8APhi is Data:
+  V8APhi{ok: Bool, got_r: Bool, got_i: Bool, tmps: RaVec<U32>}
+def v8a_core_uses(+v: U32, ops: List<&2, IrOp>) -> Bool:
+  match ops:
+    case Nil{}: False{}
+    case Con{IBin{_, _, l, r}, t}: Bool.or(Bool.or(U32.is_eq(l, v), U32.is_eq(r, v)), v8a_core_uses(v, t))
+    case Con{IUn{_, _, s}, t}: Bool.or(U32.is_eq(s, v), v8a_core_uses(v, t))
+    case Con{ICopy{_, s}, t}: Bool.or(U32.is_eq(s, v), v8a_core_uses(v, t))
+    case Con{IArrOp{_, _, args}, t}: Bool.or(b5k_chk_u32_mem(args, v), v8a_core_uses(v, t))
+    case Con{_, t}: v8a_core_uses(v, t)
+def v8a_chk_phis(+vd: Nat, +ar: U32, +rem_v: U32, +pdec: U32, +ip: U32, +in0: U32, +amap: RaVec<U32>,
+  +core: List<&2, IrOp>, phis: List<&2, IrOp>, st: V8APhi) -> V8APhi:
+  match phis st:
+    case Nil{} _: st
+    case _ V8APhi{False{}, _, _, _}: V8APhi{False{}, False{}, False{}, RVEmpty{}}
+    case Con{ICopy{+d, +s}, t} V8APhi{_, +gr, +gi, +tmps}:
+      +ts = ra_vec_get(U32, vd, 0, s, tmps)
+      +rs = Bool.pick(U32, U32.is_ne(ts, 0), U32.sub(ts, 1), s)
+      +oa_r = v8a_orig_arr(vd, ar, amap, rs)
+      +oa_d = v8a_orig_arr(vd, ar, amap, d)
+      +is_r = Bool.and(U32.is_eq(d, rem_v), U32.is_eq(rs, pdec))
+      +is_i = Bool.and(U32.is_eq(d, ip), U32.is_eq(rs, in0))
+      +is_a = Bool.or(U32.is_eq(d, rs), Bool.and(U32.is_ne(oa_r, 0), U32.is_eq(oa_d, oa_r)))
+      +is_tmp = Bool.and(Bool.not(is_r), Bool.and(Bool.not(is_i), Bool.not(is_a)))
+      +tmp_ok = Bool.and(is_tmp, Bool.not(v8a_core_uses(d, core)))
+      v8a_chk_phis(vd, ar, rem_v, pdec, ip, in0, amap, core, t,
+        V8APhi{Bool.or(is_r, Bool.or(is_i, Bool.or(is_a, tmp_ok))),
+          Bool.or(gr, is_r), Bool.or(gi, is_i),
+          Bool.pick(RaVec<U32>, tmp_ok, ra_vec_set(U32, vd, d, U32.add(rs, 1), tmps), tmps)})
+    case _ _: V8APhi{False{}, False{}, False{}, RVEmpty{}}
+def v8a_add_inv(+vd: Nat, +defs: RaVec<Bool>, +v: U32, +invs: List<&2, U32>) -> List<&2, U32>:
+  Bool.pick(List<&2, U32>, Bool.and(Bool.not(ra_vec_get(Bool, vd, False{}, v, defs)),
+    Bool.not(b5k_chk_u32_mem(invs, v))), Con{v, invs}, invs)
+def v8a_in_invs(+vd: Nat, +defs: RaVec<Bool>, fops: List<&2, IrOp>, invs: List<&2, U32>) -> List<&2, U32>:
+  match fops:
+    case Nil{}: b5k_list_rev(U32, invs)
+    case Con{IBin{_, _, l, r}, t}: v8a_in_invs(vd, defs, t, v8a_add_inv(vd, defs, r, v8a_add_inv(vd, defs, l, invs)))
+    case Con{IUn{_, _, s}, t}: v8a_in_invs(vd, defs, t, v8a_add_inv(vd, defs, s, invs))
+    case Con{ICopy{_, s}, t}: v8a_in_invs(vd, defs, t, v8a_add_inv(vd, defs, s, invs))
+    case Con{_, t}: v8a_in_invs(vd, defs, t, invs)
+def v8a_phi_ok(p: V8APhi) -> Bool:
+  match p:
+    case V8APhi{pok, gr, gi, _}: Bool.and(pok, Bool.and(gr, gi))
+def v8a_in_fin(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +hid: U32, +rem_v: U32, +pdec: U32, +ip: U32,
+  +in0: U32, +defs: RaVec<Bool>, +core: List<&2, IrOp>, +phis: List<&2, IrOp>, sc: V8AScan) -> V8Arr:
+  V8AScan{+sok, _, +amap, _, +lds_r, +nld, +op, +obp, +oof, +ov, +nf, +fops_r} = sc
+  +lds = b5k_list_rev(V8ALd, lds_r)
+  +fops = b5k_list_rev(IrOp, fops_r)
+  +pok = v8a_phi_ok(v8a_chk_phis(vd, ar, rem_v, pdec, ip, in0, amap, core, phis,
+    V8APhi{True{}, False{}, False{}, RVEmpty{}}))
+  +invs = v8a_in_invs(vd, defs, fops, v8a_add_inv(vd, defs, ov, Nil{}))
+  +ok = Bool.and(sok,
+    Bool.and(pok,
+    Bool.and(U32.is_ge(nf, 1),
+    Bool.and(U32.is_ge(nld, 1),
+    Bool.and(U32.is_ne(op, 0),
+    Bool.and(v8a_alias_ok(op, obp, oof, lds), U32.is_le(b5k_u32_list_len(invs), 8)))))))
+  V8Arr{ok, fid, name, ar, nregs, hid, rem_v, ip, lds, op, obp, oof, ov, invs, fops}
+def v8a_in_ip(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +ao: RaVec<U32>, +hid: U32,
+  +rem_v: U32, +pdec: U32, +defs: RaVec<Bool>, +core: List<&2, IrOp>, +phis: List<&2, IrOp>, +ip: U32,
+  +in0: U32) -> V8Arr:
+  low_if(V8Arr, Bool.and(U32.is_ne(ip, 0), U32.is_ne(ip, rem_v)),
+    _ => v8a_in_fin(fid, name, ar, nregs, vd, hid, rem_v, pdec, ip, in0, defs, core, phis,
+      v8a_scan_ops(vd, c31, ar, defs, True{}, rem_v, pdec, ip, in0, core,
+        V8AScan{True{}, RVEmpty{}, ao, RVEmpty{}, Nil{}, 0, 0, 0, 0, 0, 0, Nil{}})),
+    _ => v8a_no())
+def v8a_in_core(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +ao: RaVec<U32>, +hid: U32,
+  +rem_v: U32, +core: List<&2, IrOp>, +phis: List<&2, IrOp>) -> V8Arr:
+  +defs = v8a_core_defs(vd, core, RVEmpty{})
+  +pd1 = v8a_in_find_dec(vd, c31, rem_v, core)
+  low_if(V8Arr, U32.is_ne(pd1, 0),
+    _ => ra_un_pair(U32, U32, V8Arr, v8a_in_find_ip(vd, c31, defs, core),
+      ip => in0 => v8a_in_ip(fid, name, ar, nregs, vd, c31, ao, hid, rem_v, U32.sub(pd1, 1), defs, core, phis, ip,
+        in0)),
+    _ => v8a_no())
+def v8a_in_body(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +ao: RaVec<U32>, +hid: U32,
+  +rem_v: U32, mb: Maybe<&2, IrBlock>) -> V8Arr:
+  match mb:
+    case Some{IrBlock{_, sops, TJmp{+j}}}:
+      low_if(V8Arr, U32.is_eq(j, hid),
+        _ => ra_un_pair(List<&2, IrOp>, List<&2, IrOp>, V8Arr, v8a_split_phis(b5k_list_rev(IrOp, sops), Nil{}),
+          core => phis => v8a_in_core(fid, name, ar, nregs, vd, c31, ao, hid, rem_v, core, phis)),
+        _ => v8a_no())
+    case _: v8a_no()
+def v8a_in_ok(va: V8Arr) -> Bool:
+  match va:
+    case V8Arr{True{}, _, _, _, _, _, _, _, _, _, _, _, _, _, _}: True{}
+    case _: False{}
+type V8AHdr is Data:
+  V8AHdr{ok: Bool, hid: U32, rv: U32, tb: U32}
+def v8a_in_hdr_ops(+vd: Nat, +c31: RaVec<U32>, +hid: U32, ops: List<&2, IrOp>, +c: U32, +tb: U32, +eb: U32) -> V8AHdr:
+  match ops:
+    case Nil{}: V8AHdr{U32.is_gt(hid, 0), hid, c, tb}
+    case Con{IConst{_, _}, t}: v8a_in_hdr_ops(vd, c31, hid, t, c, tb, eb)
+    case Con{ICmp{+cr, +cop, +l, +r}, Nil{}}:
+      +rz = U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 1)
+      +lz = U32.is_eq(ra_vec_get(U32, vd, 0, l, c31), 1)
+      +ok = Bool.and(U32.is_gt(hid, 0),
+        Bool.and(U32.is_eq(cr, c), Bool.and(Bool.or(U32.is_zero(cop), U32.is_eq(cop, 1)), Bool.or(rz, lz))))
+      V8AHdr{ok, hid, Bool.pick(U32, rz, l, r), Bool.pick(U32, U32.is_zero(cop), eb, tb)}
+    case _: V8AHdr{False{}, 0, 0, 0}
+def v8a_in_hdr(+vd: Nat, +c31: RaVec<U32>, blk: IrBlock) -> V8AHdr:
+  match blk:
+    case IrBlock{hid, ops, TBr{c, tb, eb}}: v8a_in_hdr_ops(vd, c31, hid, ops, c, tb, eb)
+    case _: V8AHdr{False{}, 0, 0, 0}
+def v8a_match_inner_go(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +ao: RaVec<U32>,
+  +all_blks: List<&2, IrBlock>, blks: List<&2, IrBlock>) -> V8Arr:
+  match blks:
+    case Nil{}: v8a_no()
+    case Con{IrBlock{+sid, +sops, TJmp{+hid}}, t}:
+      +r1 = low_if(U32, U32.is_gt(hid, 0),
+        _ => x64_nw_hdr_cnt(vd, c31, sid, v8a_find_blk(all_blks, hid)), _ => 0)
+      +r = low_if(V8Arr, U32.is_ne(r1, 0),
+        _ => ra_un_pair(List<&2, IrOp>, List<&2, IrOp>, V8Arr, v8a_split_phis(b5k_list_rev(IrOp, sops), Nil{}),
+          core => phis => v8a_in_core(fid, name, ar, nregs, vd, c31, ao, hid, U32.sub(r1, 1), core, phis)),
+        _ => v8a_no())
+      low_if(V8Arr, v8a_in_ok(r), _ => r, _ => v8a_match_inner_go(fid, name, ar, nregs, vd, c31, ao, all_blks, t))
+    case Con{_, t}: v8a_match_inner_go(fid, name, ar, nregs, vd, c31, ao, all_blks, t)
+def v8a_match_any(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +c31: RaVec<U32>, +blks: List<&2,
+  IrBlock>) -> V8Arr:
+  +r0 = v8a_match_b0(fid, name, ar, nregs, vd, c31, blks)
+  low_if(V8Arr, v8a_in_ok(r0), _ => r0,
+    _ => v8a_match_inner_go(fid, name, ar, nregs, vd, c31,
+      v8a_build_ao(vd, ar, blks, v8a_build_ao(vd, ar, blks, RVEmpty{})), blks, blks))
+def v8a_ha_of(+p: U32, +h0: U32, +v0: U32, +h1: U32, +v1: U32, +h2: U32, +v2: U32) -> U32:
   +t = U32.add(p, 1)
-  Bool.pick(U32, Bool.and(ok0, U32.is_eq(h0, t)), d0,
-    Bool.pick(U32, Bool.and(ok1, U32.is_eq(h1, t)), d1, Bool.pick(U32, Bool.and(ok2, U32.is_eq(h2, t)), d2, 0)))
+  Bool.pick(U32, U32.is_eq(h0, t), v0, Bool.pick(U32, U32.is_eq(h1, t), v1, Bool.pick(U32, U32.is_eq(h2, t), v2, 0)))
 def v8a_load_dp(+reg: U32, +dp: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
   x64_emit(Bool.pick(X64Inst, U32.is_lt(dp, 16), XMovRR{reg, dp}, XLoad{reg, 5, dp}), acc)
+def v8a_lds_hoisted(+h0: U32, +d0: U32, +m0: U32, +h1: U32, +d1: U32, +m1: U32, +h2: U32, +d2: U32, +m2: U32,
+  lds: List<&2, V8ALd>) -> Bool:
+  match lds:
+    case Nil{}: True{}
+    case Con{V8ALd{+ap, _, _, _}, t}:
+      Bool.and(Bool.and(U32.is_ne(v8a_ha_of(ap, h0, d0, h1, d1, h2, d2), 0),
+        U32.is_ne(v8a_ha_of(ap, h0, m0, h1, m1, h2, m2), 0)), v8a_lds_hoisted(h0, d0, m0, h1, d1, m1, h2, d2, m2, t))
 def v8a_inv_io(+is_ld: Bool, +ctx: X64Ctx, invs: List<&2, U32>, +m: U32, +acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
   match invs:
     case Nil{}: acc
@@ -4096,29 +4402,108 @@ def v8a_inv_io(+is_ld: Bool, +ctx: X64Ctx, invs: List<&2, U32>, +m: U32, +acc: L
       a1 = Bool.pick(List<&2, X64Inst>, is_ld, x64_store_xmm(ctx, p, 0, x64_emit(XXmmLoad{0, 4, off}, acc)),
         x64_emit(XXmmStore{4, off, 32}, x64_load_xmm(ctx, 0, p, acc)))
       v8a_inv_io(is_ld, ctx, t, U32.add(m, 1), a1)
-def v8a_emit_caller(va: V8Arr, +ctx: X64Ctx, +sym: String, +h0: U32, +d0: U32, +ok0: Bool, +h1: U32, +d1: U32,
-  +ok1: Bool, +h2: U32, +d2: U32, +ok2: Bool, +lbl: U32, +acc: List<&2, X64Inst>) -> X64Acc:
+def v8a_emit_stream(+ctx: X64Ctx, +ip: U32, +dp: U32, +mp: U32, +bp: U32, +off: U32, +slot: U32, +l_fail: U32,
+  acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  a0 = x64_load_vreg(ctx, 0, ip, acc)
+  a1 = x64_when(U32.is_ne(bp, 0), a0, a => x64_emit(XAluRR{0, 0, 2}, x64_load_vreg(ctx, 2, U32.sub(bp, 1), a)))
+  a2 = x64_emit_if(U32.is_ne(off, 0), XAluRI{0, 0, off}, a1)
+  a3 = x64_emit(XStore{4, slot, 0}, x64_emit(XAluRR{0, 2, 1}, x64_emit(XMovRR{2, 0},
+    x64_emit(XShift{9, 0, 32, False{}}, x64_emit(XShift{8, 0, 32, False{}}, a2)))))
+  a4 = x64_emit(XJcc{7, l_fail}, x64_emit(XCmpRR{2, 0}, v8a_load_dp(0, mp, a3)))
+  x64_emit(XStore{4, slot, 0}, x64_emit(XAluRR{0, 0, 2}, v8a_load_dp(2, dp,
+    x64_emit(XShift{8, 0, 3, False{}}, x64_emit(XLoad{0, 4, slot}, a4)))))
+def v8a_emit_streams(+ctx: X64Ctx, +ip: U32, +h0: U32, +d0: U32, +m0: U32, +h1: U32, +d1: U32, +m1: U32, +h2: U32,
+  +d2: U32, +m2: U32, +l_fail: U32, lds: List<&2, V8ALd>, +k: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  match lds:
+    case Nil{}: acc
+    case Con{V8ALd{+ap, +bp, +off, _}, t}:
+      v8a_emit_streams(ctx, ip, h0, d0, m0, h1, d1, m1, h2, d2, m2, l_fail, t, U32.add(k, 1),
+        v8a_emit_stream(ctx, ip, v8a_ha_of(ap, h0, d0, h1, d1, h2, d2), v8a_ha_of(ap, h0, m0, h1, m1, h2, m2), bp, off,
+          U32.add(32, U32.mul(k, 8)), l_fail, acc))
+def v8a_emit_caller_go(can: Bool, +ctx: X64Ctx, +sym: String, +rem_v: U32, +ip: U32, +lds: List<&2, V8ALd>,
+  +dp_out: U32, +mp_out: U32, +obp: U32, +oof: U32, +invs: List<&2, U32>, +h0: U32, +d0: U32, +m0: U32, +h1: U32,
+  +d1: U32, +m1: U32, +h2: U32, +d2: U32, +m2: U32, +lbl: U32, acc: List<&2, X64Inst>) -> X64Acc:
+  match can:
+    case False{}: X64Acc{acc, lbl, Nil{}}
+    case True{}:
+      +l_fail = lbl
+      +l_done = U32.add(lbl, 1)
+      a0 = x64_emit(XAluRI{1, 1, 1}, x64_emit(XAluRI{5, 1, 4294967288}, x64_load_vreg(ctx, 1, rem_v,
+        x64_emit(XSubRsp{112}, x64_emit(XJcc{4, l_done},
+        x64_emit(XTestRR{0, 0}, x64_emit(XShift{9, 0, 3, False{}}, x64_load_vreg(ctx, 0, rem_v, acc))))))))
+      a1 = v8a_emit_stream(ctx, ip, dp_out, mp_out, obp, oof, 80, l_fail,
+        v8a_emit_streams(ctx, ip, h0, d0, m0, h1, d1, m1, h2, d2, m2, l_fail, lds, 0, a0))
+      a2 = v8a_inv_io(False{}, ctx, invs, 0, a1)
+      a3 = x64_emit(XCallSym{sym},
+        x64_emit(XMovRR{1, 4}, x64_emit(XLoad{2, 4, 80},
+        x64_emit(XShift{9, 7, 3, False{}}, x64_load_vreg(ctx, 7, rem_v,
+        x64_emit(XStore{4, 96, 7}, x64_emit(XStore{4, 88, 6}, a2)))))))
+      a4 = x64_emit(XAddRsp{112}, v8a_inv_io(True{}, ctx, invs, 0,
+        x64_emit(XLoad{7, 4, 96}, x64_emit(XLoad{6, 4, 88}, a3))))
+      a5 = x64_store_vreg(ctx, ip, 1,
+        x64_emit(XAluRR{0, 1, 0},
+        x64_load_vreg(ctx, 1, ip, x64_emit(XAluRI{5, 0, 4294967288}, x64_load_vreg(ctx, 0, rem_v, a4)))))
+      a6 = x64_emit(XLabel{l_done}, x64_emit(XAddRsp{112}, x64_emit(XLabel{l_fail}, x64_emit(XJmp{l_done},
+        x64_store_vreg(ctx, rem_v, 0, x64_emit(XAluRI{5, 0, 7}, x64_load_vreg(ctx, 0, rem_v, a5)))))))
+      X64Acc{a6, U32.add(lbl, 2), Nil{}}
+def v8a_emit_caller(va: V8Arr, +ctx: X64Ctx, +sym: String, +h0: U32, +d0: U32, +m0: U32, +h1: U32, +d1: U32, +m1: U32,
+  +h2: U32, +d2: U32, +m2: U32, +lbl: U32, acc: List<&2, X64Inst>) -> X64Acc:
   match va:
-    case V8Arr{True{}, _, _, _, _, +ip, +ap, _, +op, _, +invs, _}:
-      +dp_in = v8a_dp_of(ap, h0, d0, ok0, h1, d1, ok1, h2, d2, ok2)
-      +dp_out = v8a_dp_of(op, h0, d0, ok0, h1, d1, ok1, h2, d2, ok2)
-      +can = Bool.and(U32.is_ne(dp_in, 0), U32.is_ne(dp_out, 0))
-      low_if(X64Acc, can,
-        _ => a0 = x64_emit(XJcc{4, lbl},
-        x64_emit(XTestRR{7, 7}, x64_emit(XShift{9, 7, 3, False{}}, x64_load_vreg(ctx, 7, 0, acc))));
-        a1 = v8a_inv_io(False{}, ctx, invs, 0, a0);
-        a2 = x64_emit(XMovRR{1, 4},
-          x64_emit(XAluRR{0, 2, 0},
-            v8a_load_dp(2, dp_out,
-              x64_emit(XAluRR{0, 6, 0},
-              v8a_load_dp(6, dp_in, x64_emit(XShift{8, 0, 3, False{}}, x64_load_vreg(ctx, 0, ip, a1)))))));
-        a3 = v8a_inv_io(True{}, ctx, invs, 0, x64_emit(XCallSym{sym}, a2));
-        a4 = x64_store_vreg(ctx, ip, 1,
-          x64_emit(XAluRR{0, 1, 0},
-          x64_load_vreg(ctx, 1, ip, x64_emit(XAluRI{5, 0, 4294967288}, x64_load_vreg(ctx, 0, 0, a3)))));
-        a5 = x64_emit(XLabel{lbl}, x64_store_vreg(ctx, 0, 0, x64_emit(XAluRI{5, 0, 7}, x64_load_vreg(ctx, 0, 0, a4))));
-        X64Acc{a5, U32.add(lbl, 1), Nil{}}, _ => X64Acc{acc, lbl, Nil{}})
+    case V8Arr{True{}, _, _, _, _, _, +rem_v, +ip, +lds, +op, +obp, +oof, _, +invs, _}:
+      +dp_out = v8a_ha_of(op, h0, d0, h1, d1, h2, d2)
+      +mp_out = v8a_ha_of(op, h0, m0, h1, m1, h2, m2)
+      +can = Bool.and(Bool.and(U32.is_ne(dp_out, 0), U32.is_ne(mp_out, 0)),
+        v8a_lds_hoisted(h0, d0, m0, h1, d1, m1, h2, d2, m2, lds))
+      v8a_emit_caller_go(can, ctx, sym, rem_v, ip, lds, dp_out, mp_out, obp, oof, invs, h0, d0, m0, h1, d1, m1, h2, d2,
+        m2, lbl, acc)
     case _: X64Acc{acc, lbl, Nil{}}
+def v8a_splice_lbl(+hid: U32, +hook_rev: List<&2, X64Inst>, insts: List<&2, X64Inst>, acc: List<&2,
+  X64Inst>) -> List<&2, X64Inst>:
+  match insts:
+    case Nil{}: b5k_list_rev(X64Inst, acc)
+    case Con{XLabel{+id}, +t}:
+      x64_if1(List<&2, X64Inst>, List<&2, X64Inst>, U32.is_eq(id, hid), acc,
+        a => b5k_list_rev_go(X64Inst, a, b5k_list_app(X64Inst, hook_rev, Con{XLabel{id}, t})),
+        a => v8a_splice_lbl(hid, hook_rev, t, Con{XLabel{id}, a}))
+    case Con{h, t}: v8a_splice_lbl(hid, hook_rev, t, Con{h, acc})
+def v8a_hdr_of(va: V8Arr) -> U32:
+  match va:
+    case V8Arr{True{}, _, _, _, _, hid, _, _, _, _, _, _, _, _, _}: hid
+    case _: 0
+def v8a_inner_hk(+vhid: U32, +ctx: X64Ctx, +fn_map: RaVec<String>, +uc: RaVec<U32>, +blocks: List<&2, IrBlock>,
+  +use_rdx: Bool, +m1sp: U32, insts1: List<&2, X64Inst>, cold1: List<&2, X64Inst>, st: X64Acc) -> X64Acc:
+  X64Acc{hk, +lbl1a, _} = st
+  insts2 = v8a_splice_lbl(vhid, x64_emit_if(use_rdx, XLoad{2, 5, m1sp}, hk), insts1, Nil{})
+  X64Acc{insts2, lbl1a,
+    x64_acc_insts(x64_emit_blocks(x64_ctx_ver(False{}, 65536, 0, False{}, False{}, False{}, ctx), fn_map,
+    uc, RVEmpty{}, RVEmpty{}, x64_shift_blks(65536, blocks), 0n, X64Acc{cold1, lbl1a, Nil{}}))}
+def v8a_emit_inner_fin(has_in: Bool, +va: V8Arr, +vhid: U32, +vsym: String, +ctx: X64Ctx, +fn_map: RaVec<String>,
+  +uc: RaVec<U32>, +blocks: List<&2, IrBlock>, +use_rdx: Bool, +m1sp: U32, +h0: U32, +d0: U32, +m0: U32, +h1: U32,
+  +d1: U32, +m1: U32, +h2: U32, +d2: U32, +m2: U32, st1: X64Acc) -> X64Acc:
+  match has_in st1:
+    case False{} X64Acc{insts1, +lbl1, cold1}:
+      X64Acc{insts1, lbl1,
+        x64_acc_insts(x64_emit_blocks(x64_ctx_ver(False{}, 65536, 0, False{}, False{}, False{}, ctx), fn_map,
+        uc, RVEmpty{}, RVEmpty{}, x64_shift_blks(65536, blocks), 0n, X64Acc{cold1, lbl1, Nil{}}))}
+    case True{} X64Acc{insts1, +lbl1, cold1}:
+      v8a_inner_hk(vhid, ctx, fn_map, uc, blocks, use_rdx, m1sp, insts1, cold1,
+        v8a_emit_caller(va, ctx, vsym, h0, d0, m0, h1, d1, m1, h2, d2, m2, lbl1, Nil{}))
+def v8a_emit_entry(is_top: Bool, va: V8Arr, +ctx: X64Ctx, +vsym: String, +h0: U32, +d0: U32, +m0: U32, +h1: U32,
+  +d1: U32, +m1: U32, +h2: U32, +d2: U32, +m2: U32, +l0: U32, a_nw: List<&2, X64Inst>) -> X64Acc:
+  match is_top:
+    case True{}: v8a_emit_caller(va, ctx, vsym, h0, d0, m0, h1, d1, m1, h2, d2, m2, l0, a_nw)
+    case False{}: X64Acc{a_nw, l0, Nil{}}
+def v8a_emit_ver_blks(+va: V8Arr, +vhid: U32, +vsym: String, +ctx: X64Ctx, +fn_map: RaVec<String>, +uc: RaVec<U32>,
+  +vd: Nat, +blocks: List<&2, IrBlock>, +use_rdx: Bool, +m1sp: U32, +ok0: Bool, +ok1: Bool, +ok2: Bool, +h0: U32,
+  +d0: U32, +m0: U32, +h1: U32, +d1: U32, +m1: U32, +h2: U32, +d2: U32, +m2: U32, c0: List<&2, X64Inst>,
+  st_v8: X64Acc) -> X64Acc:
+  X64Acc{a_v8, l_v8, _} = st_v8
+  a_chk = x64_emit_if(use_rdx, XLoad{2, 5, m1sp}, a_v8)
+  v8a_emit_inner_fin(U32.is_ne(vhid, 0), va, vhid, vsym, ctx, fn_map, uc, blocks, use_rdx, m1sp, h0, d0, m0, h1, d1,
+    m1, h2, d2, m2,
+    x64_emit_blocks(x64_ctx_ver(True{}, 0, Bool.pick(U32, use_rdx, 2, 0), ok0, ok1, ok2, ctx), fn_map, uc,
+      x64_ru_go(x64_blks_any(1, 0, blocks), ctx, vd, blocks), x64_blk_preds(blocks), blocks, 0n,
+      X64Acc{a_chk, l_v8, c0}))
 def x64_blk_is_ret(b: IrBlock) -> Bool:
   match b:
     case IrBlock{_, _, TRet{_}}: True{}
@@ -4165,23 +4550,159 @@ def x64_emit_fn_blks_go(ver_ok: Bool, +ctx: X64Ctx, +fn_map: RaVec<String>, +uc:
         x64_ver_chk_dp(X64Ha{h1, d1, m1, s1}, 65536, x64_ver_chk_dp(X64Ha{h0, d0, m0, s0}, 65536, a0))))
       a_nw = x64_nw_emit_chk(ctx, m2, nw2, 65536,
         x64_nw_emit_chk(ctx, m1, nw1, 65536, x64_nw_emit_chk(ctx, m0, nw0, 65536, a_pre)))
-      x64_un_acc(X64Acc,
-        v8a_emit_caller(v8a_match_b0(fn_fid, "", arity, 0, vd, c31, blocks), ctx,
-          String.append("$v8a.", x64_lookup_fn_sym(fn_map, fn_fid)), h0, d0, ok0, h1,
-          d1, ok1, h2, d2, ok2, l0, a_nw),
-        a_v8 => l_v8 => _ => (a_chk = x64_emit_if(use_rdx, XLoad{2, 5, m1sp}, a_v8);
-          x64_un_acc(X64Acc,
-            x64_emit_blocks(x64_ctx_ver(True{}, 0, Bool.pick(U32, use_rdx, 2, 0), ok0, ok1, ok2, ctx), fn_map, uc,
-              x64_ru_go(x64_blks_any(1, 0, blocks), ctx, vd, blocks), x64_blk_preds(blocks), blocks, 0n,
-                X64Acc{a_chk, l_v8, c0}),
-            insts1 => lbl1 => cold1 => (+lbl1a = lbl1;
-              X64Acc{insts1, lbl1a,
-                x64_acc_insts(x64_emit_blocks(x64_ctx_ver(False{}, 65536, 0, False{}, False{}, False{}, ctx), fn_map,
-                uc, RVEmpty{}, RVEmpty{},
-                  x64_shift_blks(65536, blocks), 0n, X64Acc{cold1, lbl1a, Nil{}}))}))))
+      +va = v8a_match_any(fn_fid, "", arity, 0, vd, c31, blocks)
+      +vhid = v8a_hdr_of(va)
+      +vsym = String.append("$v8a.", x64_lookup_fn_sym(fn_map, fn_fid))
+      v8a_emit_ver_blks(va, vhid, vsym, ctx, fn_map, uc, vd, blocks, use_rdx, m1sp, ok0, ok1, ok2, h0, d0, m0, h1, d1,
+        m1, h2, d2, m2, c0, v8a_emit_entry(U32.is_zero(vhid), va, ctx, vsym, h0, d0, m0, h1, d1, m1, h2, d2, m2, l0,
+        a_nw))
+type X64SwBr is Data:
+  X64SwBr{ok: Bool, scrut: U32, tag: U32, tgt: U32, nxt: U32, pre: List<&2, IrOp>}
+def x64_sw_br_no() -> X64SwBr: X64SwBr{False{}, 0, 0, 0, 0, Nil{}}
+def x64_sw_cmp_br(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +cond: U32, +tb: U32, +eb: U32, +cd: U32, +cop: U32, +l: U32,
+  +r: U32, pre: List<&2, IrOp>) -> X64SwBr:
+  +ok0 = Bool.and(U32.is_eq(cd, cond),
+    Bool.and(U32.is_eq(ra_vec_get(U32, vd, 0, cd, uc), 1), Bool.or(U32.is_zero(cop), U32.is_eq(cop, 1))))
+  +rc = x64_const_val(ctx, RVEmpty{}, r)
+  +lc = x64_const_val(ctx, RVEmpty{}, l)
+  +rok = Bool.and(U32.is_ne(rc, 0), U32.is_zero(lc))
+  +lok = Bool.and(U32.is_ne(lc, 0), U32.is_zero(rc))
+  +ok = Bool.and(ok0, Bool.or(rok, lok))
+  +eq = U32.is_zero(cop)
+  X64SwBr{ok, Bool.pick(U32, rok, l, r), U32.sub(Bool.pick(U32, rok, rc, lc), 1), Bool.pick(U32, eq, tb, eb),
+    Bool.pick(U32, eq, eb, tb), pre}
+def x64_sw_head_rev(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +ops: List<&2, IrOp>, rev: List<&2, IrOp>, +c: U32,
+  +tb: U32, +eb: U32) -> X64SwBr:
+  match rev:
+    case Con{ICmp{+cd, cop, l, r}, rev_pre}:
+      x64_if1(List<&2, IrOp>, X64SwBr, U32.is_eq(cd, c), rev_pre,
+        rp => x64_sw_cmp_br(ctx, vd, uc, c, tb, eb, cd, cop, l, r, b5k_list_rev(IrOp, rp)),
+        _ => X64SwBr{U32.is_zero(x64_const_val(ctx, RVEmpty{}, c)), c, 0, eb, tb, ops})
+    case _: X64SwBr{U32.is_zero(x64_const_val(ctx, RVEmpty{}, c)), c, 0, eb, tb, ops}
+def x64_sw_head_br(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +ops: List<&2, IrOp>, +c: U32, +tb: U32,
+  +eb: U32) -> X64SwBr:
+  x64_sw_head_rev(ctx, vd, uc, ops, b5k_list_rev(IrOp, ops), c, tb, eb)
+def x64_sw_only_consts(ops: List<&2, IrOp>) -> Bool:
+  match ops:
+    case Nil{}: True{}
+    case Con{IConst{_, _}, t}: x64_sw_only_consts(t)
+    case _: False{}
+def x64_sw_mid_fin(ok_c: Bool, +scrut: U32, br: X64SwBr) -> X64SwBr:
+  X64SwBr{ok1, +s1, tag, tgt, nxt, _} = br
+  X64SwBr{Bool.and(ok_c, Bool.and(ok1, U32.is_eq(s1, scrut))), scrut, tag, tgt, nxt, Nil{}}
+def x64_sw_mid_rev(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +scrut: U32, rev: List<&2, IrOp>, +c: U32, +tb: U32,
+  +eb: U32) -> X64SwBr:
+  match rev:
+    case Nil{}: X64SwBr{U32.is_eq(c, scrut), scrut, 0, eb, tb, Nil{}}
+    case Con{ICmp{cd, cop, l, r}, rev_pre}:
+      x64_sw_mid_fin(x64_sw_only_consts(rev_pre), scrut, x64_sw_cmp_br(ctx, vd, uc, c, tb, eb, cd, cop, l, r, Nil{}))
+    case _: x64_sw_br_no()
+def x64_sw_mid_br(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +scrut: U32, mb: Maybe<&2, IrBlock>) -> X64SwBr:
+  match mb:
+    case Some{IrBlock{_, ops, TBr{c, tb, eb}}}: x64_sw_mid_rev(ctx, vd, uc, scrut, b5k_list_rev(IrOp, ops), c, tb, eb)
+    case _: x64_sw_br_no()
+def x64_sw_blk_triv(mb: Maybe<&2, IrBlock>) -> Bool:
+  match mb:
+    case Some{IrBlock{_, Nil{}, TJmp{_}}}: True{}
+    case Some{IrBlock{_, Con{IConst{_, _}, Nil{}}, TJmp{_}}}: True{}
+    case Some{IrBlock{_, Con{IFlt{_, _}, Nil{}}, TJmp{_}}}: True{}
+    case _: False{}
+type X64SwCh is Data:
+  X64SwCh{arms: List<&2, IrSwitchArm>, def_blk: U32, n: U32, nt: Bool, skip: RaVec<Bool>}
+type X64SwStp is Data:
+  X64SwStp{st: X64SwCh, cur: U32, cont: Bool}
+def x64_sw_chain_step(br: X64SwBr, +bm: RaVec<Maybe<&2, IrBlock>>, +cur: U32, st: X64SwCh) -> X64SwStp:
+  match br st:
+    case X64SwBr{False{}, _, _, _, _, _} X64SwCh{a0, _, n0, nt0, sk0}:
+      X64SwStp{X64SwCh{a0, cur, n0, nt0, sk0}, cur, False{}}
+    case X64SwBr{True{}, _, tag, +tgt, +nxt, _} X64SwCh{a0, _, n0, nt0, sk0}:
+      X64SwStp{X64SwCh{Con{IrArm{tag, tgt}, a0}, nxt, U32.add(n0, 1),
+        Bool.or(nt0, Bool.not(x64_sw_blk_triv(ra_vec_get(Maybe<&2, IrBlock>, 9n, None{}, tgt, bm)))),
+        ra_vec_set(Bool, 9n, cur, True{}, sk0)}, nxt, True{}}
+def x64_sw_chain_go(fuel: Nat, +ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +preds: RaVec<U32>, +bm: RaVec<Maybe<&2,
+  IrBlock>>, +hid: U32, +scrut: U32, res: X64SwStp) -> X64SwCh:
+  match fuel res:
+    case 0n X64SwStp{st, _, _}: st
+    case _ X64SwStp{st, _, False{}}: st
+    case 1n+p X64SwStp{X64SwCh{arms, _, n, nt, +skip}, +cur, True{}}:
+      +can = Bool.and(U32.is_ne(cur, hid),
+        Bool.and(U32.is_eq(ra_vec_get(U32, 9n, 0, cur, preds), 1), Bool.not(ra_vec_get(Bool, 9n, False{}, cur, skip))))
+      x64_if1(X64SwCh, X64SwCh, can, X64SwCh{arms, cur, n, nt, skip},
+        s0 => x64_sw_chain_go(p, ctx, vd, uc, preds, bm, hid, scrut,
+          x64_sw_chain_step(x64_sw_mid_br(ctx, vd, uc, scrut, ra_vec_get(Maybe<&2, IrBlock>, 9n, None{}, cur, bm)),
+            bm, cur, s0)),
+        s0 => s0)
+def x64_sw_chain(fuel: Nat, +ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +preds: RaVec<U32>, +bm: RaVec<Maybe<&2, IrBlock>>,
+  +hid: U32, +scrut: U32, +cur: U32, st: X64SwCh) -> X64SwCh:
+  x64_sw_chain_go(fuel, ctx, vd, uc, preds, bm, hid, scrut, X64SwStp{st, cur, True{}})
+def x64_sw_build_bm(blks: List<&2, IrBlock>, bm: RaVec<Maybe<&2, IrBlock>>) -> RaVec<Maybe<&2, IrBlock>>:
+  match blks:
+    case Nil{}: bm
+    case Con{IrBlock{+id, ops, term}, t}:
+      x64_sw_build_bm(t, ra_vec_set(Maybe<&2, IrBlock>, 9n, id, Some{IrBlock{id, ops, term}}, bm))
+def x64_sw_dense_hi(+n: U32, +lo: U32, +hi: U32) -> Bool:
+  +span = U32.add(U32.sub(hi, lo), 1)
+  Bool.and(U32.is_ge(n, 5),
+    Bool.and(U32.is_le(lo, 2147483647),
+    Bool.and(U32.is_le(lo, hi), Bool.and(U32.is_le(span, 256), U32.is_ge(U32.mul(n, 2), span)))))
+def x64_sw_dense_ok(+n: U32, arms: List<&2, IrSwitchArm>) -> Bool:
+  ra_un_pair(U32, U32, Bool, x64_arms_minmax(arms, 4294967295, 0), lo => hi => x64_sw_dense_hi(n, lo, hi))
+type X64FuseSt is Data:
+  X64FuseSt{rev: List<&2, IrBlock>, skip: RaVec<Bool>}
+def x64_fuse_fin(+id: U32, +ops: List<&2, IrOp>, +c: U32, +tb: U32, +eb: U32, +scrut: U32, pre0: List<&2, IrOp>,
+  rv: List<&2, IrBlock>, skip: RaVec<Bool>, ch: X64SwCh) -> X64FuseSt:
+  X64SwCh{+arms, def_blk, +n, +nt, skip1} = ch
+  x64_if1(List<&2, IrBlock>, X64FuseSt, Bool.and(nt, x64_sw_dense_ok(n, arms)), rv,
+    r1 => X64FuseSt{Con{IrBlock{id, pre0, TSwitch{scrut, b5k_list_rev(IrSwitchArm, arms), def_blk}}, r1}, skip1},
+    r1 => X64FuseSt{Con{IrBlock{id, ops, TBr{c, tb, eb}}, r1}, skip})
+def x64_fuse_head(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +preds: RaVec<U32>, +bm: RaVec<Maybe<&2, IrBlock>>, +id: U32,
+  +ops: List<&2, IrOp>, +c: U32, +tb: U32, +eb: U32, rev: List<&2, IrBlock>, +skip: RaVec<Bool>,
+  br: X64SwBr) -> X64FuseSt:
+  X64SwBr{ok0, +scrut, tag0, +tgt0, +nxt0, pre0} = br
+  x64_if1(List<&2, IrBlock>, X64FuseSt, ok0, rev,
+    rv => (+nt0 = Bool.not(x64_sw_blk_triv(ra_vec_get(Maybe<&2, IrBlock>, 9n, None{}, tgt0, bm)));
+      x64_fuse_fin(id, ops, c, tb, eb, scrut, pre0, rv, skip,
+        x64_sw_chain(256n, ctx, vd, uc, preds, bm, id, scrut, nxt0,
+          X64SwCh{Con{IrArm{tag0, tgt0}, Nil{}}, nxt0, 1, nt0, skip}))),
+    rv => X64FuseSt{Con{IrBlock{id, ops, TBr{c, tb, eb}}, rv}, skip})
+def x64_fuse_try(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +preds: RaVec<U32>, +bm: RaVec<Maybe<&2, IrBlock>>, +id: U32,
+  +ops: List<&2, IrOp>, +c: U32, +tb: U32, +eb: U32, rev: List<&2, IrBlock>, +skip: RaVec<Bool>) -> X64FuseSt:
+  x64_fuse_head(ctx, vd, uc, preds, bm, id, ops, c, tb, eb, rev, skip, x64_sw_head_br(ctx, vd, uc, ops, c, tb, eb))
+def x64_fuse_blk(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +preds: RaVec<U32>, +bm: RaVec<Maybe<&2, IrBlock>>, +id: U32,
+  ops: List<&2, IrOp>, term: IrTerm, rv: List<&2, IrBlock>, skip: RaVec<Bool>) -> X64FuseSt:
+  match term:
+    case TBr{c, tb, eb}: x64_fuse_try(ctx, vd, uc, preds, bm, id, ops, c, tb, eb, rv, skip)
+    case _: X64FuseSt{Con{IrBlock{id, ops, term}, rv}, skip}
+def x64_fuse_walk(+ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, +preds: RaVec<U32>, +bm: RaVec<Maybe<&2, IrBlock>>,
+  blks: List<&2, IrBlock>, st: X64FuseSt) -> X64FuseSt:
+  match blks st:
+    case Nil{} _: st
+    case Con{IrBlock{+id, ops, term}, t} X64FuseSt{rev, +skip}:
+      x64_fuse_walk(ctx, vd, uc, preds, bm, t,
+        x64_if1(List<&2, IrBlock>, X64FuseSt, ra_vec_get(Bool, 9n, False{}, id, skip), rev,
+          rv => X64FuseSt{rv, skip}, rv => x64_fuse_blk(ctx, vd, uc, preds, bm, id, ops, term, rv, skip)))
+def x64_fuse_filter(+skip: RaVec<Bool>, blks: List<&2, IrBlock>, acc: List<&2, IrBlock>) -> List<&2, IrBlock>:
+  match blks:
+    case Nil{}: acc
+    case Con{IrBlock{+id, ops, term}, t}:
+      x64_fuse_filter(skip, t,
+        x64_if1(List<&2, IrBlock>, List<&2, IrBlock>, ra_vec_get(Bool, 9n, False{}, id, skip), acc, a => a,
+          a => Con{IrBlock{id, ops, term}, a}))
+def x64_fuse_done(st: X64FuseSt) -> List<&2, IrBlock>:
+  X64FuseSt{rev, skip} = st
+  x64_fuse_filter(skip, rev, Nil{})
+def x64_fuse_switches(do_fuse: Bool, +ctx: X64Ctx, +vd: Nat, +uc: RaVec<U32>, blks: List<&2, IrBlock>) -> List<&2,
+  IrBlock>:
+  match do_fuse:
+    case False{}: blks
+    case True{}:
+      +b = blks
+      x64_fuse_done(x64_fuse_walk(ctx, vd, uc, x64_blk_preds(b), x64_sw_build_bm(b, RVEmpty{}), b,
+        X64FuseSt{Nil{}, RVEmpty{}}))
 def x64_emit_fn_blks(ver_ok: Bool, +ctx: X64Ctx, +fn_map: RaVec<String>, +uc: RaVec<U32>, +vd: Nat, +fn_fid: U32,
   +arity: U32, +rm: RaVec<U32>, blocks: List<&2, IrBlock>, st0: X64Acc) -> X64Acc:
-  x64_emit_fn_blks_go(ver_ok, ctx, fn_map, uc, vd, fn_fid, arity, rm, x64_order_ret_last(blocks), st0)
+  x64_emit_fn_blks_go(ver_ok, ctx, fn_map, uc, vd, fn_fid, arity, rm,
+    x64_fuse_switches(x64_is_o2(ctx), ctx, vd, uc, x64_order_ret_last(blocks)), st0)
 def x64_ctx_clr_bor(ctx: X64Ctx) -> X64Ctx:
   X64Ctx{o2, rm, vd, sb, sd, mr, md, fr, ce, ho,
     X64Meta{il, hu, sc, nu, ao, h0, h1, h2, hax, nc, lb, cv, cm, r2, hm, _}} = ctx
@@ -5637,42 +6158,935 @@ def x64_lower_all(+is_o2: Bool, +small: Bool, +vmap: RaVec<U32>, +fn_map: RaVec<
         f1_ => batched => (+f1 = f1_;
         x64_lower_one_o2(True{}, fn_map, heap_off, r2s,
         low_if(X64RotFn, batched, _ => X64RotFn{f1, False{}}, _ => x64_rot_countdown(f1)), acc))))
-def x64_codegen_o2_fin(+fns: List<&2, IrFn>, heap_off: U32, sc: V4Scan) -> List<&2, X64Fn>:
+# General AVX1 Stride-8 Array<F32> Outer-Vectorized Reduction Vectorizer ($v8m)
+type V8MVal is Data:
+  V8MConst{v: U32}
+  V8MParam{p: U32}
+  V8MAddC{p: U32, c: U32}
+  V8MCSub{c: U32, p: U32}
+  V8MNone{}
+type V8MK is Data:
+  V8MK{ok: Bool, fid: U32, ar: U32, kp: U32, jp: U32, ap: U32, abase_p: U32, ash: U32, bp: U32, bsh: U32,
+    has_al: Bool, al_p: U32, sum_p: U32, ret_fi: U32}
+def v8m_pk3(a: U32, b: U32, c: U32) -> U32: U32.or(a, U32.or(U32.shln(b, 8n), U32.shln(c, 16n)))
+def v8m_pk4(a: U32, b: U32, c: U32, d: U32) -> U32: U32.or(v8m_pk3(a, b, c), U32.shln(d, 24n))
+type V8M is Data:
+  V8M{ok: Bool, fid: U32, sid: U32, ar: U32, ip: U32, k_cnt: V8MVal, k0: V8MVal, obase: V8MVal, abase: V8MVal,
+    abf: U32, p3: U32, zb_v: V8MVal, al_v: V8MVal, pa_v: V8MVal}
+def v8m_no_k() -> V8MK: V8MK{False{}, 0, 0, 0, 0, 0, 0, 0, 0, 0, False{}, 0, 0, 0}
+def v8m_no() -> V8M:
+  V8M{False{}, 0, 0, 0, 0, V8MNone{}, V8MNone{}, V8MNone{}, V8MNone{}, 0, 0, V8MNone{}, V8MNone{}, V8MNone{}}
+def v8m_val_ok(v: V8MVal) -> Bool:
+  match v:
+    case V8MNone{}: False{}
+    case _: True{}
+def v8m_val_ops(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +v: U32, ops: List<&2, IrOp>) -> V8MVal:
+  match ops:
+    case Nil{}: V8MNone{}
+    case Con{IBin{+d, 0, +l, +r}, t}:
+      +cl = ra_vec_get(U32, vd, 0, l, c31)
+      +cr = ra_vec_get(U32, vd, 0, r, c31)
+      +lr = Bool.and(U32.is_eq(d, v), Bool.and(U32.is_gt(l, 0), Bool.and(U32.is_lt(l, ar),
+        Bool.and(U32.is_ge(cr, 1), U32.is_le(cr, 65536)))))
+      +rl = Bool.and(U32.is_eq(d, v), Bool.and(U32.is_gt(r, 0), Bool.and(U32.is_lt(r, ar),
+        Bool.and(U32.is_ge(cl, 1), U32.is_le(cl, 65536)))))
+      Bool.pick(V8MVal, lr, V8MAddC{l, U32.sub(cr, 1)},
+        Bool.pick(V8MVal, rl, V8MAddC{r, U32.sub(cl, 1)}, v8m_val_ops(vd, c31, ar, v, t)))
+    case Con{IBin{+d, 1, +l, +r}, t}:
+      +cl = ra_vec_get(U32, vd, 0, l, c31)
+      +ok = Bool.and(U32.is_eq(d, v), Bool.and(U32.is_ge(cl, 1),
+        Bool.and(U32.is_le(cl, 65536), Bool.and(U32.is_gt(r, 0), U32.is_lt(r, ar)))))
+      Bool.pick(V8MVal, ok, V8MCSub{U32.sub(cl, 1), r}, v8m_val_ops(vd, c31, ar, v, t))
+    case Con{ICopy{+d, +s}, t}:
+      Bool.pick(V8MVal, Bool.and(U32.is_eq(d, v), Bool.and(U32.is_gt(s, 0), U32.is_lt(s, ar))), V8MParam{s},
+        v8m_val_ops(vd, c31, ar, v, t))
+    case Con{_, t}: v8m_val_ops(vd, c31, ar, v, t)
+def v8m_val_of(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +v: U32, ops: List<&2, IrOp>) -> V8MVal:
+  +cv = ra_vec_get(U32, vd, 0, v, c31)
+  low_if(V8MVal, Bool.and(U32.is_ge(cv, 1), U32.is_le(cv, 2147483647)),
+    _ => V8MConst{U32.sub(cv, 1)},
+    _ => low_if(V8MVal, Bool.and(U32.is_gt(v, 0), U32.is_lt(v, ar)),
+      _ => V8MParam{v}, _ => v8m_val_ops(vd, c31, ar, v, ops)))
+type V8MKIdx is Data:
+  V8MKIdx{kind: U32, base_p: U32, sh: U32}
+def v8m_kidx_of(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +kp: U32, +v: U32, +shs: RaVec<U32>,
+  +adds: RaVec<U32>) -> V8MKIdx:
+  +ad = ra_vec_get(U32, vd, 0, v, adds)
+  Bool.pick(V8MKIdx, U32.is_eq(v, kp), V8MKIdx{1, 0, 0},
+    Bool.pick(V8MKIdx, U32.is_ne(ad, 0),
+      V8MKIdx{Bool.pick(U32, U32.is_zero(U32.and(U32.sub(ad, 1), 31)), 1, 2),
+        U32.shrn(U32.sub(ad, 1), 8n), U32.and(U32.sub(ad, 1), 31)},
+      V8MKIdx{0, 0, 0}))
+type V8MKSc is Data:
+  V8MKSc{ok: Bool, shs: RaVec<U32>, adds: RaVec<U32>, amap: RaVec<U32>, alast: RaVec<U32>, a3: U32, a_v: U32, b3: U32,
+    b_v: U32, sc_v: U32, al_p: U32, pr_v: U32, sum_p: U32, sum_n: U32}
+def v8m_kscan_ld(+vd: Nat, +has_a1: Bool, +a1: U32, +x0: U32, +oa: U32, idx: V8MKIdx, st: V8MKSc) -> V8MKSc:
+  V8MKIdx{+kk, +kbp, +ksh} = idx
+  V8MKSc{_, shs, adds, +amap, +alast, +a3, +av, +b3, +bv, scv, alp, prv, sp, sn} = st
+  +is_a = Bool.and(U32.is_zero(av), Bool.and(U32.is_ne(oa, 0), U32.is_ne(kk, 0)))
+  +is_b = Bool.and(Bool.not(is_a), Bool.and(U32.is_zero(bv), Bool.and(U32.is_ne(oa, 0),
+    Bool.and(U32.is_eq(kk, 2), U32.is_ne(kbp, 0)))))
+  +a_abp = U32.and(U32.shrn(a3, 8n), 255)
+  +a_ash = U32.shrn(a3, 16n)
+  +is_sw = Bool.and(Bool.not(is_a), Bool.and(Bool.not(is_b), Bool.and(U32.is_zero(bv),
+    Bool.and(U32.is_ne(oa, 0), Bool.and(U32.is_eq(kk, 1),
+    Bool.and(U32.is_ne(a_ash, 0), U32.is_ne(a_abp, 0)))))))
+  +sw_b3 = v8m_pk3(U32.and(a3, 255), U32.sub(a_abp, 1), a_ash)
+  +am1 = Bool.pick(RaVec<U32>, has_a1, ra_vec_set(U32, vd, a1, U32.add(oa, 1), amap), amap)
+  +al1 = Bool.pick(RaVec<U32>, has_a1, ra_vec_set(U32, vd, oa, a1, alast),
+    Bool.pick(RaVec<U32>, U32.is_zero(ra_vec_get(U32, vd, 0, oa, alast)), ra_vec_set(U32, vd, oa, oa, alast), alast))
+  V8MKSc{Bool.or(is_a, Bool.or(is_b, is_sw)), shs, adds, am1, al1,
+    Bool.pick(U32, Bool.or(is_a, is_sw), v8m_pk3(oa, kbp, ksh), a3),
+    Bool.pick(U32, Bool.or(is_a, is_sw), x0, av),
+    Bool.pick(U32, is_sw, sw_b3, Bool.pick(U32, is_b, v8m_pk3(oa, U32.sub(kbp, 1), ksh), b3)),
+    Bool.pick(U32, is_sw, av, Bool.pick(U32, is_b, x0, bv)), scv, alp, prv, sp, sn}
+def v8m_kscan(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +rem_v: U32, +pdec: U32, +kp: U32, +kn: U32, ops: List<&2, IrOp>,
+  st: V8MKSc) -> V8MKSc:
+  match ops st:
+    case Nil{} _: st
+    case _ V8MKSc{False{}, _, _, _, _, _, _, _, _, _, _, _, _, _}:
+      V8MKSc{False{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+    case Con{IConst{_, _}, t} _: v8m_kscan(vd, c31, ar, rem_v, pdec, kp, kn, t, st)
+    case Con{ICopy{+d, +s}, t} V8MKSc{ok, shs, adds, +amap, alast, a3, av, b3, bv, scv, alp, prv, sp, sn}:
+      +oa = v8a_orig_arr(vd, ar, amap, s)
+      v8m_kscan(vd, c31, ar, rem_v, pdec, kp, kn, t,
+        V8MKSc{ok, shs, adds, Bool.pick(RaVec<U32>, U32.is_ne(oa, 0), ra_vec_set(U32, vd, d, U32.add(oa, 1), amap),
+          amap), alast, a3, av, b3, bv, scv, alp, prv, sp, sn})
+    case Con{IBin{+d, +bop, +l, +r}, t} V8MKSc{_, +shs, +adds, amap, alast, a3, +av, b3, +bv, +scv, +alp, +prv, +sp,
+      +sn}:
+      +is_dec = Bool.and(U32.is_eq(l, rem_v), Bool.and(Bool.or(U32.is_eq(bop, 1), U32.is_eq(bop, 15)),
+        Bool.and(U32.is_eq(d, pdec), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2))))
+      +is_inc = Bool.and(U32.is_zero(bop), U32.is_eq(d, kn))
+      +cr = ra_vec_get(U32, vd, 0, r, c31)
+      +is_sh = Bool.and(U32.is_eq(bop, 8), Bool.and(U32.is_eq(l, kp),
+        Bool.and(U32.is_ge(cr, 2), U32.is_le(cr, 16))))
+      +sl = ra_vec_get(U32, vd, 0, l, shs)
+      +sr = ra_vec_get(U32, vd, 0, r, shs)
+      +is_ak_l = Bool.and(U32.is_zero(bop), Bool.and(U32.is_eq(l, kp), Bool.and(U32.is_gt(r, 0),
+        Bool.and(U32.is_lt(r, ar), U32.is_ne(r, kp)))))
+      +is_ak_r = Bool.and(U32.is_zero(bop), Bool.and(U32.is_eq(r, kp), Bool.and(U32.is_gt(l, 0),
+        Bool.and(U32.is_lt(l, ar), U32.is_ne(l, kp)))))
+      +is_sk_l = Bool.and(U32.is_zero(bop), Bool.and(U32.is_ne(sl, 0), Bool.and(U32.is_gt(r, 0),
+        Bool.and(U32.is_lt(r, ar), U32.is_ne(r, kp)))))
+      +is_sk_r = Bool.and(U32.is_zero(bop), Bool.and(U32.is_ne(sr, 0), Bool.and(U32.is_gt(l, 0),
+        Bool.and(U32.is_lt(l, ar), U32.is_ne(l, kp)))))
+      +add_v = Bool.pick(U32, is_ak_l, U32.add(1, U32.shln(U32.add(r, 1), 8n)),
+        Bool.pick(U32, is_ak_r, U32.add(1, U32.shln(U32.add(l, 1), 8n)),
+        Bool.pick(U32, is_sk_l, U32.add(1, U32.or(U32.shln(U32.add(r, 1), 8n), sl)),
+        Bool.pick(U32, is_sk_r, U32.add(1, U32.or(U32.shln(U32.add(l, 1), 8n), sr)), 0))))
+      +is_sc1 = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(av, 0), Bool.and(U32.is_zero(scv),
+        Bool.and(U32.is_eq(r, av), Bool.and(U32.is_gt(l, 0), U32.is_lt(l, ar))))))
+      +is_sc2 = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(av, 0), Bool.and(U32.is_zero(scv),
+        Bool.and(U32.is_eq(l, av), Bool.and(U32.is_gt(r, 0), U32.is_lt(r, ar))))))
+      +is_sc = Bool.or(is_sc1, is_sc2)
+      +lhs_a = Bool.pick(U32, U32.is_ne(scv, 0), scv, av)
+      +is_pr = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(lhs_a, 0), Bool.and(U32.is_ne(bv, 0),
+        Bool.and(U32.is_zero(prv),
+        Bool.or(Bool.and(U32.is_eq(l, lhs_a), U32.is_eq(r, bv)), Bool.and(U32.is_eq(l, bv), U32.is_eq(r, lhs_a)))))))
+      +is_sum1 = Bool.and(U32.is_eq(bop, 10), Bool.and(U32.is_ne(prv, 0), Bool.and(U32.is_zero(sn),
+        Bool.and(U32.is_eq(r, prv), U32.is_ne(l, 0)))))
+      +is_sum2 = Bool.and(U32.is_eq(bop, 10), Bool.and(U32.is_ne(prv, 0), Bool.and(U32.is_zero(sn),
+        Bool.and(U32.is_eq(l, prv), U32.is_ne(r, 0)))))
+      +is_sum = Bool.or(is_sum1, is_sum2)
+      +ok = Bool.or(is_dec, Bool.or(is_inc, Bool.or(is_sh,
+        Bool.or(U32.is_ne(add_v, 0), Bool.or(is_sc, Bool.or(is_pr, is_sum))))))
+      v8m_kscan(vd, c31, ar, rem_v, pdec, kp, kn, t,
+        V8MKSc{ok,
+          Bool.pick(RaVec<U32>, is_sh, ra_vec_set(U32, vd, d, U32.sub(cr, 1), shs), shs),
+          Bool.pick(RaVec<U32>, U32.is_ne(add_v, 0), ra_vec_set(U32, vd, d, add_v, adds), adds),
+          amap, alast, a3, av, b3, bv,
+          Bool.pick(U32, is_sc, d, scv),
+          Bool.pick(U32, is_sc, Bool.pick(U32, is_sc1, l, r), alp),
+          Bool.pick(U32, is_pr, d, prv),
+          Bool.pick(U32, is_sum, Bool.pick(U32, is_sum1, l, r), sp),
+          Bool.pick(U32, is_sum, d, sn)})
+    case Con{IArrOp{Con{+a1, Con{+x0, Nil{}}}, 72, Con{+a, Con{+iv, Nil{}}}}, t} V8MKSc{_, +shs, +adds, +amap, alast,
+      a3, av, b3, bv, scv, alp, prv, sp, sn}:
+      v8m_kscan(vd, c31, ar, rem_v, pdec, kp, kn, t,
+        v8m_kscan_ld(vd, True{}, a1, x0, v8a_orig_arr(vd, ar, amap, a), v8m_kidx_of(vd, c31, ar, kp, iv, shs, adds),
+          V8MKSc{True{}, shs, adds, amap, alast, a3, av, b3, bv, scv, alp, prv, sp, sn}))
+    case Con{IArrOp{Con{+x0, Nil{}}, 78, Con{+a, Con{+iv, Nil{}}}}, t} V8MKSc{_, +shs, +adds, +amap, alast, a3, av, b3,
+      bv, scv, alp, prv, sp, sn}:
+      v8m_kscan(vd, c31, ar, rem_v, pdec, kp, kn, t,
+        v8m_kscan_ld(vd, False{}, 0, x0, v8a_orig_arr(vd, ar, amap, a), v8m_kidx_of(vd, c31, ar, kp, iv, shs, adds),
+          V8MKSc{True{}, shs, adds, amap, alast, a3, av, b3, bv, scv, alp, prv, sp, sn}))
+    case _ _: V8MKSc{False{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+def v8m_k_chk_tf(+vd: Nat, +alast: RaVec<U32>, tf: List<&2, U32>, +kp: U32, +kn: U32, +sp: U32, +sn: U32,
+  +idx: U32) -> Bool:
+  match tf:
+    case Nil{}: True{}
+    case Con{+a, t}:
+      +al = ra_vec_get(U32, vd, 0, idx, alast)
+      +ok = Bool.pick(Bool, U32.is_eq(idx, kp), U32.is_eq(a, kn),
+        Bool.pick(Bool, U32.is_eq(idx, sp), U32.is_eq(a, sn),
+        Bool.pick(Bool, U32.is_ne(al, 0), U32.is_eq(a, al), U32.is_eq(a, idx))))
+      Bool.and(ok, v8m_k_chk_tf(vd, alast, t, kp, kn, sp, sn, U32.add(idx, 1)))
+def v8m_find_fidx(+v: U32, fs: List<&2, U32>, +idx: U32) -> U32:
+  match fs:
+    case Nil{}: 0
+    case Con{f, t}: Bool.pick(U32, U32.is_eq(f, v), U32.add(idx, 1), v8m_find_fidx(v, t, U32.add(idx, 1)))
+def v8m_k_ret_fi(+ap: U32, +bp: U32, +sp: U32, mb: Maybe<&2, IrBlock>) -> U32:
+  match mb:
+    case Some{IrBlock{_, Nil{}, TRet{r}}}: Bool.pick(U32, U32.is_eq(r, sp), 65536, 0)
+    case Some{IrBlock{_, Con{ICtor{+d, _, +fs}, Nil{}}, TRet{r}}}:
+      +sf = v8m_find_fidx(sp, fs, 0)
+      +af = v8m_find_fidx(ap, fs, 0)
+      +bf = v8m_find_fidx(bp, fs, 0)
+      Bool.pick(U32, Bool.and(U32.is_eq(d, r), U32.is_ne(sf, 0)),
+        U32.or(sf, U32.or(U32.shln(af, 4n), U32.shln(bf, 8n))), 0)
+    case _: 0
+def v8m_match_k_sc(+fid: U32, +ar: U32, +vd: Nat, +kp: U32, +kn: U32, +tf: List<&2, U32>, +eb: U32, +blks: List<&2,
+  IrBlock>, sc: V8MKSc) -> V8MK:
+  V8MKSc{+ok, _, _, _, +alast, +a3, +av, +b3, +bv, +scv, +alp, _, +sp, +sn} = sc
+  +ap = U32.and(a3, 255)
+  +abp = U32.and(U32.shrn(a3, 8n), 255)
+  +ash = U32.shrn(a3, 16n)
+  +bp = U32.and(b3, 255)
+  +bjp = U32.and(U32.shrn(b3, 8n), 255)
+  +bsh = U32.shrn(b3, 16n)
+  +rfi = Bool.pick(U32, Bool.and(ok, U32.is_ne(sn, 0)), v8m_k_ret_fi(ap, bp, sp, v8a_find_blk(blks, eb)), 0)
+  +ok1 = Bool.and(ok,
+    Bool.and(U32.is_ne(av, 0),
+    Bool.and(U32.is_ne(bv, 0),
+    Bool.and(U32.is_ne(sn, 0),
+    Bool.and(U32.is_ne(rfi, 0),
+    Bool.and(U32.is_lt(sp, ar),
+    Bool.and(U32.is_ne(bsh, 0),
+    Bool.and(Bool.or(U32.is_zero(abp), U32.is_ne(U32.sub(abp, 1), bjp)),
+      v8m_k_chk_tf(vd, alast, tf, kp, kn, sp, sn, 1)))))))))
+  V8MK{ok1, fid, ar, kp, bjp, ap, abp, ash, bp, bsh, U32.is_ne(scv, 0), alp, sp, rfi}
+def v8m_match_k_kp(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +pdec: U32, +sops: List<&2, IrOp>,
+  +tf: List<&2, U32>, +eb: U32, +blks: List<&2, IrBlock>, +kp: U32, +kn: U32) -> V8MK:
+  low_if(V8MK, U32.is_ne(kp, 0),
+    _ => v8m_match_k_sc(fid, ar, vd, kp, kn, tf, eb, blks,
+      v8m_kscan(vd, c31, ar, 0, pdec, kp, kn, sops,
+        V8MKSc{True{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, 0, 0, 0, 0, 0, 0, 0, 0, 0})),
+    _ => v8m_no_k())
+def v8m_match_k_step(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +eb: U32, +blks: List<&2, IrBlock>,
+  mb: Maybe<&2, IrBlock>) -> V8MK:
+  match mb:
+    case Some{IrBlock{_, +sops, TTailCall{+tfid, Con{+pdec, +tf}}}}:
+      +ok0 = Bool.and(U32.is_eq(tfid, fid), U32.is_eq(b5k_u32_list_len(tf), U32.sub(ar, 1)))
+      low_if(V8MK, ok0,
+        _ => ra_un_pair(U32, U32, V8MK, v8a_find_ip(vd, c31, ar, sops),
+          kp => kn => v8m_match_k_kp(fid, ar, vd, c31, pdec, sops, tf, eb, blks, kp, kn)),
+        _ => v8m_no_k())
+    case _: v8m_no_k()
+def v8m_b0_step_eb(+vd: Nat, +c31: RaVec<U32>, ops: List<&2, IrOp>, +c: U32, +tb: U32, +eb: U32) -> U32 & U32:
+  match ops:
+    case Nil{}: Bool.pick(U32 & U32, U32.is_zero(c), (U32.add(tb, 1), eb), (0, 0))
+    case Con{IConst{_, _}, t}: v8m_b0_step_eb(vd, c31, t, c, tb, eb)
+    case Con{IFlt{_, _}, t}: v8m_b0_step_eb(vd, c31, t, c, tb, eb)
+    case Con{ICmp{+cr, 0, 0, +zr}, Nil{}}:
+      Bool.pick(U32 & U32, Bool.and(U32.is_eq(ra_vec_get(U32, vd, 0, zr, c31), 1), U32.is_eq(cr, c)),
+        (U32.add(eb, 1), tb), (0, 0))
+    case _: (0, 0)
+def v8m_match_k_b0_go(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +blks: List<&2, IrBlock>, +s1: U32,
+  +eb1: U32) -> V8MK:
+  low_if(V8MK, U32.is_ne(s1, 0),
+    _ => v8m_match_k_step(fid, ar, vd, c31, eb1, blks, v8a_find_blk(blks, U32.sub(s1, 1))), _ => v8m_no_k())
+def v8m_match_k_b0(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +blks: List<&2, IrBlock>) -> V8MK:
+  match blks:
+    case Con{IrBlock{0, ops, TBr{c, tb, eb}}, _}:
+      ra_un_pair(U32, U32, V8MK, v8m_b0_step_eb(vd, c31, ops, c, tb, eb),
+        s1 => eb1 => v8m_match_k_b0_go(fid, ar, vd, c31, blks, s1, eb1))
+    case _: v8m_no_k()
+def v8m_match_kfn_d(+fid: U32, +ar: U32, +vd: Nat, +blks: List<&2, IrBlock>, ds: X64DefSt) -> V8MK:
+  X64DefSt{+c31, _, _, stc, harr, _} = ds
+  low_if(V8MK, Bool.and(stc, harr), _ => v8m_match_k_b0(fid, ar, vd, c31, blks), _ => v8m_no_k())
+def v8m_match_kfn(f: IrFn) -> V8MK:
+  match f:
+    case IrFn{+fid, _, +ar, +nregs, _, False{}, False{}, +blks}:
+      low_if(V8MK, Bool.and(U32.is_ge(ar, 5), U32.is_le(ar, 12)),
+        _ => (+vd = ra_vd_of(U32.max(nregs, ar));
+          v8m_match_kfn_d(fid, ar, vd, blks,
+            x64_def_blks(vd, ar, fid, blks, X64DefSt{RVEmpty{}, RVEmpty{}, False{}, False{}, False{}, False{}}))),
+        _ => v8m_no_k())
+    case _: v8m_no_k()
+def v8m_put_k(k: V8MK, km: RaVec<V8MK>) -> RaVec<V8MK>:
+  match k:
+    case V8MK{True{}, +fid, ar, kp, jp, ap, abp, ash, bp, bsh, ha, alp, sp, rfi}:
+      ra_vec_set(V8MK, 10n, fid, V8MK{True{}, fid, ar, kp, jp, ap, abp, ash, bp, bsh, ha, alp, sp, rfi}, km)
+    case _: km
+def v8m_scan_kfns(fns: List<&2, IrFn>, km: RaVec<V8MK>) -> RaVec<V8MK>:
+  match fns:
+    case Nil{}: km
+    case Con{f, t}: v8m_scan_kfns(t, v8m_put_k(v8m_match_kfn(f), km))
+def v8m_nth_u32(xs: List<&2, U32>, n: Nat) -> U32:
+  match xs n:
+    case Con{x, _} 0n: x
+    case Con{_, t} 1n+p: v8m_nth_u32(t, p)
+    case _ _: 0
+type V8MOutSc is Data:
+  V8MOutSc{ok: Bool, p4: U32, oidx: U32, o_v: U32, b_v: U32, call_r: U32, kfid: U32, kargs: List<&2, U32>, sum_v: U32,
+    pa_v: U32, st_v: U32, amap: RaVec<U32>, alast: RaVec<U32>}
+def v8m_out_no() -> V8MOutSc: V8MOutSc{False{}, 0, 0, 0, 0, 0, 0, Nil{}, 0, 0, 0, RVEmpty{}, RVEmpty{}}
+def v8m_out_call(+dst: U32, +cfid: U32, +args: List<&2, U32>, k: V8MK, st: V8MOutSc) -> V8MOutSc:
+  V8MK{kok, _, kar, _, _, _, _, _, _, _, _, _, _, rfi} = k
+  V8MOutSc{_, p4, oidx, ov, bv, +cr, _, _, sv, pav, stv, amap, alast} = st
+  +ok = Bool.and(U32.is_zero(cr), Bool.and(kok, U32.is_eq(b5k_u32_list_len(args), kar)))
+  V8MOutSc{ok, p4, oidx, ov, bv, U32.add(dst, 1), cfid, args, Bool.pick(U32, U32.is_eq(rfi, 65536), dst, sv), pav, stv,
+    amap, alast}
+def v8m_out_take(+vd: Nat, +ar: U32, +ds: List<&2, U32>, +src: U32, k: V8MK, st: V8MOutSc) -> V8MOutSc:
+  V8MK{kok, _, _, _, _, kap, _, _, kbp, _, _, _, _, +rfi} = k
+  V8MOutSc{_, p4, oidx, ov, bv, +cr, kf, +ka, _, pav, stv, +amap, +alast} = st
+  +sf = U32.and(rfi, 15)
+  +af = U32.and(U32.shrn(rfi, 4n), 15)
+  +bf = U32.and(U32.shrn(rfi, 8n), 15)
+  +ok = Bool.and(kok, Bool.and(U32.is_eq(U32.add(src, 1), cr), Bool.and(U32.is_ge(sf, 1), U32.is_le(sf, 8))))
+  +sv1 = v8m_nth_u32(ds, U32.to_nat(U32.sub(sf, 1)))
+  +oa_a = v8a_orig_arr(vd, ar, amap, v8m_nth_u32(ka, U32.to_nat(kap)))
+  +oa_b = v8a_orig_arr(vd, ar, amap, v8m_nth_u32(ka, U32.to_nat(kbp)))
+  +da = Bool.pick(U32, U32.is_ne(af, 0), v8m_nth_u32(ds, U32.to_nat(U32.sub(af, 1))), 0)
+  +db = Bool.pick(U32, U32.is_ne(bf, 0), v8m_nth_u32(ds, U32.to_nat(U32.sub(bf, 1))), 0)
+  +ha = Bool.and(U32.is_ne(af, 0), U32.is_ne(oa_a, 0))
+  +hb = Bool.and(U32.is_ne(bf, 0), U32.is_ne(oa_b, 0))
+  +am1 = Bool.pick(RaVec<U32>, ha, ra_vec_set(U32, vd, da, U32.add(oa_a, 1), amap), amap)
+  +am2 = Bool.pick(RaVec<U32>, hb, ra_vec_set(U32, vd, db, U32.add(oa_b, 1), am1), am1)
+  +al1 = Bool.pick(RaVec<U32>, ha, ra_vec_set(U32, vd, oa_a, da, alast), alast)
+  +al2 = Bool.pick(RaVec<U32>, hb, ra_vec_set(U32, vd, oa_b, db, al1), al1)
+  V8MOutSc{ok, p4, oidx, ov, bv, cr, kf, ka, sv1, pav, stv, am2, al2}
+def v8m_out_scan(+vd: Nat, +c31: RaVec<U32>, +ar: U32, +km: RaVec<V8MK>, +ip: U32, +in0: U32, +pdec: U32,
+  ops: List<&2, IrOp>, st: V8MOutSc) -> V8MOutSc:
+  match ops st:
+    case Nil{} _: st
+    case _ V8MOutSc{False{}, _, _, _, _, _, _, _, _, _, _, _, _}: v8m_out_no()
+    case Con{IConst{_, _}, t} _: v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t, st)
+    case Con{IFlt{_, _}, t} _: v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t, st)
+    case Con{ICopy{+d, +s}, t} V8MOutSc{ok, p4, oidx, ov, bv, cr, kf, ka, sv, pav, stv, +amap, alast}:
+      +oa = v8a_orig_arr(vd, ar, amap, s)
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        V8MOutSc{ok, p4, oidx, ov, bv, cr, kf, ka, sv, pav, stv,
+          Bool.pick(RaVec<U32>, U32.is_ne(oa, 0), ra_vec_set(U32, vd, d, U32.add(oa, 1), amap), amap), alast})
+    case Con{IBin{+d, +bop, +l, +r}, t} V8MOutSc{_, +p4, +oidx, +ov, +bv, +cr, +kf, +ka, +sv, +pav, +stv, amap, alast}:
+      +obp = U32.and(p4, 255)
+      +op = U32.and(U32.shrn(p4, 8n), 255)
+      +bp = U32.and(U32.shrn(p4, 16n), 255)
+      +pap = U32.shrn(p4, 24n)
+      +is_dec = Bool.and(U32.is_zero(l), Bool.and(Bool.or(U32.is_eq(bop, 1), U32.is_eq(bop, 15)),
+        Bool.and(U32.is_eq(d, pdec), U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 2))))
+      +is_inc = Bool.and(U32.is_zero(bop), U32.is_eq(d, in0))
+      +ob_lr = Bool.and(U32.is_zero(bop), Bool.and(U32.is_eq(l, ip), Bool.and(U32.is_gt(r, 0),
+        Bool.and(U32.is_lt(r, ar), U32.is_ne(r, ip)))))
+      +ob_rl = Bool.and(U32.is_zero(bop), Bool.and(U32.is_eq(r, ip), Bool.and(U32.is_gt(l, 0),
+        Bool.and(U32.is_lt(l, ar), U32.is_ne(l, ip)))))
+      +is_ob = Bool.or(ob_lr, ob_rl)
+      +is_kv = Bool.or(
+        Bool.and(U32.is_zero(bop), Bool.and(U32.is_lt(l, ar), U32.is_ne(ra_vec_get(U32, vd, 0, r, c31), 0))),
+        Bool.and(U32.is_eq(bop, 1), Bool.and(U32.is_ne(ra_vec_get(U32, vd, 0, l, c31), 0), U32.is_lt(r, ar))))
+      +is_b1 = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(ov, 0), Bool.and(U32.is_zero(bv),
+        Bool.and(U32.is_eq(l, ov), Bool.and(U32.is_gt(r, 0), U32.is_lt(r, ar))))))
+      +is_b2 = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(ov, 0), Bool.and(U32.is_zero(bv),
+        Bool.and(U32.is_eq(r, ov), Bool.and(U32.is_gt(l, 0), U32.is_lt(l, ar))))))
+      +is_b = Bool.or(is_b1, is_b2)
+      +is_p1 = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(sv, 0), Bool.and(U32.is_zero(pav),
+        Bool.and(U32.is_eq(r, sv), Bool.and(U32.is_gt(l, 0), U32.is_lt(l, ar))))))
+      +is_p2 = Bool.and(U32.is_eq(bop, 12), Bool.and(U32.is_ne(sv, 0), Bool.and(U32.is_zero(pav),
+        Bool.and(U32.is_eq(l, sv), Bool.and(U32.is_gt(r, 0), U32.is_lt(r, ar))))))
+      +is_pa = Bool.or(is_p1, is_p2)
+      +ok = Bool.or(is_dec, Bool.or(is_inc, Bool.or(is_ob, Bool.or(is_kv, Bool.or(is_b, is_pa)))))
+      +p4_1 = v8m_pk4(Bool.pick(U32, is_ob, U32.add(Bool.pick(U32, ob_lr, r, l), 1), obp), op,
+        Bool.pick(U32, is_b, Bool.pick(U32, is_b1, r, l), bp),
+        Bool.pick(U32, is_pa, Bool.pick(U32, is_p1, l, r), pap))
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        V8MOutSc{ok, p4_1, Bool.pick(U32, is_ob, d, oidx), ov, Bool.pick(U32, is_b, d, bv), cr, kf, ka, sv,
+          Bool.pick(U32, is_pa, d, pav), stv, amap, alast})
+    case Con{IArrOp{Con{+a1, Con{+x0, Nil{}}}, 72, Con{+a, Con{+iv, Nil{}}}}, t} V8MOutSc{_, +p4, +oidx, +ov, bv, cr,
+      kf, ka, sv, pav, stv, +amap, +alast}:
+      +oa = v8a_orig_arr(vd, ar, amap, a)
+      +iok = Bool.or(U32.is_eq(iv, ip), Bool.and(U32.is_ne(oidx, 0), U32.is_eq(iv, oidx)))
+      +ok = Bool.and(U32.is_zero(ov), Bool.and(U32.is_ne(oa, 0), iok))
+      +p4_1 = U32.or(U32.and(p4, 4294902015), U32.shln(oa, 8n))
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        V8MOutSc{ok, p4_1, oidx, x0, bv, cr, kf, ka, sv, pav, stv,
+          ra_vec_set(U32, vd, a1, U32.add(oa, 1), amap), ra_vec_set(U32, vd, oa, a1, alast)})
+    case Con{IArrOp{Con{+x0, Nil{}}, 78, Con{+a, Con{+iv, Nil{}}}}, t} V8MOutSc{_, +p4, +oidx, +ov, bv, cr, kf, ka, sv,
+      pav, stv, +amap, alast}:
+      +oa = v8a_orig_arr(vd, ar, amap, a)
+      +iok = Bool.or(U32.is_eq(iv, ip), Bool.and(U32.is_ne(oidx, 0), U32.is_eq(iv, oidx)))
+      +ok = Bool.and(U32.is_zero(ov), Bool.and(U32.is_ne(oa, 0), iok))
+      +p4_1 = U32.or(U32.and(p4, 4294902015), U32.shln(oa, 8n))
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        V8MOutSc{ok, p4_1, oidx, x0, bv, cr, kf, ka, sv, pav, stv, amap, alast})
+    case Con{ICallDirect{dst, +cfid, args}, t} _:
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        v8m_out_call(dst, cfid, args, ra_vec_get(V8MK, 10n, v8m_no_k(), cfid, km), st))
+    case Con{ITake{ds, src}, t} V8MOutSc{ok0, p4, oidx, ov, bv, cr, +kf, ka, sv, pav, stv, amap, alast}:
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        v8m_out_take(vd, ar, ds, src, ra_vec_get(V8MK, 10n, v8m_no_k(), kf, km),
+          V8MOutSc{ok0, p4, oidx, ov, bv, cr, kf, ka, sv, pav, stv, amap, alast}))
+    case Con{IArrOp{Con{+o1, Nil{}}, +aop, Con{+o, Con{+iv, Con{+nv, Nil{}}}}}, t} V8MOutSc{_, +p4, +oidx, ov, bv, cr,
+      kf, ka, +sv, +pav, +stv, +amap, +alast}:
+      +op = U32.and(U32.shrn(p4, 8n), 255)
+      +oa = v8a_orig_arr(vd, ar, amap, o)
+      +iok = Bool.or(U32.is_eq(iv, ip), Bool.and(U32.is_ne(oidx, 0), U32.is_eq(iv, oidx)))
+      +vok = U32.is_eq(nv, Bool.pick(U32, U32.is_ne(pav, 0), pav, sv))
+      +ok = Bool.and(Bool.or(U32.is_eq(aop, 73), U32.is_eq(aop, 79)),
+        Bool.and(U32.is_zero(stv), Bool.and(U32.is_ne(oa, 0),
+        Bool.and(Bool.or(U32.is_zero(op), U32.is_eq(op, oa)), Bool.and(iok, vok)))))
+      +p4_1 = U32.or(U32.and(p4, 4294902015), U32.shln(oa, 8n))
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, t,
+        V8MOutSc{ok, p4_1, oidx, ov, bv, cr, kf, ka, sv, pav, nv,
+          ra_vec_set(U32, vd, o1, U32.add(oa, 1), amap), ra_vec_set(U32, vd, oa, o1, alast)})
+    case _ _: v8m_out_no()
+def v8m_chk_out_tf(+vd: Nat, +alast: RaVec<U32>, tf: List<&2, U32>, +ip: U32, +in0: U32, +idx: U32) -> Bool:
+  match tf:
+    case Nil{}: True{}
+    case Con{+a, t}:
+      +al = ra_vec_get(U32, vd, 0, idx, alast)
+      +ok = Bool.pick(Bool, U32.is_eq(idx, ip), U32.is_eq(a, in0),
+        Bool.pick(Bool, U32.is_ne(al, 0), U32.is_eq(a, al), U32.is_eq(a, idx)))
+      Bool.and(ok, v8m_chk_out_tf(vd, alast, t, ip, in0, U32.add(idx, 1)))
+def v8m_out_fin_k(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32,
+  +sops: List<&2, IrOp>, +tf: List<&2, U32>, sc: V8MOutSc, k: V8MK) -> V8M:
+  V8MOutSc{+ok, +p4, _, +ov, +bv, +cr, _, +ka, _, +pav, +stv, +amap, +alast} = sc
+  V8MK{kok, _, _, kkp, kjp, kap, +kabp, kash, kbp, kbsh, +kha, kalp, ksp, _} = k
+  +obp = U32.and(p4, 255)
+  +op = U32.and(U32.shrn(p4, 8n), 255)
+  +bp = U32.and(U32.shrn(p4, 16n), 255)
+  +pap = U32.shrn(p4, 24n)
+  +kc_v = v8m_val_of(vd, c31, ar, v8m_nth_u32(ka, 0n), sops)
+  +k0_v = v8m_val_of(vd, c31, ar, v8m_nth_u32(ka, U32.to_nat(kkp)), sops)
+  +j_arg = v8m_nth_u32(ka, U32.to_nat(kjp))
+  +ap_o = v8a_orig_arr(vd, ar, amap, v8m_nth_u32(ka, U32.to_nat(kap)))
+  +bp_o = v8a_orig_arr(vd, ar, amap, v8m_nth_u32(ka, U32.to_nat(kbp)))
+  +ab_v = Bool.pick(V8MVal, U32.is_zero(kabp), V8MConst{0},
+    v8m_val_of(vd, c31, ar, v8m_nth_u32(ka, U32.to_nat(U32.sub(kabp, 1))), sops))
+  +ob_v = Bool.pick(V8MVal, U32.is_zero(obp), V8MConst{0}, V8MParam{U32.sub(obp, 1)})
+  +s_arg = v8m_nth_u32(ka, U32.to_nat(ksp))
+  +init_out = U32.is_ne(ov, 0)
+  +has_beta = U32.is_ne(bv, 0)
+  +init_ok = Bool.pick(Bool, init_out, U32.is_eq(s_arg, Bool.pick(U32, has_beta, bv, ov)),
+    Bool.and(U32.is_gt(s_arg, 0), U32.is_lt(s_arg, ar)))
+  +zb_v = Bool.pick(V8MVal, init_out, Bool.pick(V8MVal, has_beta, V8MParam{bp}, V8MConst{0}), V8MParam{s_arg})
+  +al_arg = Bool.pick(U32, kha, v8m_nth_u32(ka, U32.to_nat(kalp)), 0)
+  +al_ok = Bool.or(Bool.not(kha), Bool.and(U32.is_gt(al_arg, 0), U32.is_lt(al_arg, ar)))
+  +al_v = Bool.pick(V8MVal, kha, V8MParam{al_arg}, V8MConst{0})
+  +has_pa = U32.is_ne(pav, 0)
+  +pa_v = Bool.pick(V8MVal, has_pa, V8MParam{pap}, V8MConst{0})
+  +flags = U32.or(Bool.pick(U32, init_out, 1, 0),
+    U32.or(Bool.pick(U32, has_beta, 2, 0),
+    U32.or(Bool.pick(U32, kha, 4, 0), Bool.pick(U32, has_pa, 8, 0))))
+  +all_ok = Bool.and(ok,
+    Bool.and(kok,
+    Bool.and(U32.is_ne(cr, 0),
+    Bool.and(U32.is_ne(stv, 0),
+    Bool.and(U32.is_eq(j_arg, ip),
+    Bool.and(U32.is_ne(op, 0),
+    Bool.and(U32.is_ne(ap_o, 0),
+    Bool.and(U32.is_ne(bp_o, 0),
+    Bool.and(v8m_val_ok(kc_v),
+    Bool.and(v8m_val_ok(k0_v),
+    Bool.and(v8m_val_ok(ab_v),
+    Bool.and(init_ok, Bool.and(al_ok, v8m_chk_out_tf(vd, alast, tf, ip, in0, 1))))))))))))))
+  V8M{all_ok, fid, sid, ar, ip, kc_v, k0_v, ob_v, ab_v, v8m_pk3(kash, kbsh, flags), v8m_pk3(op, ap_o, bp_o), zb_v,
+    al_v, pa_v}
+def v8m_out_fin(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +km: RaVec<V8MK>, +ip: U32, +in0: U32,
+  +sops: List<&2, IrOp>, +tf: List<&2, U32>, sc: V8MOutSc) -> V8M:
+  V8MOutSc{ok, p4, oidx, ov, bv, cr, +kf, ka, sv, pav, stv, amap, alast} = sc
+  v8m_out_fin_k(fid, sid, ar, vd, c31, ip, in0, sops, tf,
+    V8MOutSc{ok, p4, oidx, ov, bv, cr, kf, ka, sv, pav, stv, amap, alast}, ra_vec_get(V8MK, 10n, v8m_no_k(), kf, km))
+def v8m_match_out_ip(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +km: RaVec<V8MK>, +pdec: U32,
+  +sops: List<&2, IrOp>, +tf: List<&2, U32>, +ip: U32, +in0: U32) -> V8M:
+  low_if(V8M, U32.is_ne(ip, 0),
+    _ => v8m_out_fin(fid, sid, ar, vd, c31, km, ip, in0, sops, tf,
+      v8m_out_scan(vd, c31, ar, km, ip, in0, pdec, sops,
+        V8MOutSc{True{}, 0, 0, 0, 0, 0, 0, Nil{}, 0, 0, 0, RVEmpty{}, RVEmpty{}})),
+    _ => v8m_no())
+def v8m_pre_amap(+vd: Nat, +ar: U32, ops: List<&2, IrOp>, +amap: RaVec<U32>) -> RaVec<U32>:
+  match ops:
+    case Nil{}: amap
+    case Con{ICopy{+d, +s}, t}:
+      +oa = v8a_orig_arr(vd, ar, amap, s)
+      v8m_pre_amap(vd, ar, t,
+        Bool.pick(RaVec<U32>, U32.is_ne(oa, 0), ra_vec_set(U32, vd, d, U32.add(oa, 1), amap), amap))
+    case Con{IArrOp{Con{+a1, Con{_, Nil{}}}, 72, Con{+a, Con{_, Nil{}}}}, t}:
+      +oa = v8a_orig_arr(vd, ar, amap, a)
+      v8m_pre_amap(vd, ar, t,
+        Bool.pick(RaVec<U32>, U32.is_ne(oa, 0), ra_vec_set(U32, vd, a1, U32.add(oa, 1), amap), amap))
+    case Con{_, t}: v8m_pre_amap(vd, ar, t, amap)
+def v8m_find_copy_src(+dst: U32, ops: List<&2, IrOp>) -> U32:
+  match ops:
+    case Nil{}: 0
+    case Con{ICopy{+d, +s}, t}: Bool.pick(U32, U32.is_eq(d, dst), U32.add(s, 1), v8m_find_copy_src(dst, t))
+    case Con{_, t}: v8m_find_copy_src(dst, t)
+def v8m_in_chk_phis(+vd: Nat, +krem: U32, +kpdec: U32, +kp: U32, +kn: U32, +sp: U32, +sn: U32, +amap: RaVec<U32>,
+  phis: List<&2, IrOp>, +gr: Bool, +gk: Bool, +gs: Bool) -> Bool:
+  match phis:
+    case Nil{}: Bool.and(gr, Bool.and(gk, gs))
+    case Con{ICopy{+d, +s}, t}:
+      +ir = Bool.and(U32.is_eq(d, krem), U32.is_eq(s, kpdec))
+      +ik = Bool.and(U32.is_eq(d, kp), U32.is_eq(s, kn))
+      +is0 = Bool.and(U32.is_eq(d, sp), U32.is_eq(s, sn))
+      +oa_d = ra_vec_get(U32, vd, 0, d, amap)
+      +oa_s = ra_vec_get(U32, vd, 0, s, amap)
+      +ia = Bool.and(U32.is_ne(oa_d, 0), U32.is_eq(oa_d, oa_s))
+      Bool.and(Bool.or(ir, Bool.or(ik, Bool.or(is0, ia))),
+        v8m_in_chk_phis(vd, krem, kpdec, kp, kn, sp, sn, amap, t, Bool.or(gr, ir), Bool.or(gk, ik), Bool.or(gs, is0)))
+    case _: False{}
+def v8m_is_fzero(+v: U32, ops: List<&2, IrOp>) -> Bool:
+  match ops:
+    case Nil{}: False{}
+    case Con{IFlt{+d, +bits}, t}: Bool.pick(Bool, U32.is_eq(d, v), U32.is_zero(bits), v8m_is_fzero(v, t))
+    case Con{_, t}: v8m_is_fzero(v, t)
+def v8m_in_fin_sc2(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32,
+  +pre_ops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kp: U32, +sp: U32, +ap: U32, +abp: U32, +ash: U32,
+  +bp: U32, +bsh: U32, +scv: U32, +alp: U32, +ov1: U32, +bp1: U32, +bv1: U32, sc2: V8MOutSc) -> V8M:
+  V8MOutSc{+ok2, +p4, _, _, _, _, _, _, _, +pav2, +stv2, _, +al2} = sc2
+  +obp2 = U32.and(p4, 255)
+  +op2 = U32.and(U32.shrn(p4, 8n), 255)
+  +pap2 = U32.shrn(p4, 24n)
+  +kc_s = v8m_find_copy_src(krem, pre_ops)
+  +k0_s = v8m_find_copy_src(kp, pre_ops)
+  +sp_s = v8m_find_copy_src(sp, pre_ops)
+  +kc_v = Bool.pick(V8MVal, U32.is_ne(kc_s, 0), v8m_val_of(vd, c31, ar, U32.sub(kc_s, 1), pre_ops), V8MNone{})
+  +k0_v = Bool.pick(V8MVal, U32.is_ne(k0_s, 0), v8m_val_of(vd, c31, ar, U32.sub(k0_s, 1), pre_ops), V8MNone{})
+  +init_out = U32.is_ne(ov1, 0)
+  +has_beta = U32.is_ne(bv1, 0)
+  +s_src = U32.sub(sp_s, 1)
+  +s_is_zero = Bool.and(U32.is_ne(sp_s, 0), v8m_is_fzero(s_src, pre_ops))
+  +init_ok = Bool.and(U32.is_ne(sp_s, 0),
+    Bool.pick(Bool, init_out, U32.is_eq(s_src, Bool.pick(U32, has_beta, bv1, ov1)),
+      Bool.or(s_is_zero, Bool.and(U32.is_gt(s_src, 0), U32.is_lt(s_src, ar)))))
+  +zb_v = Bool.pick(V8MVal, init_out, Bool.pick(V8MVal, has_beta, V8MParam{bp1}, V8MConst{0}),
+    Bool.pick(V8MVal, s_is_zero, V8MConst{0}, V8MParam{s_src}))
+  +ob_v = Bool.pick(V8MVal, U32.is_zero(obp2), V8MConst{0}, V8MParam{U32.sub(obp2, 1)})
+  +ab_v = Bool.pick(V8MVal, U32.is_zero(abp), V8MConst{0}, V8MParam{U32.sub(abp, 1)})
+  +kha = U32.is_ne(scv, 0)
+  +al_v = Bool.pick(V8MVal, kha, V8MParam{alp}, V8MConst{0})
+  +has_pa = U32.is_ne(pav2, 0)
+  +pa_v = Bool.pick(V8MVal, has_pa, V8MParam{pap2}, V8MConst{0})
+  +flags = U32.or(Bool.pick(U32, init_out, 1, 0),
+    U32.or(Bool.pick(U32, has_beta, 2, 0),
+    U32.or(Bool.pick(U32, kha, 4, 0), Bool.pick(U32, has_pa, 8, 0))))
+  +all_ok = Bool.and(ok2,
+    Bool.and(U32.is_ne(stv2, 0),
+    Bool.and(U32.is_ne(op2, 0),
+    Bool.and(U32.is_ne(ap, 0),
+    Bool.and(U32.is_ne(bp, 0),
+    Bool.and(v8m_val_ok(kc_v),
+    Bool.and(v8m_val_ok(k0_v),
+    Bool.and(init_ok, v8m_chk_out_tf(vd, al2, tf, ip, in0, 1)))))))))
+  V8M{all_ok, fid, sid, ar, ip, kc_v, k0_v, ob_v, ab_v, v8m_pk3(ash, bsh, flags), v8m_pk3(op2, ap, bp), zb_v, al_v,
+    pa_v}
+def v8m_in_fin_sc1(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32,
+  +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kp: U32, +sp: U32, +ap: U32,
+  +abp: U32, +ash: U32, +bp: U32, +bsh: U32, +scv: U32, +alp: U32, sc1: V8MOutSc) -> V8M:
+  V8MOutSc{+ok1, +p4, +oidx1, +ov1, +bv1, _, _, _, _, _, _, +am1, +al1} = sc1
+  +bp1 = U32.and(U32.shrn(p4, 16n), 255)
+  v8m_in_fin_sc2(fid, sid, ar, vd, c31, ip, in0, pre_ops, tf, krem, kp, sp, ap, abp, ash, bp, bsh, scv, alp, ov1, bp1,
+    bv1, v8m_out_scan(vd, c31, ar, RVEmpty{}, ip, in0, 0, eops,
+      V8MOutSc{ok1, p4, oidx1, ov1, bv1, 0, 0, Nil{}, sp, 0, 0, am1, al1}))
+def v8m_in_fin_go(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32, +pdec: U32,
+  +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kp: U32, +sp: U32, +ap: U32,
+  +abp: U32, +ash: U32, +bp: U32, +bsh: U32, +scv: U32, +alp: U32) -> V8M:
+  v8m_in_fin_sc1(fid, sid, ar, vd, c31, ip, in0, pre_ops, eops, tf, krem, kp, sp, ap, abp, ash, bp, bsh, scv, alp,
+    v8m_out_scan(vd, c31, ar, RVEmpty{}, ip, in0, pdec, pre_ops,
+      V8MOutSc{True{}, 0, 0, 0, 0, 0, 0, Nil{}, 0, 0, 0, RVEmpty{}, RVEmpty{}}))
+def v8m_in_fin_chk(pok: Bool, +fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32,
+  +pdec: U32, +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kp: U32, +sp: U32,
+  +ap: U32, +abp: U32, +ash: U32, +bp: U32, +bsh: U32, +scv: U32, +alp: U32) -> V8M:
+  match pok:
+    case True{}:
+      v8m_in_fin_go(fid, sid, ar, vd, c31, ip, in0, pdec, pre_ops, eops, tf, krem, kp, sp, ap, abp, ash, bp, bsh,
+        scv, alp)
+    case False{}: v8m_no()
+def v8m_in_fin(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32, +pdec: U32,
+  +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kpdec: U32, +kp: U32, +kn: U32,
+  +phis: List<&2, IrOp>, ksc: V8MKSc) -> V8M:
+  V8MKSc{+kok, _, _, +kamap, _, +a3, +av, +b3, +bv, +scv, +alp, _, +sp, +sn} = ksc
+  +ap = U32.and(a3, 255)
+  +abp = U32.and(U32.shrn(a3, 8n), 255)
+  +ash = U32.shrn(a3, 16n)
+  +bp = U32.and(b3, 255)
+  +bjp = U32.and(U32.shrn(b3, 8n), 255)
+  +bsh = U32.shrn(b3, 16n)
+  +pok = Bool.and(kok, Bool.and(U32.is_ne(av, 0), Bool.and(U32.is_ne(bv, 0), Bool.and(U32.is_ne(sn, 0),
+    Bool.and(U32.is_eq(bjp, ip), Bool.and(U32.is_ne(bsh, 0),
+    v8m_in_chk_phis(vd, krem, kpdec, kp, kn, sp, sn, kamap, phis, False{}, False{}, False{})))))))
+  v8m_in_fin_chk(pok, fid, sid, ar, vd, c31, ip, in0, pdec, pre_ops, eops, tf, krem, kp, sp, ap, abp, ash, bp, bsh,
+    scv, alp)
+def v8m_match_in_k3_go(ok: Bool, +fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32,
+  +pdec: U32, +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kpdec: U32,
+  +core: List<&2, IrOp>, +phis: List<&2, IrOp>, +kp: U32, +kn: U32) -> V8M:
+  match ok:
+    case False{}: v8m_no()
+    case True{}:
+      +am0 = v8m_pre_amap(vd, ar, pre_ops, RVEmpty{})
+      v8m_in_fin(fid, sid, ar, vd, c31, ip, in0, pdec, pre_ops, eops, tf, krem, kpdec, kp, kn, phis,
+        v8m_kscan(vd, c31, ar, krem, kpdec, kp, kn, core,
+          V8MKSc{True{}, RVEmpty{}, RVEmpty{}, am0, RVEmpty{}, 0, 0, 0, 0, 0, 0, 0, 0, 0}))
+def v8m_match_in_k3(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32, +pdec: U32,
+  +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +kpdec: U32, +core: List<&2, IrOp>,
+  +phis: List<&2, IrOp>, +kp: U32, +kn: U32) -> V8M:
+  v8m_match_in_k3_go(Bool.and(U32.is_ne(kp, 0), U32.is_ne(kp, krem)), fid, sid, ar, vd, c31, ip, in0, pdec, pre_ops,
+    eops, tf, krem, kpdec, core, phis, kp, kn)
+def v8m_match_in_k2(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +ip: U32, +in0: U32, +pdec: U32,
+  +pre_ops: List<&2, IrOp>, +eops: List<&2, IrOp>, +tf: List<&2, U32>, +krem: U32, +core: List<&2, IrOp>,
+  +phis: List<&2, IrOp>) -> V8M:
+  +defs = v8a_core_defs(vd, core, RVEmpty{})
+  +pd1 = v8a_in_find_dec(vd, c31, krem, core)
+  low_if(V8M, U32.is_ne(pd1, 0),
+    _ => ra_un_pair(U32, U32, V8M, v8a_in_find_ip(vd, c31, defs, core),
+      kp => kn => v8m_match_in_k3(fid, sid, ar, vd, c31, ip, in0, pdec, pre_ops, eops, tf, krem, U32.sub(pd1, 1), core,
+        phis, kp, kn)),
+    _ => v8m_no())
+def v8m_match_in_k_mb(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +pdec: U32, +ip: U32, +in0: U32,
+  +pre_ops: List<&2, IrOp>, +khid: U32, +krem: U32, mb1: Maybe<&2, IrBlock>, mb2: Maybe<&2, IrBlock>) -> V8M:
+  match mb1 mb2:
+    case Some{IrBlock{_, +kops, TJmp{+j}}} Some{IrBlock{_, +eops, TTailCall{+tfid, Con{+epdec, +tf}}}}:
+      +ok0 = Bool.and(U32.is_eq(j, khid),
+        Bool.and(U32.is_eq(tfid, fid),
+          Bool.and(U32.is_eq(epdec, pdec), U32.is_eq(b5k_u32_list_len(tf), U32.sub(ar, 1)))))
+      low_if(V8M, ok0,
+        _ => ra_un_pair(List<&2, IrOp>, List<&2, IrOp>, V8M, v8a_split_phis(b5k_list_rev(IrOp, kops), Nil{}),
+          core => phis => v8m_match_in_k2(fid, sid, ar, vd, c31, ip, in0, pdec, pre_ops, eops, tf, krem, core, phis)),
+        _ => v8m_no())
+    case _ _: v8m_no()
+def v8m_match_in_k(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +pdec: U32, +ip: U32, +in0: U32,
+  +pre_ops: List<&2, IrOp>, +blks: List<&2, IrBlock>, +khid: U32, +krem: U32, +kbid: U32, +keid: U32) -> V8M:
+  v8m_match_in_k_mb(fid, sid, ar, vd, c31, pdec, ip, in0, pre_ops, khid, krem, v8a_find_blk(blks, kbid),
+    v8a_find_blk(blks, keid))
+def v8m_match_in_khdr_mb(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +pdec: U32, +ip: U32, +in0: U32,
+  +pre_ops: List<&2, IrOp>, +blks: List<&2, IrBlock>, +khid: U32, mb: Maybe<&2, IrBlock>) -> V8M:
+  match mb:
+    case Some{IrBlock{_, Nil{}, TBr{+c, +tb, +eb}}}:
+      v8m_match_in_k(fid, sid, ar, vd, c31, pdec, ip, in0, pre_ops, blks, khid, c, tb, eb)
+    case Some{IrBlock{_, Con{ICmp{+cr, +cop, +l, +r}, Nil{}}, TBr{+c, +tb, +eb}}}:
+      +rz = U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 1)
+      +lz = U32.is_eq(ra_vec_get(U32, vd, 0, l, c31), 1)
+      +ok = Bool.and(U32.is_eq(cr, c), Bool.and(Bool.or(U32.is_zero(cop), U32.is_eq(cop, 1)), Bool.or(rz, lz)))
+      low_if(V8M, ok,
+        _ => v8m_match_in_k(fid, sid, ar, vd, c31, pdec, ip, in0, pre_ops, blks, khid,
+          Bool.pick(U32, rz, l, r), Bool.pick(U32, U32.is_zero(cop), eb, tb),
+          Bool.pick(U32, U32.is_zero(cop), tb, eb)),
+        _ => v8m_no())
+    case Some{IrBlock{_, Con{IConst{_, 0}, Con{ICmp{+cr, +cop, +l, +r}, Nil{}}}, TBr{+c, +tb, +eb}}}:
+      +rz = U32.is_eq(ra_vec_get(U32, vd, 0, r, c31), 1)
+      +lz = U32.is_eq(ra_vec_get(U32, vd, 0, l, c31), 1)
+      +ok = Bool.and(U32.is_eq(cr, c), Bool.and(Bool.or(U32.is_zero(cop), U32.is_eq(cop, 1)), Bool.or(rz, lz)))
+      low_if(V8M, ok,
+        _ => v8m_match_in_k(fid, sid, ar, vd, c31, pdec, ip, in0, pre_ops, blks, khid,
+          Bool.pick(U32, rz, l, r), Bool.pick(U32, U32.is_zero(cop), eb, tb),
+          Bool.pick(U32, U32.is_zero(cop), tb, eb)),
+        _ => v8m_no())
+    case _: v8m_no()
+def v8m_match_in_khdr_go(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +pdec: U32, +ip: U32, +in0: U32,
+  +pre_ops: List<&2, IrOp>, +blks: List<&2, IrBlock>, +khid: U32) -> V8M:
+  low_if(V8M, U32.is_ne(ip, 0),
+    _ => v8m_match_in_khdr_mb(fid, sid, ar, vd, c31, pdec, ip, in0, pre_ops, blks, khid, v8a_find_blk(blks, khid)),
+    _ => v8m_no())
+def v8m_match_in_khdr(+fid: U32, +sid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +pre_ops: List<&2, IrOp>,
+  +blks: List<&2, IrBlock>, +khid: U32) -> V8M:
+  +pd1 = v8a_in_find_dec(vd, c31, 0, pre_ops)
+  low_if(V8M, U32.is_ne(pd1, 0),
+    _ => ra_un_pair(U32, U32, V8M, v8a_find_ip(vd, c31, ar, pre_ops),
+      ip => in0 => v8m_match_in_khdr_go(fid, sid, ar, vd, c31, U32.sub(pd1, 1), ip, in0, pre_ops, blks, khid)),
+    _ => v8m_no())
+def v8m_match_out_step(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +km: RaVec<V8MK>, +blks: List<&2, IrBlock>,
+  mb: Maybe<&2, IrBlock>) -> V8M:
+  match mb:
+    case Some{IrBlock{+sid, +sops, TTailCall{+tfid, Con{+pdec, +tf}}}}:
+      +ok0 = Bool.and(U32.is_eq(tfid, fid), U32.is_eq(b5k_u32_list_len(tf), U32.sub(ar, 1)))
+      low_if(V8M, ok0,
+        _ => ra_un_pair(U32, U32, V8M, v8a_find_ip(vd, c31, ar, sops),
+          ip => in0 => v8m_match_out_ip(fid, sid, ar, vd, c31, km, pdec, sops, tf, ip, in0)),
+        _ => v8m_no())
+    case Some{IrBlock{+sid, +pre_ops, TJmp{+khid}}}:
+      v8m_match_in_khdr(fid, sid, ar, vd, c31, pre_ops, blks, khid)
+    case _: v8m_no()
+def v8m_match_out_b0_go(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +km: RaVec<V8MK>, +blks: List<&2, IrBlock>,
+  +s1: U32) -> V8M:
+  low_if(V8M, U32.is_ne(s1, 0),
+    _ => v8m_match_out_step(fid, ar, vd, c31, km, blks, v8a_find_blk(blks, U32.sub(s1, 1))), _ => v8m_no())
+def v8m_match_out_b0(+fid: U32, +ar: U32, +vd: Nat, +c31: RaVec<U32>, +km: RaVec<V8MK>,
+  +blks: List<&2, IrBlock>) -> V8M:
+  match blks:
+    case Con{IrBlock{0, ops, TBr{c, tb, eb}}, _}:
+      ra_un_pair(U32, U32, V8M, v8m_b0_step_eb(vd, c31, ops, c, tb, eb),
+        s1 => _ => v8m_match_out_b0_go(fid, ar, vd, c31, km, blks, s1))
+    case _: v8m_no()
+def v8m_match_outer_d(+fid: U32, +ar: U32, +vd: Nat, +km: RaVec<V8MK>, +blks: List<&2, IrBlock>, ds: X64DefSt) -> V8M:
+  X64DefSt{+c31, _, _, stc, harr, _} = ds
+  low_if(V8M, Bool.and(stc, harr), _ => v8m_match_out_b0(fid, ar, vd, c31, km, blks), _ => v8m_no())
+def v8m_match_outer(+km: RaVec<V8MK>, f: IrFn) -> V8M:
+  match f:
+    case IrFn{+fid, _, +ar, +nregs, _, False{}, False{}, +blks}:
+      low_if(V8M, Bool.and(U32.is_ge(ar, 5), U32.is_le(ar, 16)),
+        _ => (+vd = ra_vd_of(U32.max(nregs, ar));
+          v8m_match_outer_d(fid, ar, vd, km, blks,
+            x64_def_blks(vd, ar, fid, blks, X64DefSt{RVEmpty{}, RVEmpty{}, False{}, False{}, False{}, False{}}))),
+        _ => v8m_no())
+    case _: v8m_no()
+def v8m_emit_val(+buf: U32, +off: U32, +tv: U32, +is_flt: Bool, v: V8MVal, tail: List<&2, IrOp>) -> List<&2, IrOp>:
+  match v:
+    case V8MConst{+c}:
+      Con{Bool.pick(IrOp, is_flt, IFlt{tv, c}, IConst{tv, c}), Con{IStore{buf, off, tv}, tail}}
+    case V8MParam{p}: Con{IStore{buf, off, p}, tail}
+    case V8MAddC{p, c}:
+      Con{IConst{tv, c}, Con{IBin{U32.add(tv, 1), 0, p, tv}, Con{IStore{buf, off, U32.add(tv, 1)}, tail}}}
+    case V8MCSub{c, p}:
+      Con{IConst{tv, c}, Con{IBin{U32.add(tv, 1), 1, tv, p}, Con{IStore{buf, off, U32.add(tv, 1)}, tail}}}
+    case V8MNone{}: tail
+def v8m_tc_args(n: Nat, +idx: U32, +ip: U32, +j1: U32) -> List<&2, U32>:
+  match n:
+    case 0n: Nil{}
+    case 1n+p: Con{Bool.pick(U32, U32.is_eq(idx, ip), j1, idx), v8m_tc_args(p, U32.add(idx, 1), ip, j1)}
+def v8m_splice(m: V8M, f: IrFn) -> IrFn & Bool:
+  match m f:
+    case V8M{False{}, _, _, _, _, _, _, _, _, _, _, _, _, _} _: (f, False{})
+    case V8M{True{}, +fid, +sid, +ar, +ip, kc_v, k0_v, ob_v, ab_v, +abf, +p3, zb_v, al_v, pa_v} IrFn{_, name, _,
+      +nregs, esc, eff, is_m, +blks}:
+      +ash = U32.and(abf, 255)
+      +bsh = U32.and(U32.shrn(abf, 8n), 255)
+      +flags = U32.shrn(abf, 16n)
+      +op = U32.and(p3, 255)
+      +ap = U32.and(U32.shrn(p3, 8n), 255)
+      +bp = U32.shrn(p3, 16n)
+      +nb = U32.add(opt_blks_max_id(blks, 0), 1)
+      +v = nregs
+      +buf = U32.add(v, 2)
+      b_chk: IrBlock = IrBlock{nb, [IConst{v, 8}, ICmp{U32.add(v, 1), 2, 0, v}],
+        TBr{U32.add(v, 1), sid, U32.add(nb, 1)}}
+      +s_pa = v8m_emit_val(buf, 65564, U32.add(v, 14), True{}, pa_v,
+        [ICallDirect{U32.add(v, 16), 262143, [buf]}])
+      +s_al = v8m_emit_val(buf, 65562, U32.add(v, 13), True{}, al_v, s_pa)
+      +s_zb = v8m_emit_val(buf, 65560, U32.add(v, 12), True{}, zb_v, s_al)
+      s_arr: List<&2, IrOp> = Con{IStore{buf, 9, op}, Con{IStore{buf, 10, ap}, Con{IStore{buf, 11, bp}, s_zb}}}
+      s_fl: List<&2, IrOp> = Con{IConst{U32.add(v, 9), ash}, Con{IStore{buf, 6, U32.add(v, 9)},
+        Con{IConst{U32.add(v, 10), bsh}, Con{IStore{buf, 7, U32.add(v, 10)},
+        Con{IConst{U32.add(v, 11), flags}, Con{IStore{buf, 8, U32.add(v, 11)}, s_arr}}}}}}
+      +s_ab = v8m_emit_val(buf, 5, U32.add(v, 7), False{}, ab_v, s_fl)
+      +s_ob = v8m_emit_val(buf, 4, U32.add(v, 5), False{}, ob_v, s_ab)
+      +s_k0 = v8m_emit_val(buf, 3, U32.add(v, 3), False{}, k0_v, s_ob)
+      +s_kc = v8m_emit_val(buf, 2, U32.add(v, 17), False{}, kc_v, s_k0)
+      b_vec: IrBlock = IrBlock{U32.add(nb, 1),
+        Con{IAlloca{buf, 16}, Con{IStore{buf, 0, 0}, Con{IStore{buf, 1, ip}, s_kc}}},
+        TBr{U32.add(v, 16), U32.add(nb, 2), sid}}
+      +m7 = U32.add(v, 19)
+      +rem1 = U32.add(v, 20)
+      +n8 = U32.add(v, 21)
+      +j1 = U32.add(v, 22)
+      b_ok: IrBlock = IrBlock{U32.add(nb, 2),
+        [IConst{m7, 7}, IBin{rem1, 5, 0, m7}, IBin{n8, 1, 0, rem1}, IBin{j1, 0, ip, n8}],
+        TTailCall{fid, Con{rem1, v8m_tc_args(U32.to_nat(U32.sub(ar, 1)), 1, ip, j1)}}}
+      (IrFn{fid, name, ar, U32.add(v, 24), esc, eff, is_m,
+        b5k_list_app(IrBlock, v4_rw_b0(sid, nb, blks), [b_chk, b_vec, b_ok])}, True{})
+def v8m_splice_all(+km: RaVec<V8MK>, fns: List<&2, IrFn>, acc: List<&2, IrFn>, +hit: Bool) -> List<&2, IrFn> & Bool:
+  match fns:
+    case Nil{}: (b5k_list_rev(IrFn, acc), hit)
+    case Con{+f, t}:
+      ra_un_pair(IrFn, Bool, List<&2, IrFn> & Bool, v8m_splice(v8m_match_outer(km, f), f),
+        f1 => h => v8m_splice_all(km, t, Con{f1, acc}, Bool.or(hit, h)))
+def v8m_dec_arr(+off: U32, is_mut: Bool, +l_unsh: U32, +dp_off: U32, +mk_off: U32, acc: List<&2,
+  X64Inst>) -> List<&2, X64Inst>:
+  a0 = x64_emit(XJcc{5, 90},
+    x64_emit(XCmpRI{0, 6},
+    x64_emit(XAluRI{5, 0, 127},
+    x64_emit(XShift{9, 0, 56, False{}}, x64_emit(XMovRR{0, 6}, x64_emit(XLoad{6, 14, off}, acc))))))
+  a1 = x64_emit(XStore{4, mk_off, 0},
+    x64_emit(XAluRI{1, 0, 1},
+    x64_emit(XShift{8, 0, 0, True{}},
+    x64_emit(XMovRI32{0, 1},
+    x64_emit(XAluRI{5, 1, 31}, x64_emit(XShift{9, 1, 40, False{}}, x64_emit(XMovRR{1, 6}, a0)))))))
+  a2 = x64_mask40(0, x64_emit(XMovRR{0, 6}, a1))
+  a3 = x64_if1(List<&2, X64Inst>, List<&2, X64Inst>, is_mut, a2,
+    a => x64_emit(XJcc{8, 90}, x64_emit(XTestRR{6, 6}, a)),
+    a => x64_emit(XLabel{l_unsh},
+      x64_emit(XShift{9, 0, 24, False{}},
+      x64_emit(XLoad{0, 0, 0},
+      x64_emit(XAluRR{0, 0, 15},
+      x64_emit(XShift{8, 0, 3, False{}}, x64_emit(XJcc{9, l_unsh}, x64_emit(XTestRR{6, 6}, a))))))))
+  x64_emit(XStore{4, dp_off, 0}, x64_emit(XAluRR{0, 0, 15}, x64_emit(XShift{8, 0, 3, False{}}, a3)))
+def v8m_ld_s8(+base: U32, +disp: U32, +dst: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  x64_emit(XXmmRR{v4_vex_op(5, 13), dst, 6},
+    x64_emit(XXmmLoad{38, base, U32.add(disp, 32)}, x64_emit(XXmmLoad{37, base, disp}, acc)))
+def v8m_st_s8(+base: U32, +disp: U32, +src: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  x64_emit(XXmmStore{base, U32.add(disp, 32), 54},
+    x64_emit(XXmmRR{v4_vex_op(src, 11), 6, 15},
+    x64_emit(XXmmStore{base, disp, 53}, x64_emit(XXmmRR{v4_vex_op(src, 10), 5, 15}, acc))))
+def v8m_fma1(+base: U32, +disp: U32, +acc_y: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  x64_emit(XXmmRR{v4_vex_op(acc_y, 0), acc_y, 5},
+    x64_emit(XXmmRR{v4_vex_op(4, 2), 5, 5}, v8m_ld_s8(base, disp, 5, acc)))
+def v8m_kloop4(+has_al: Bool, +lbl: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  a0 = x64_emit(XXmmLoad{52, 6, 0}, x64_emit(XLabel{lbl}, acc))
+  a1 = x64_emit_if(has_al, XXmmRR{v4_vex_op(13, 2), 4, 4}, a0)
+  a2 = v8m_fma1(7, 192, 3, v8m_fma1(7, 128, 2, v8m_fma1(7, 64, 1, v8m_fma1(7, 0, 0, a1))))
+  x64_emit(XJcc{5, lbl},
+    x64_emit(XAluRI{1, 1, 1}, x64_emit(XAluRR{0, 7, 10}, x64_emit(XAluRR{0, 6, 9}, a2))))
+def v8m_kloop1(+has_al: Bool, +lbl: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  a0 = x64_emit(XXmmLoad{52, 6, 0}, x64_emit(XLabel{lbl}, acc))
+  a1 = x64_emit_if(has_al, XXmmRR{v4_vex_op(13, 2), 4, 4}, a0)
+  a2 = v8m_fma1(7, 0, 0, a1)
+  x64_emit(XJcc{5, lbl},
+    x64_emit(XAluRI{1, 1, 1}, x64_emit(XAluRR{0, 7, 10}, x64_emit(XAluRR{0, 6, 9}, a2))))
+def v8m_tst_fl(+mask: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  x64_emit(XAluRI{5, 0, mask}, x64_emit(XMovRR{0, 12}, acc))
+def x64_emit_v8m_kern() -> X64Fn:
+  a0 = x64_emit(XMovRR{14, 6}, x64_emit(XLoad{15, 7, 0},
+    x64_emit(XSubRsp{120}, x64_emit(XPush{15}, x64_emit(XPush{14},
+    x64_emit(XPush{13}, x64_emit(XPush{12}, x64_emit(XPush{3},
+    x64_emit(XMovRR{5, 4}, x64_emit(XPush{5}, Nil{}))))))))))
+  a1 = x64_emit(XStore{4, 16, 0}, x64_emit(XJcc{14, 90}, x64_emit(XTestRR{0, 0}, x64_emit(XLoad{0, 14, 16},
+    x64_emit(XStore{4, 8, 0}, x64_emit(XJcc{14, 90}, x64_emit(XTestRR{0, 0},
+    x64_emit(XAluRI{5, 0, 4294967288}, x64_emit(XLoad{0, 14, 0}, a0)))))))))
+  a2 = v8m_dec_arr(88, False{}, 2, 56, 64,
+    v8m_dec_arr(80, False{}, 1, 40, 48, v8m_dec_arr(72, True{}, 0, 24, 32, a1)))
+  a3 = x64_emit(XStore{4, 72, 0},
+    x64_emit(XAluRR{0, 0, 2}, x64_emit(XLoad{2, 4, 24}, x64_emit(XShift{8, 0, 3, False{}},
+    x64_emit(XMovRR{0, 8},
+    x64_emit(XJcc{7, 90}, x64_emit(XCmpRR{9, 2}, x64_emit(XLoad{2, 4, 32},
+    x64_emit(XAluRI{1, 9, 1}, x64_emit(XAluRR{0, 9, 0}, x64_emit(XLoad{0, 4, 8},
+    x64_emit(XMovRR{9, 8}, x64_emit(XAluRR{0, 8, 0}, x64_emit(XLoad{0, 14, 8},
+    x64_emit(XLoad{8, 14, 32}, a2)))))))))))))))
+  a4 = x64_emit(XLabel{3},
+    x64_emit(XJcc{3, 90}, x64_emit(XCmpRR{11, 8}, x64_emit(XJcc{2, 3}, x64_emit(XCmpRR{9, 10},
+    x64_emit(XJcc{5, 3}, x64_emit(XCmpRR{0, 2}, x64_emit(XLoad{2, 4, 40}, x64_emit(XLoad{0, 4, 24},
+    x64_emit(XStore{4, 88, 0}, x64_emit(XShift{8, 0, 0, True{}}, x64_emit(XMovRI32{0, 8},
+    x64_emit(XStore{4, 80, 0}, x64_emit(XAluRR{0, 0, 2}, x64_emit(XLoad{2, 4, 40},
+    x64_emit(XShift{8, 0, 3, False{}}, x64_emit(XMovRR{0, 10},
+    x64_emit(XJcc{7, 90}, x64_emit(XCmpRR{11, 2}, x64_emit(XLoad{2, 4, 48},
+    x64_emit(XAluRR{0, 11, 2}, x64_emit(XShift{8, 11, 0, True{}},
+    x64_emit(XAluRI{1, 11, 1}, x64_emit(XAluRR{0, 11, 0}, x64_emit(XLoad{0, 4, 16},
+    x64_emit(XMovRR{11, 0}, x64_emit(XAluRR{0, 10, 2}, x64_emit(XShift{8, 10, 0, True{}},
+    x64_emit(XMovRR{10, 0}, x64_emit(XLoad{0, 14, 24}, x64_emit(XLoad{2, 14, 40},
+    x64_emit(XLoad{1, 14, 48}, a3))))))))))))))))))))))))))))))))
+  a5 = x64_emit(XLabel{4},
+    x64_emit(XJcc{3, 90}, x64_emit(XCmpRR{11, 8}, x64_emit(XJcc{2, 4}, x64_emit(XCmpRR{9, 10},
+    x64_emit(XJcc{5, 4}, x64_emit(XCmpRR{0, 2}, x64_emit(XLoad{2, 4, 56}, x64_emit(XLoad{0, 4, 24},
+    x64_emit(XStore{4, 104, 0}, x64_emit(XShift{8, 0, 0, True{}}, x64_emit(XMovRI32{0, 8},
+    x64_emit(XStore{4, 96, 0}, x64_emit(XAluRR{0, 0, 2}, x64_emit(XLoad{2, 4, 56},
+    x64_emit(XShift{8, 0, 3, False{}}, x64_emit(XMovRR{0, 10},
+    x64_emit(XJcc{7, 90}, x64_emit(XCmpRR{11, 2}, x64_emit(XLoad{2, 4, 64},
+    x64_emit(XAluRI{1, 11, 1}, x64_emit(XAluRR{0, 11, 0}, x64_emit(XLoad{0, 4, 8},
+    x64_emit(XAluRR{0, 11, 2}, x64_emit(XShift{8, 11, 0, True{}},
+    x64_emit(XAluRI{1, 11, 1}, x64_emit(XAluRR{0, 11, 0}, x64_emit(XLoad{0, 4, 16},
+    x64_emit(XMovRR{11, 0}, x64_emit(XAluRR{0, 10, 2}, x64_emit(XShift{8, 10, 0, True{}},
+    x64_emit(XMovRR{10, 0}, x64_emit(XLoad{0, 14, 24}, x64_emit(XLoad{2, 14, 8},
+    x64_emit(XLoad{1, 14, 56}, a4)))))))))))))))))))))))))))))))))))
+  a6 = x64_emit(XLoad{10, 4, 104}, x64_emit(XLoad{9, 4, 88},
+    x64_emit(XLoad{13, 4, 96}, x64_emit(XLoad{11, 4, 80}, x64_emit(XLoad{3, 4, 72},
+    x64_emit(XLoad{8, 4, 8}, x64_emit(XLoad{12, 14, 64},
+    x64_emit(XXmmRR{v4_vex_op(15, 6), 15, 15},
+    x64_emit(XXmmLoad{62, 14, 112}, x64_emit(XXmmLoad{61, 14, 104}, x64_emit(XXmmLoad{60, 14, 96}, a5)))))))))))
+  a7 = x64_emit(XJcc{12, 30}, x64_emit(XCmpRI{8, 32}, a6))
+  a8 = x64_emit(XLabel{12},
+    x64_emit(XXmmRR{v4_vex_op(12, 2), 3, 3}, x64_emit(XXmmRR{v4_vex_op(12, 2), 2, 2},
+    x64_emit(XXmmRR{v4_vex_op(12, 2), 1, 1}, x64_emit(XXmmRR{v4_vex_op(12, 2), 0, 0},
+    x64_emit(XJcc{4, 12}, v8m_tst_fl(2,
+    v8m_ld_s8(3, 192, 3, v8m_ld_s8(3, 128, 2, v8m_ld_s8(3, 64, 1, v8m_ld_s8(3, 0, 0,
+    x64_emit(XLabel{11},
+    x64_emit(XJmp{12},
+    x64_emit(XXmmRR{v4_vex_op(0, 7), 3, 12}, x64_emit(XXmmRR{v4_vex_op(0, 7), 2, 12},
+    x64_emit(XXmmRR{v4_vex_op(0, 7), 1, 12}, x64_emit(XXmmRR{v4_vex_op(0, 7), 0, 12},
+    x64_emit(XJcc{5, 11}, v8m_tst_fl(1, x64_emit(XLabel{10}, a7))))))))))))))))))))
+  a9 = x64_emit(XLabel{15},
+    v8m_kloop4(True{}, 14, x64_emit(XJmp{15}, v8m_kloop4(False{}, 13,
+    x64_emit(XJcc{5, 14}, v8m_tst_fl(4,
+    x64_emit(XLoad{1, 4, 16}, x64_emit(XMovRR{7, 13}, x64_emit(XMovRR{6, 11}, a8)))))))))
+  a10 = x64_emit(XJcc{13, 10}, x64_emit(XCmpRI{8, 32},
+    x64_emit(XAluRI{1, 8, 32}, x64_emit(XAluRI{0, 13, 256}, x64_emit(XAluRI{0, 3, 256},
+    v8m_st_s8(3, 192, 3, v8m_st_s8(3, 128, 2, v8m_st_s8(3, 64, 1, v8m_st_s8(3, 0, 0,
+    x64_emit(XLabel{16},
+    x64_emit(XXmmRR{v4_vex_op(14, 2), 3, 3}, x64_emit(XXmmRR{v4_vex_op(14, 2), 2, 2},
+    x64_emit(XXmmRR{v4_vex_op(14, 2), 1, 1}, x64_emit(XXmmRR{v4_vex_op(14, 2), 0, 0},
+    x64_emit(XJcc{4, 16}, v8m_tst_fl(8, a9))))))))))))))))
+  a11 = x64_emit(XJcc{12, 50}, x64_emit(XCmpRI{8, 8}, x64_emit(XLabel{30}, a10)))
+  a12 = x64_emit(XLabel{32},
+    x64_emit(XXmmRR{v4_vex_op(12, 2), 0, 0},
+    x64_emit(XJcc{4, 32}, v8m_tst_fl(2,
+    v8m_ld_s8(3, 0, 0,
+    x64_emit(XLabel{31},
+    x64_emit(XJmp{32},
+    x64_emit(XXmmRR{v4_vex_op(0, 7), 0, 12},
+    x64_emit(XJcc{5, 31}, v8m_tst_fl(1, x64_emit(XLabel{33}, a11)))))))))))
+  a13 = x64_emit(XLabel{36},
+    v8m_kloop1(True{}, 35, x64_emit(XJmp{36}, v8m_kloop1(False{}, 34,
+    x64_emit(XJcc{5, 35}, v8m_tst_fl(4,
+    x64_emit(XLoad{1, 4, 16}, x64_emit(XMovRR{7, 13}, x64_emit(XMovRR{6, 11}, a12)))))))))
+  a14 = x64_emit(XJcc{13, 33}, x64_emit(XCmpRI{8, 8},
+    x64_emit(XAluRI{1, 8, 8}, x64_emit(XAluRI{0, 13, 64}, x64_emit(XAluRI{0, 3, 64},
+    v8m_st_s8(3, 0, 0,
+    x64_emit(XLabel{37},
+    x64_emit(XXmmRR{v4_vex_op(14, 2), 0, 0}, x64_emit(XJcc{4, 37}, v8m_tst_fl(8, a13))))))))))
+  a15 = x64_emit(XRet{}, x64_emit(XPop{5}, x64_emit(XPop{3}, x64_emit(XPop{12}, x64_emit(XPop{13},
+    x64_emit(XPop{14}, x64_emit(XPop{15}, x64_emit(XAddRsp{120}, x64_emit(XLabel{91},
+    x64_emit(XAluRR{7, 0, 0}, x64_emit(XLabel{90},
+    x64_emit(XJmp{91}, x64_emit(XMovRI32{0, 1}, x64_emit(XXmmRR{14, 0, 0}, x64_emit(XLabel{50}, a14)))))))))))))))
+  X64Fn{"$v8m_kern", False{}, b5k_list_rev(X64Inst, a15)}
+def x64_codegen_o2_v8m(+vm: RaVec<U32>, +fm1: RaVec<String>, +heap_off: U32, +acc1: List<&2, X64Fn>,
+  +fns2: List<&2, IrFn>, +hit: Bool) -> List<&2, X64Fn>:
+  +fm2 = Bool.pick(RaVec<String>, hit, ra_vec_set(String, 9n, 262143, "$v8m_kern", fm1), fm1)
+  +acc2 = Bool.pick(List<&2, X64Fn>, hit, Con{x64_emit_v8m_kern(), acc1}, acc1)
+  b5k_list_rev(X64Fn, x64_lower_all(True{}, True{}, vm, fm2, heap_off, x64_scan_ret2(True{}, fns2), fns2, acc2))
+def x64_codegen_o2_fin(fns: List<&2, IrFn>, heap_off: U32, sc: V4Scan) -> List<&2, X64Fn>:
   V4Scan{vm, fm1, acc1} = sc
   +fns1 = v8r_inl_pass(v8r_splice_all(fns, V8SpRes{Nil{}, InlBank{UM0{}, RVEmpty{}}, False{}}))
-  b5k_list_rev(X64Fn, x64_lower_all(True{}, True{}, vm, fm1, heap_off, x64_scan_ret2(True{}, fns1), fns1, acc1))
-def v8a_load_s8(+in_loc: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  +km = v8m_scan_kfns(fns1, RVEmpty{})
+  ra_un_pair(List<&2, IrFn>, Bool, List<&2, X64Fn>, v8m_splice_all(km, fns1, Nil{}, False{}),
+    fns2 => hit => x64_codegen_o2_v8m(vm, fm1, heap_off, acc1, fns2, hit))
+def v8a_ptr_reg(+k: U32) -> U32:
+  Bool.pick(U32, U32.is_zero(k), 6,
+    Bool.pick(U32, U32.is_eq(k, 1), 8,
+    Bool.pick(U32, U32.is_eq(k, 2), 9,
+    Bool.pick(U32, U32.is_eq(k, 3), 10, Bool.pick(U32, U32.is_eq(k, 4), 11, 1)))))
+def v8a_load_ptrs(lds: List<&2, V8ALd>, +k: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  match lds:
+    case Nil{}: acc
+    case Con{_, t}:
+      v8a_load_ptrs(t, U32.add(k, 1), x64_emit(XLoad{v8a_ptr_reg(k), 1, U32.add(32, U32.mul(k, 8))}, acc))
+def v8a_load_s8_reg(+preg: U32, +in_loc: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
   +dx = v4_reg(in_loc, 0)
   v4_st_dst(in_loc, dx,
     x64_emit(XXmmRR{v4_vex_op(0, 13), dx, 1},
-    x64_emit(XXmmLoad{33, 6, 32}, x64_emit(XXmmLoad{32, 6, 0}, acc))))
+    x64_emit(XXmmLoad{33, preg, 32}, x64_emit(XXmmLoad{32, preg, 0}, acc))))
+def v8a_load_all(+rm: RaVec<U32>, +vd: Nat, lds: List<&2, V8ALd>, +k: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  match lds:
+    case Nil{}: acc
+    case Con{V8ALd{_, _, _, dv}, t}:
+      v8a_load_all(rm, vd, t, U32.add(k, 1), v8a_load_s8_reg(v8a_ptr_reg(k), ra_vec_get(U32, vd, 0, dv, rm), acc))
+def v8a_adv_ptrs(lds: List<&2, V8ALd>, +k: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  match lds:
+    case Nil{}: acc
+    case Con{_, t}: v8a_adv_ptrs(t, U32.add(k, 1), x64_emit(XAluRI{0, v8a_ptr_reg(k), 64}, acc))
+def v8a_dummy_defs(lds: List<&2, V8ALd>, fops: List<&2, IrOp>) -> List<&2, IrOp>:
+  match lds:
+    case Nil{}: fops
+    case Con{V8ALd{_, _, _, dv}, t}: Con{IFlt{dv, 0}, v8a_dummy_defs(t, fops)}
 def v8a_store_s8(+out_loc: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
   +ox = v4_reg(out_loc, 0)
   a1 = x64_emit(XXmmStore{2, 0, 48},
     x64_emit(XXmmRR{v4_vex_op(ox, 10), 0, 1},
     x64_emit(XXmmRR{v4_vex_op(1, 6), 1, 1}, v4_ld_sp(out_loc, 0, acc))))
   x64_emit(XXmmStore{2, 32, 49}, x64_emit(XXmmRR{v4_vex_op(ox, 11), 1, 1}, v4_ld_sp(out_loc, 0, a1)))
+def v8a_avx_fn(sym: String, frame: U32, body: List<&2, X64Inst> -> List<&2, X64Inst>) -> X64Fn:
+  a0 = x64_emit(XAluRI{5, 4, 4294967264},
+    x64_emit(XSubRsp{frame}, x64_emit(XPush{11}, x64_emit(XPush{10},
+    x64_emit(XPush{9}, x64_emit(XPush{8}, x64_emit(XMovRR{5, 4}, x64_emit(XPush{5}, Nil{}))))))))
+  a1 = x64_emit(XRet{}, x64_emit(XPop{5}, x64_emit(XPop{8}, x64_emit(XPop{9},
+    x64_emit(XPop{10}, x64_emit(XPop{11}, x64_emit(XSubRsp{32}, x64_emit(XMovRR{4, 5}, body(a0)))))))))
+  X64Fn{sym, False{}, b5k_list_rev(X64Inst, a1)}
 def x64_emit_v8a_fn(va: V8Arr) -> X64Fn:
-  V8Arr{_, +fid, +name, +ar, nregs, _, _, +in_v, _, +out_v, +invs, +fops} = va
+  V8Arr{_, +fid, +name, +ar, nregs, _, _, _, +lds, _, _, _, +out_v, +invs, +fops} = va
   v4_un_ra(X64Fn,
     b5k_regalloc_v4(IrFn{fid, name, ar, nregs, False{}, False{}, False{},
-      Con{IrBlock{0, Con{IFlt{in_v, 0}, fops}, TTailCall{fid, Con{0, Con{out_v, invs}}}}, Nil{}}}),
+      Con{IrBlock{0, v8a_dummy_defs(lds, fops), TTailCall{fid, Con{0, Con{out_v, invs}}}}, Nil{}}}),
     rm_ => vd_ => sc_ => (+rm = rm_;
       +vd = vd_;
       +sc = sc_;
       +frame = x64_align16(U32.add(64, U32.mul(sc, 32)));
-      +in_loc = ra_vec_get(U32, vd, 0, in_v, rm);
       +out_loc = ra_vec_get(U32, vd, 0, out_v, rm);
-      v4_avx_fn(String.append("$v8a.", x64_fn_sym(name)), frame, a0 => a1 = v8_emit_invs(1, 0, rm, vd, invs, 0, a0);
-        a2 = v8a_load_s8(in_loc, x64_emit(XLabel{1}, a1));
+      v8a_avx_fn(String.append("$v8a.", x64_fn_sym(name)), frame,
+        a0 => a1 = v8a_load_ptrs(lds, 0, v8_emit_invs(1, 0, rm, vd, invs, 0, a0));
+        a2 = v8a_load_all(rm, vd, lds, 0, x64_emit(XLabel{1}, a1));
         a3 = v8a_store_s8(out_loc, v4_emit_ops(rm, vd, fops, a2));
         x64_emit(XXmmRR{14, 0, 0},
           x64_emit(XJcc{5, 1},
-          x64_emit(XAluRI{1, 7, 1}, x64_emit(XAluRI{0, 2, 64}, x64_emit(XAluRI{0, 6, 64}, a3))))))))
+          x64_emit(XAluRI{1, 7, 1}, x64_emit(XAluRI{0, 2, 64}, v8a_adv_ptrs(lds, 0, a3))))))))
 def v8a_match_fn_d(+fid: U32, +name: String, +ar: U32, +nregs: U32, +vd: Nat, +blks: List<&2, IrBlock>,
   ds: X64DefSt) -> V8Arr:
   X64DefSt{c31, _, _, stc, harr, _} = ds
-  low_if(V8Arr, Bool.and(stc, harr), _ => v8a_match_b0(fid, name, ar, nregs, vd, c31, blks), _ => v8a_no())
+  low_if(V8Arr, Bool.and(stc, harr), _ => v8a_match_any(fid, name, ar, nregs, vd, c31, blks), _ => v8a_no())
 def v8a_match_fn(f: IrFn) -> V8Arr:
   match f:
     case IrFn{+fid, +name, +ar, +nregs, _, False{}, False{}, +blks0}:
@@ -5685,8 +7099,9 @@ def v8a_match_fn(f: IrFn) -> V8Arr:
     case _: v8a_no()
 def v8a_scan_one(va: V8Arr, st: V4Scan) -> V4Scan:
   match va st:
-    case V8Arr{True{}, fid, name, ar, nregs, ip, ap, av, op, ov, invs, fops} V4Scan{vm, fm, acc}:
-      V4Scan{vm, fm, Con{x64_emit_v8a_fn(V8Arr{True{}, fid, name, ar, nregs, ip, ap, av, op, ov, invs, fops}), acc}}
+    case V8Arr{True{}, fid, name, ar, nregs, hid, rv, ip, lds, op, obp, oof, ov, invs, fops} V4Scan{vm, fm, acc}:
+      V4Scan{vm, fm,
+        Con{x64_emit_v8a_fn(V8Arr{True{}, fid, name, ar, nregs, hid, rv, ip, lds, op, obp, oof, ov, invs, fops}), acc}}
     case _ _: st
 def v8_scan_fns(fns: List<&2, IrFn>, st: V4Scan) -> V4Scan:
   opt_foldl0(~IrFn, ~V4Scan,

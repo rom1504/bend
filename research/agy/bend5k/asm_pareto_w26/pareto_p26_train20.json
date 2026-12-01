@@ -1,0 +1,4382 @@
+{
+  "meta": {
+    "generated_at": "2026-12-01T07:33:33.428689+00:00",
+    "compiler": "/home/ai/bend2_agy/selfhost/build/agy/bend5k/bend5k_o2",
+    "runtime": "/home/ai/bend2_agy/selfhost/build/agy/unified/runtime-agy.o",
+    "cpu_pin": "1",
+    "runs": 3,
+    "elapsed_s": 59.3
+  },
+  "summary": {
+    "families_total": 20,
+    "programs_ok": 20,
+    "programs_skipped": 0,
+    "family_geomean_vs_c_o2": 1.9601,
+    "family_geomean_vs_c_o3": 2.179,
+    "total_log_gap": 15.6099,
+    "total_ms_gap": 364.73,
+    "pareto_ranked_buckets": [
+      {
+        "bucket": "ISEL_ADDR_BRANCH",
+        "log_gap_weight": 12.1827,
+        "log_gap_share_pct": 78.04,
+        "ms_gap_weight": 280.43,
+        "ms_gap_share_pct": 76.89,
+        "families_affected_ge10pct": 19,
+        "families_dominant": 19
+      },
+      {
+        "bucket": "SPILL_TRAFFIC",
+        "log_gap_weight": 1.9064,
+        "log_gap_share_pct": 12.21,
+        "ms_gap_weight": 45.48,
+        "ms_gap_share_pct": 12.47,
+        "families_affected_ge10pct": 11,
+        "families_dominant": 0
+      },
+      {
+        "bucket": "ARRAY_GUARD_DECODE",
+        "log_gap_weight": 0.5522,
+        "log_gap_share_pct": 3.54,
+        "ms_gap_weight": 15.3,
+        "ms_gap_share_pct": 4.19,
+        "families_affected_ge10pct": 1,
+        "families_dominant": 0
+      },
+      {
+        "bucket": "SCALAR_VS_SIMD",
+        "log_gap_weight": 0.4341,
+        "log_gap_share_pct": 2.78,
+        "ms_gap_weight": 8.45,
+        "ms_gap_share_pct": 2.32,
+        "families_affected_ge10pct": 2,
+        "families_dominant": 0
+      },
+      {
+        "bucket": "CALL_PROLOGUE",
+        "log_gap_weight": 0.3303,
+        "log_gap_share_pct": 2.12,
+        "ms_gap_weight": 9.64,
+        "ms_gap_share_pct": 2.64,
+        "families_affected_ge10pct": 1,
+        "families_dominant": 0
+      },
+      {
+        "bucket": "RT_ALLOC_RC",
+        "log_gap_weight": 0.2041,
+        "log_gap_share_pct": 1.31,
+        "ms_gap_weight": 5.43,
+        "ms_gap_share_pct": 1.49,
+        "families_affected_ge10pct": 0,
+        "families_dominant": 0
+      }
+    ],
+    "lang_abi_tax_summary": {
+      "families_with_tax": 8,
+      "families_total": 20,
+      "log_gap_in_taxed_families_pct": 50.11
+    },
+    "simd_gap_families": 2,
+    "suite_summary": {
+      "external_c_train_w25": {
+        "families": 20,
+        "geomean_vs_c_o2": 1.9601,
+        "geomean_vs_c_o3": 2.179,
+        "beating_o2": 1,
+        "beating_o3": 1
+      }
+    },
+    "family_summaries": [
+      {
+        "family": "external_c_train_w25_s4_embench_sglib_hash",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 72.55,
+        "c_o2_ms": 10.99,
+        "c_o3_ms": 10.7,
+        "ratio_vs_c_o2": 6.6015,
+        "ratio_vs_c_o3": 6.7804,
+        "log_gap": 1.914,
+        "ms_gap": 61.85,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.1418,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8582
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "in_place_ptr_mutation"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s5_lz4_block",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 80.46,
+        "c_o2_ms": 15.29,
+        "c_o3_ms": 12.6,
+        "ratio_vs_c_o2": 5.2623,
+        "ratio_vs_c_o3": 6.3857,
+        "log_gap": 1.8541,
+        "ms_gap": 67.86,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.04,
+          "CALL_PROLOGUE": 0.0433,
+          "SPILL_TRAFFIC": 0.1067,
+          "ARRAY_GUARD_DECODE": 0.03,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.78
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "byte_array_u8",
+            "i64_u64"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s2_polybench_2mm",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 20.29,
+        "c_o2_ms": 13.33,
+        "c_o3_ms": 5.65,
+        "ratio_vs_c_o2": 1.5221,
+        "ratio_vs_c_o3": 3.5912,
+        "log_gap": 1.2785,
+        "ms_gap": 14.64,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0087,
+          "CALL_PROLOGUE": 0.0043,
+          "SPILL_TRAFFIC": 0.0913,
+          "ARRAY_GUARD_DECODE": 0.0174,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8783
+        },
+        "c_o3_simd_frac": 0.1942,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s3_embench_sglib_qsort",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 53.23,
+        "c_o2_ms": 15.43,
+        "c_o3_ms": 15.35,
+        "ratio_vs_c_o2": 3.4498,
+        "ratio_vs_c_o3": 3.4678,
+        "log_gap": 1.2435,
+        "ms_gap": 37.88,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0163,
+          "CALL_PROLOGUE": 0.1033,
+          "SPILL_TRAFFIC": 0.0435,
+          "ARRAY_GUARD_DECODE": 0.212,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.625
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "in_place_ptr_mutation"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s2_polybench_fdtd2d",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 34.2,
+        "c_o2_ms": 13.06,
+        "c_o3_ms": 10.06,
+        "ratio_vs_c_o2": 2.6187,
+        "ratio_vs_c_o3": 3.3996,
+        "log_gap": 1.2237,
+        "ms_gap": 24.14,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0044,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.1184,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8772
+        },
+        "c_o3_simd_frac": 0.043,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s5_embench_qrduino_rs",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 23.58,
+        "c_o2_ms": 8.04,
+        "c_o3_ms": 7.9,
+        "ratio_vs_c_o2": 2.9328,
+        "ratio_vs_c_o3": 2.9848,
+        "log_gap": 1.0935,
+        "ms_gap": 15.68,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0094,
+          "CALL_PROLOGUE": 0.0047,
+          "SPILL_TRAFFIC": 0.1745,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8113
+        },
+        "c_o3_simd_frac": 0.0054,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "byte_array_u8"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s3_polybench_syr2k",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 21.56,
+        "c_o2_ms": 9.25,
+        "c_o3_ms": 8.57,
+        "ratio_vs_c_o2": 2.3308,
+        "ratio_vs_c_o3": 2.5158,
+        "log_gap": 0.9226,
+        "ms_gap": 12.99,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.017,
+          "CALL_PROLOGUE": 0.0043,
+          "SPILL_TRAFFIC": 0.1787,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s3_embench_ud",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 27.64,
+        "c_o2_ms": 14.35,
+        "c_o3_ms": 12.44,
+        "ratio_vs_c_o2": 1.9261,
+        "ratio_vs_c_o3": 2.2219,
+        "log_gap": 0.7984,
+        "ms_gap": 15.2,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0113,
+          "CALL_PROLOGUE": 0.0377,
+          "SPILL_TRAFFIC": 0.2038,
+          "ARRAY_GUARD_DECODE": 0.0566,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.6906
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s1_crypto_blowfish",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 29.72,
+        "c_o2_ms": 14.76,
+        "c_o3_ms": 13.62,
+        "ratio_vs_c_o2": 2.0136,
+        "ratio_vs_c_o3": 2.1821,
+        "log_gap": 0.7803,
+        "ms_gap": 16.1,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.125,
+          "ARRAY_GUARD_DECODE": 0.0156,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8594
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s2_polybench_mvt",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 19.57,
+        "c_o2_ms": 16.56,
+        "c_o3_ms": 9.28,
+        "ratio_vs_c_o2": 1.1818,
+        "ratio_vs_c_o3": 2.1088,
+        "log_gap": 0.7461,
+        "ms_gap": 10.29,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0188,
+          "CALL_PROLOGUE": 0.0047,
+          "SPILL_TRAFFIC": 0.0047,
+          "ARRAY_GUARD_DECODE": 0.0094,
+          "SCALAR_VS_SIMD": 0.417,
+          "ISEL_ADDR_BRANCH": 0.5454
+        },
+        "c_o3_simd_frac": 0.4333,
+        "simd_gap_flag": true,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s1_embench_aha_mont64",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 12.62,
+        "c_o2_ms": 7.21,
+        "c_o3_ms": 7.08,
+        "ratio_vs_c_o2": 1.7503,
+        "ratio_vs_c_o3": 1.7825,
+        "log_gap": 0.578,
+        "ms_gap": 5.54,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.0773,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9227
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "i64_u64"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s4_embench_sglib_heap",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 49.81,
+        "c_o2_ms": 24.21,
+        "c_o3_ms": 29.12,
+        "ratio_vs_c_o2": 2.0574,
+        "ratio_vs_c_o3": 1.7105,
+        "log_gap": 0.5368,
+        "ms_gap": 20.69,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0029,
+          "CALL_PROLOGUE": 0.02,
+          "SPILL_TRAFFIC": 0.2571,
+          "ARRAY_GUARD_DECODE": 0.0657,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.6543
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "in_place_ptr_mutation"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s2_polybench_lu",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 17.68,
+        "c_o2_ms": 9.9,
+        "c_o3_ms": 10.46,
+        "ratio_vs_c_o2": 1.7859,
+        "ratio_vs_c_o3": 1.6902,
+        "log_gap": 0.5248,
+        "ms_gap": 7.22,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0053,
+          "CALL_PROLOGUE": 0.0105,
+          "SPILL_TRAFFIC": 0.0263,
+          "ARRAY_GUARD_DECODE": 0.0368,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9211
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s1_crypto_sha1",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 42.84,
+        "c_o2_ms": 24.59,
+        "c_o3_ms": 26.15,
+        "ratio_vs_c_o2": 1.7422,
+        "ratio_vs_c_o3": 1.6382,
+        "log_gap": 0.4936,
+        "ms_gap": 16.69,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0251,
+          "CALL_PROLOGUE": 0.0287,
+          "SPILL_TRAFFIC": 0.1434,
+          "ARRAY_GUARD_DECODE": 0.043,
+          "SCALAR_VS_SIMD": 0.2492,
+          "ISEL_ADDR_BRANCH": 0.5107
+        },
+        "c_o3_simd_frac": 0.3279,
+        "simd_gap_flag": true,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s5_crypto_md5",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 35.58,
+        "c_o2_ms": 26.49,
+        "c_o3_ms": 22.56,
+        "ratio_vs_c_o2": 1.3431,
+        "ratio_vs_c_o3": 1.5771,
+        "log_gap": 0.4556,
+        "ms_gap": 13.02,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0215,
+          "CALL_PROLOGUE": 0.0472,
+          "SPILL_TRAFFIC": 0.0944,
+          "ARRAY_GUARD_DECODE": 0.0558,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.7811
+        },
+        "c_o3_simd_frac": 0.0638,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s4_embench_sglib_queue",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 20.05,
+        "c_o2_ms": 14.08,
+        "c_o3_ms": 13.88,
+        "ratio_vs_c_o2": 1.424,
+        "ratio_vs_c_o3": 1.4445,
+        "log_gap": 0.3678,
+        "ms_gap": 6.17,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.014,
+          "CALL_PROLOGUE": 0.0047,
+          "SPILL_TRAFFIC": 0.2372,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.7442
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "in_place_ptr_mutation"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s3_polybench_trmm",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 15.56,
+        "c_o2_ms": 11.25,
+        "c_o3_ms": 11.01,
+        "ratio_vs_c_o2": 1.3831,
+        "ratio_vs_c_o3": 1.4133,
+        "log_gap": 0.3459,
+        "ms_gap": 4.55,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0147,
+          "CALL_PROLOGUE": 0.0245,
+          "SPILL_TRAFFIC": 0.049,
+          "ARRAY_GUARD_DECODE": 0.098,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8137
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s5_embench_depthconv",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 22.85,
+        "c_o2_ms": 18.46,
+        "c_o3_ms": 18.08,
+        "ratio_vs_c_o2": 1.2378,
+        "ratio_vs_c_o3": 1.2638,
+        "log_gap": 0.2341,
+        "ms_gap": 4.77,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.027,
+          "CALL_PROLOGUE": 0.0432,
+          "SPILL_TRAFFIC": 0.3027,
+          "ARRAY_GUARD_DECODE": 0.0432,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.5838
+        },
+        "c_o3_simd_frac": 0.0045,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": true,
+          "reasons": [
+            "byte_array_u8",
+            "i64_u64"
+          ]
+        }
+      },
+      {
+        "family": "external_c_train_w25_s4_crypto_md2",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 48.13,
+        "c_o2_ms": 36.13,
+        "c_o3_ms": 38.68,
+        "ratio_vs_c_o2": 1.3321,
+        "ratio_vs_c_o3": 1.2443,
+        "log_gap": 0.2186,
+        "ms_gap": 9.45,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0051,
+          "CALL_PROLOGUE": 0.0051,
+          "SPILL_TRAFFIC": 0.0765,
+          "ARRAY_GUARD_DECODE": 0.0051,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9082
+        },
+        "c_o3_simd_frac": 0.004,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      },
+      {
+        "family": "external_c_train_w25_s1_crypto_arcfour",
+        "suite": "external_c_train_w25",
+        "configs": 1,
+        "bend_ms": 13.24,
+        "c_o2_ms": 13.82,
+        "c_o3_ms": 13.68,
+        "ratio_vs_c_o2": 0.958,
+        "ratio_vs_c_o3": 0.9678,
+        "log_gap": 0.0,
+        "ms_gap": 0.0,
+        "dominant_bucket": "ISEL_ADDR_BRANCH",
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0049,
+          "SPILL_TRAFFIC": 0.0098,
+          "ARRAY_GUARD_DECODE": 0.0049,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9804
+        },
+        "c_o3_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "lang_abi_tax": {
+          "has_tax": false,
+          "reasons": []
+        }
+      }
+    ]
+  },
+  "programs": [
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s1_crypto_arcfour",
+      "config": "std",
+      "id": "external_c_train_w25/s1_crypto_arcfour",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s1_crypto_arcfour.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/arcfour.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s1_crypto_arcfour.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/arcfour.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "2810715750",
+      "bend_ms": 13.24,
+      "c_o2_ms": 13.82,
+      "c_o3_ms": 13.68,
+      "raw_bend_ms": [
+        13.57,
+        13.24,
+        12.96
+      ],
+      "raw_c_o2_ms": [
+        13.74,
+        13.82,
+        13.88
+      ],
+      "raw_c_o3_ms": [
+        13.65,
+        13.93,
+        13.68
+      ],
+      "ratio_vs_c_o2": 0.958,
+      "ratio_vs_c_o3": 0.9678,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 204,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 204,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 2.0,
+          "ARRAY_GUARD_DECODE": 1.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 200.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0049,
+          "SPILL_TRAFFIC": 0.0098,
+          "ARRAY_GUARD_DECODE": 0.0049,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9804
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.prga_loop",
+            "samples": 168,
+            "pct": 82.4
+          },
+          {
+            "fn": "$direct.ksa_loop",
+            "samples": 30,
+            "pct": 14.7
+          },
+          {
+            "fn": "$direct.init_state",
+            "samples": 5,
+            "pct": 2.5
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x45d37",
+            "fn": "$direct.prga_loop",
+            "samples": 66,
+            "insn": "mov    $0x1000193,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45d45",
+            "fn": "$direct.prga_loop",
+            "samples": 20,
+            "insn": "xor    %r15,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45d33",
+            "fn": "$direct.prga_loop",
+            "samples": 13,
+            "insn": "mov    (%r10,%r15,8),%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45d22",
+            "fn": "$direct.prga_loop",
+            "samples": 12,
+            "insn": "lea    (%r15,%r14,1),%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45cee",
+            "fn": "$direct.prga_loop",
+            "samples": 12,
+            "insn": "and    $0xff,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x445a4",
+            "fn": "$direct.ksa_loop",
+            "samples": 11,
+            "insn": "mov    %r8,%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45d00",
+            "fn": "$direct.prga_loop",
+            "samples": 10,
+            "insn": "mov    %rsi,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45d29",
+            "fn": "$direct.prga_loop",
+            "samples": 8,
+            "insn": "and    $0xff,%r14",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x445f0",
+            "fn": "$direct.ksa_loop",
+            "samples": 7,
+            "insn": "mov    %r8,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45d1b",
+            "fn": "$direct.prga_loop",
+            "samples": 7,
+            "insn": "lea    (%r10,%rdi,8),%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 180,
+        "ext_samples": 0,
+        "matched_samples": 180,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "arcfour_generate_stream",
+            "samples": 123,
+            "pct": 68.3
+          },
+          {
+            "fn": "main",
+            "samples": 34,
+            "pct": 18.9
+          },
+          {
+            "fn": "arcfour_key_setup",
+            "samples": 23,
+            "pct": 12.8
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s1_crypto_blowfish",
+      "config": "std",
+      "id": "external_c_train_w25/s1_crypto_blowfish",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s1_crypto_blowfish.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/blowfish.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s1_crypto_blowfish.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/blowfish.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "4081883311",
+      "bend_ms": 29.72,
+      "c_o2_ms": 14.76,
+      "c_o3_ms": 13.62,
+      "raw_bend_ms": [
+        30.29,
+        29.72,
+        22.38
+      ],
+      "raw_c_o2_ms": [
+        14.9,
+        14.71,
+        14.76
+      ],
+      "raw_c_o3_ms": [
+        13.53,
+        13.67,
+        13.62
+      ],
+      "ratio_vs_c_o2": 2.0136,
+      "ratio_vs_c_o3": 2.1821,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 192,
+        "ext_samples": 2,
+        "ext_breakdown": {
+          "libc.so.6": 1,
+          "ld-linux-x86-64.so.2": 1
+        },
+        "matched_samples": 192,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 24.0,
+          "ARRAY_GUARD_DECODE": 3.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 165.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.125,
+          "ARRAY_GUARD_DECODE": 0.0156,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8594
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.bf_enc_loop",
+            "samples": 95,
+            "pct": 49.5
+          },
+          {
+            "fn": "$direct.bf_dec_loop",
+            "samples": 90,
+            "pct": 46.9
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 7,
+            "pct": 3.6
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x771ac",
+            "fn": "$direct.bf_enc_loop",
+            "samples": 27,
+            "insn": "mov    $0x100,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x79e92",
+            "fn": "$direct.bf_dec_loop",
+            "samples": 17,
+            "insn": "mov    $0x100,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x79eb6",
+            "fn": "$direct.bf_dec_loop",
+            "samples": 7,
+            "insn": "mov    $0x200,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x77180",
+            "fn": "$direct.bf_enc_loop",
+            "samples": 7,
+            "insn": "mov    %rax,-0xa0(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x771bf",
+            "fn": "$direct.bf_enc_loop",
+            "samples": 7,
+            "insn": "lea    (%rsi,%rdi,1),%ebx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x79f04",
+            "fn": "$direct.bf_dec_loop",
+            "samples": 6,
+            "insn": "mov    %r12,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x79ed7",
+            "fn": "$direct.bf_dec_loop",
+            "samples": 6,
+            "insn": "mov    $0x300,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x79e6d",
+            "fn": "$direct.bf_dec_loop",
+            "samples": 6,
+            "insn": "mov    %r8,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x79ef7",
+            "fn": "$direct.bf_dec_loop",
+            "samples": 5,
+            "insn": "mov    (%rdi),%r13",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x77224",
+            "fn": "$direct.bf_enc_loop",
+            "samples": 5,
+            "insn": "mov    %rdi,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 210,
+        "ext_samples": 1,
+        "matched_samples": 210,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "blowfish_encrypt",
+            "samples": 104,
+            "pct": 49.5
+          },
+          {
+            "fn": "blowfish_decrypt",
+            "samples": 101,
+            "pct": 48.1
+          },
+          {
+            "fn": "main",
+            "samples": 5,
+            "pct": 2.4
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s1_crypto_sha1",
+      "config": "std",
+      "id": "external_c_train_w25/s1_crypto_sha1",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s1_crypto_sha1.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/sha1.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s1_crypto_sha1.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/sha1.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "2331763999",
+      "bend_ms": 42.84,
+      "c_o2_ms": 24.59,
+      "c_o3_ms": 26.15,
+      "raw_bend_ms": [
+        43.1,
+        42.84,
+        42.71
+      ],
+      "raw_c_o2_ms": [
+        24.59,
+        25.05,
+        23.85
+      ],
+      "raw_c_o3_ms": [
+        26.15,
+        26.05,
+        26.52
+      ],
+      "ratio_vs_c_o2": 1.7422,
+      "ratio_vs_c_o3": 1.6382,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 279,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 279,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": true,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 7.0,
+          "CALL_PROLOGUE": 8.0,
+          "SPILL_TRAFFIC": 40.0,
+          "ARRAY_GUARD_DECODE": 12.0,
+          "SCALAR_VS_SIMD": 69.51,
+          "ISEL_ADDR_BRANCH": 142.49
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0251,
+          "CALL_PROLOGUE": 0.0287,
+          "SPILL_TRAFFIC": 0.1434,
+          "ARRAY_GUARD_DECODE": 0.043,
+          "SCALAR_VS_SIMD": 0.2492,
+          "ISEL_ADDR_BRANCH": 0.5107
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.sha1_loop",
+            "samples": 128,
+            "pct": 45.9
+          },
+          {
+            "fn": "$direct.expand_w",
+            "samples": 98,
+            "pct": 35.1
+          },
+          {
+            "fn": "$direct.load_w16",
+            "samples": 25,
+            "pct": 9.0
+          },
+          {
+            "fn": "$direct.hash_blocks",
+            "samples": 19,
+            "pct": 6.8
+          },
+          {
+            "fn": "p111_rt_keep",
+            "samples": 4,
+            "pct": 1.4
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 3,
+            "pct": 1.1
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x4608f",
+            "fn": "$direct.expand_w",
+            "samples": 17,
+            "insn": "lea    -0x8(%r8),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4609d",
+            "fn": "$direct.expand_w",
+            "samples": 13,
+            "insn": "lea    -0xe(%r8),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46081",
+            "fn": "$direct.expand_w",
+            "samples": 11,
+            "insn": "lea    -0x3(%r8),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47368",
+            "fn": "$direct.sha1_loop",
+            "samples": 10,
+            "insn": "test   %r12,%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x473be",
+            "fn": "$direct.sha1_loop",
+            "samples": 10,
+            "insn": "mov    -0x78(%rbp),%rdi",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x473c8",
+            "fn": "$direct.sha1_loop",
+            "samples": 10,
+            "insn": "mov    %r14,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x460c5",
+            "fn": "$direct.expand_w",
+            "samples": 10,
+            "insn": "xor    %rdi,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x473f6",
+            "fn": "$direct.sha1_loop",
+            "samples": 10,
+            "insn": "mov    %rdi,%rax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x460b9",
+            "fn": "$direct.expand_w",
+            "samples": 9,
+            "insn": "mov    %r14,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x460cd",
+            "fn": "$direct.expand_w",
+            "samples": 9,
+            "insn": "mov    %r8,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 244,
+        "ext_samples": 0,
+        "matched_samples": 244,
+        "match_rate": 1.0,
+        "simd_samples": 80,
+        "simd_frac": 0.3279,
+        "top_fns": [
+          {
+            "fn": "sha1_transform",
+            "samples": 226,
+            "pct": 92.6
+          },
+          {
+            "fn": "sha1_update",
+            "samples": 17,
+            "pct": 7.0
+          },
+          {
+            "fn": "main",
+            "samples": 1,
+            "pct": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s1_embench_aha_mont64",
+      "config": "std",
+      "id": "external_c_train_w25/s1_embench_aha_mont64",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s1_embench_aha_mont64.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/aha-mont64/mont64.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s1_embench_aha_mont64.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/support"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "1403590393",
+      "bend_ms": 12.62,
+      "c_o2_ms": 7.21,
+      "c_o3_ms": 7.08,
+      "raw_bend_ms": [
+        12.62,
+        12.63,
+        12.51
+      ],
+      "raw_c_o2_ms": [
+        7.32,
+        7.17,
+        7.21
+      ],
+      "raw_c_o3_ms": [
+        7.08,
+        7.07,
+        7.34
+      ],
+      "ratio_vs_c_o2": 1.7503,
+      "ratio_vs_c_o3": 1.7825,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "i64_u64"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 181,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 181,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 14.0,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 167.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.0773,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9227
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.modul64_loop",
+            "samples": 137,
+            "pct": 75.7
+          },
+          {
+            "fn": "$direct.xbinGCD_loop",
+            "samples": 25,
+            "pct": 13.8
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 11,
+            "pct": 6.1
+          },
+          {
+            "fn": "$direct.montmul",
+            "samples": 8,
+            "pct": 4.4
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x46bb7",
+            "fn": "$direct.modul64_loop",
+            "samples": 12,
+            "insn": "mov    %r8,%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46b8a",
+            "fn": "$direct.modul64_loop",
+            "samples": 11,
+            "insn": "lea    -0x3928f89f(%r9),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46bba",
+            "fn": "$direct.modul64_loop",
+            "samples": 8,
+            "insn": "mov    %r9,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46b2e",
+            "fn": "$direct.modul64_loop",
+            "samples": 7,
+            "insn": "mov    $0x0,%eax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46b6b",
+            "fn": "$direct.modul64_loop",
+            "samples": 6,
+            "insn": "setne  %r12b",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46b91",
+            "fn": "$direct.modul64_loop",
+            "samples": 6,
+            "insn": "xor    %r15d,%r15d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46b1d",
+            "fn": "$direct.modul64_loop",
+            "samples": 4,
+            "insn": "shr    $0x1f,%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46b36",
+            "fn": "$direct.modul64_loop",
+            "samples": 4,
+            "insn": "mov    %rax,%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46af6",
+            "fn": "$direct.modul64_loop",
+            "samples": 4,
+            "insn": "mov    %r8,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46ba6",
+            "fn": "$direct.modul64_loop",
+            "samples": 4,
+            "insn": "sub    %rcx,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 187,
+        "ext_samples": 1,
+        "matched_samples": 187,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 187,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s2_polybench_2mm",
+      "config": "std",
+      "id": "external_c_train_w25/s2_polybench_2mm",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s2_polybench_2mm.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/linear-algebra/kernels/2mm/2mm.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s2_polybench_2mm.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities/polybench.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "19795531",
+      "bend_ms": 20.29,
+      "c_o2_ms": 13.33,
+      "c_o3_ms": 5.65,
+      "raw_bend_ms": [
+        20.29,
+        20.44,
+        20.2
+      ],
+      "raw_c_o2_ms": [
+        13.45,
+        13.33,
+        12.84
+      ],
+      "raw_c_o3_ms": [
+        5.94,
+        5.65,
+        5.62
+      ],
+      "ratio_vs_c_o2": 1.5221,
+      "ratio_vs_c_o3": 3.5912,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 230,
+        "ext_samples": 2,
+        "ext_breakdown": {
+          "libc.so.6": 2
+        },
+        "matched_samples": 230,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 2.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 21.0,
+          "ARRAY_GUARD_DECODE": 4.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 202.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0087,
+          "CALL_PROLOGUE": 0.0043,
+          "SPILL_TRAFFIC": 0.0913,
+          "ARRAY_GUARD_DECODE": 0.0174,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8783
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.p1_j_loop",
+            "samples": 132,
+            "pct": 57.4
+          },
+          {
+            "fn": "$direct.p2_k_loop",
+            "samples": 86,
+            "pct": 37.4
+          },
+          {
+            "fn": "$direct.p2_j_loop",
+            "samples": 4,
+            "pct": 1.7
+          },
+          {
+            "fn": "$direct.init_d",
+            "samples": 4,
+            "pct": 1.7
+          },
+          {
+            "fn": "$direct.init_a",
+            "samples": 2,
+            "pct": 0.9
+          },
+          {
+            "fn": "WL_FID_ENTER",
+            "samples": 1,
+            "pct": 0.4
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x46339",
+            "fn": "$direct.p1_j_loop",
+            "samples": 20,
+            "insn": "mov    -0x58(%rbp),%rax",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x46348",
+            "fn": "$direct.p1_j_loop",
+            "samples": 20,
+            "insn": "movaps %xmm2,%xmm6",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4779e",
+            "fn": "$direct.p2_k_loop",
+            "samples": 19,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46356",
+            "fn": "$direct.p1_j_loop",
+            "samples": 18,
+            "insn": "addss  %xmm6,%xmm4",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x477bb",
+            "fn": "$direct.p2_k_loop",
+            "samples": 17,
+            "insn": "lea    (%r11,%rdi,8),%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4632a",
+            "fn": "$direct.p1_j_loop",
+            "samples": 17,
+            "insn": "shl    $0x6,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4631a",
+            "fn": "$direct.p1_j_loop",
+            "samples": 17,
+            "insn": "mov    %r12,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x477ad",
+            "fn": "$direct.p2_k_loop",
+            "samples": 16,
+            "insn": "shl    $0x6,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46308",
+            "fn": "$direct.p1_j_loop",
+            "samples": 14,
+            "insn": "lea    -0x1(%r15),%r13",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46367",
+            "fn": "$direct.p1_j_loop",
+            "samples": 13,
+            "insn": "jmpq   462dd <$direct.p1_j_loop+0x1cd>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 139,
+        "ext_samples": 1,
+        "matched_samples": 139,
+        "match_rate": 1.0,
+        "simd_samples": 27,
+        "simd_frac": 0.1942,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 139,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s2_polybench_fdtd2d",
+      "config": "std",
+      "id": "external_c_train_w25/s2_polybench_fdtd2d",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s2_polybench_fdtd2d.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/stencils/fdtd-2d/fdtd-2d.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s2_polybench_fdtd2d.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities/polybench.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "3194242805",
+      "bend_ms": 34.2,
+      "c_o2_ms": 13.06,
+      "c_o3_ms": 10.06,
+      "raw_bend_ms": [
+        34.21,
+        34.2,
+        34.11
+      ],
+      "raw_c_o2_ms": [
+        14.43,
+        13.06,
+        12.49
+      ],
+      "raw_c_o3_ms": [
+        10.3,
+        10.06,
+        10.01
+      ],
+      "ratio_vs_c_o2": 2.6187,
+      "ratio_vs_c_o3": 3.3996,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 228,
+        "ext_samples": 1,
+        "ext_breakdown": {
+          "ld-linux-x86-64.so.2": 1
+        },
+        "matched_samples": 228,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 1.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 27.0,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 200.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0044,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.1184,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8772
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.upd_hz_i",
+            "samples": 89,
+            "pct": 39.0
+          },
+          {
+            "fn": "$direct.upd_ex_i",
+            "samples": 67,
+            "pct": 29.4
+          },
+          {
+            "fn": "$direct.upd_ey_i",
+            "samples": 62,
+            "pct": 27.2
+          },
+          {
+            "fn": "$direct.init_all",
+            "samples": 9,
+            "pct": 3.9
+          },
+          {
+            "fn": "heap_alloc_miss",
+            "samples": 1,
+            "pct": 0.4
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x4d268",
+            "fn": "$direct.upd_hz_i",
+            "samples": 18,
+            "insn": "subss  %xmm4,%xmm7",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4d26c",
+            "fn": "$direct.upd_hz_i",
+            "samples": 17,
+            "insn": "mov    %rbx,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x480c5",
+            "fn": "$direct.upd_ex_i",
+            "samples": 17,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x468cd",
+            "fn": "$direct.upd_ey_i",
+            "samples": 12,
+            "insn": "subss  %xmm5,%xmm3",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x468d1",
+            "fn": "$direct.upd_ey_i",
+            "samples": 11,
+            "insn": "mov    %r9,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x480c1",
+            "fn": "$direct.upd_ex_i",
+            "samples": 10,
+            "insn": "subss  %xmm5,%xmm3",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4807a",
+            "fn": "$direct.upd_ex_i",
+            "samples": 9,
+            "insn": "lea    -0x1(%r14),%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x46885",
+            "fn": "$direct.upd_ey_i",
+            "samples": 9,
+            "insn": "lea    -0x1(%r13),%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4d28d",
+            "fn": "$direct.upd_hz_i",
+            "samples": 8,
+            "insn": "mov    -0x90(%rbp),%r13",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x480ba",
+            "fn": "$direct.upd_ex_i",
+            "samples": 8,
+            "insn": "movaps %xmm2,%xmm5",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 186,
+        "ext_samples": 2,
+        "matched_samples": 186,
+        "match_rate": 1.0,
+        "simd_samples": 8,
+        "simd_frac": 0.043,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 186,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s2_polybench_lu",
+      "config": "std",
+      "id": "external_c_train_w25/s2_polybench_lu",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s2_polybench_lu.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/linear-algebra/solvers/lu/lu.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s2_polybench_lu.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities/polybench.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "3116018117",
+      "bend_ms": 17.68,
+      "c_o2_ms": 9.9,
+      "c_o3_ms": 10.46,
+      "raw_bend_ms": [
+        17.68,
+        17.78,
+        17.53
+      ],
+      "raw_c_o2_ms": [
+        9.9,
+        10.15,
+        9.88
+      ],
+      "raw_c_o3_ms": [
+        9.98,
+        10.57,
+        10.46
+      ],
+      "ratio_vs_c_o2": 1.7859,
+      "ratio_vs_c_o3": 1.6902,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 190,
+        "ext_samples": 4,
+        "ext_breakdown": {
+          "libc.so.6": 3,
+          "ld-linux-x86-64.so.2": 1
+        },
+        "matched_samples": 190,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 1.0,
+          "CALL_PROLOGUE": 2.0,
+          "SPILL_TRAFFIC": 5.0,
+          "ARRAY_GUARD_DECODE": 7.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 175.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0053,
+          "CALL_PROLOGUE": 0.0105,
+          "SPILL_TRAFFIC": 0.0263,
+          "ARRAY_GUARD_DECODE": 0.0368,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9211
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.lu_dot",
+            "samples": 76,
+            "pct": 40.0
+          },
+          {
+            "fn": "$direct.lu_hi_j",
+            "samples": 70,
+            "pct": 36.8
+          },
+          {
+            "fn": "$direct.lu_lo_j",
+            "samples": 25,
+            "pct": 13.2
+          },
+          {
+            "fn": "$direct.spd_r",
+            "samples": 12,
+            "pct": 6.3
+          },
+          {
+            "fn": "$direct.copy_mat",
+            "samples": 5,
+            "pct": 2.6
+          },
+          {
+            "fn": "$direct.init_a",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x477e0",
+            "fn": "$direct.lu_dot",
+            "samples": 16,
+            "insn": "mov    %r8,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x477fd",
+            "fn": "$direct.lu_dot",
+            "samples": 15,
+            "insn": "subss  %xmm3,%xmm2",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a579",
+            "fn": "$direct.lu_hi_j",
+            "samples": 15,
+            "insn": "mov    %r12,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a569",
+            "fn": "$direct.lu_hi_j",
+            "samples": 12,
+            "insn": "lea    -0x1(%rbx),%r13",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a5a5",
+            "fn": "$direct.lu_hi_j",
+            "samples": 12,
+            "insn": "subss  %xmm3,%xmm4",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x477d0",
+            "fn": "$direct.lu_dot",
+            "samples": 11,
+            "insn": "lea    (%r12,%r8,1),%r15d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x477ee",
+            "fn": "$direct.lu_dot",
+            "samples": 11,
+            "insn": "and    %r11,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x477f1",
+            "fn": "$direct.lu_dot",
+            "samples": 6,
+            "insn": "lea    (%r10,%rdi,8),%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a5b3",
+            "fn": "$direct.lu_hi_j",
+            "samples": 5,
+            "insn": "jmpq   4a545 <$direct.lu_hi_j+0xe5>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a545",
+            "fn": "$direct.lu_hi_j",
+            "samples": 5,
+            "insn": "test   %rbx,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 184,
+        "ext_samples": 7,
+        "matched_samples": 184,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 182,
+            "pct": 98.9
+          },
+          {
+            "fn": "init_array.constprop.0",
+            "samples": 2,
+            "pct": 1.1
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s2_polybench_mvt",
+      "config": "std",
+      "id": "external_c_train_w25/s2_polybench_mvt",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s2_polybench_mvt.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/linear-algebra/kernels/mvt/mvt.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s2_polybench_mvt.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities/polybench.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "1551162493",
+      "bend_ms": 19.57,
+      "c_o2_ms": 16.56,
+      "c_o3_ms": 9.28,
+      "raw_bend_ms": [
+        19.83,
+        19.57,
+        19.09
+      ],
+      "raw_c_o2_ms": [
+        17.36,
+        16.56,
+        16.22
+      ],
+      "raw_c_o3_ms": [
+        9.1,
+        10.38,
+        9.28
+      ],
+      "ratio_vs_c_o2": 1.1818,
+      "ratio_vs_c_o3": 2.1088,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 213,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 213,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": true,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 4.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 1.0,
+          "ARRAY_GUARD_DECODE": 2.0,
+          "SCALAR_VS_SIMD": 88.83,
+          "ISEL_ADDR_BRANCH": 116.17
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0188,
+          "CALL_PROLOGUE": 0.0047,
+          "SPILL_TRAFFIC": 0.0047,
+          "ARRAY_GUARD_DECODE": 0.0094,
+          "SCALAR_VS_SIMD": 0.417,
+          "ISEL_ADDR_BRANCH": 0.5454
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.p1_j",
+            "samples": 102,
+            "pct": 47.9
+          },
+          {
+            "fn": "$direct.p2_j",
+            "samples": 91,
+            "pct": 42.7
+          },
+          {
+            "fn": "$direct.init_vec",
+            "samples": 6,
+            "pct": 2.8
+          },
+          {
+            "fn": "$direct.p1_i",
+            "samples": 5,
+            "pct": 2.3
+          },
+          {
+            "fn": "$direct.p2_i",
+            "samples": 5,
+            "pct": 2.3
+          },
+          {
+            "fn": "blk_new.constprop.0",
+            "samples": 4,
+            "pct": 1.9
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x44104",
+            "fn": "$direct.p1_j",
+            "samples": 42,
+            "insn": "mov    %r14,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x440e5",
+            "fn": "$direct.p1_j",
+            "samples": 27,
+            "insn": "mov    %r15,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4562b",
+            "fn": "$direct.p2_j",
+            "samples": 24,
+            "insn": "mov    %r14,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x440f4",
+            "fn": "$direct.p1_j",
+            "samples": 22,
+            "insn": "lea    (%r11,%rdi,8),%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45623",
+            "fn": "$direct.p2_j",
+            "samples": 16,
+            "insn": "mulss  %xmm4,%xmm3",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45604",
+            "fn": "$direct.p2_j",
+            "samples": 10,
+            "insn": "shl    $0x7,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45627",
+            "fn": "$direct.p2_j",
+            "samples": 9,
+            "insn": "addss  %xmm3,%xmm2",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45612",
+            "fn": "$direct.p2_j",
+            "samples": 9,
+            "insn": "movss  (%r10,%rdi,8),%xmm3",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x455fd",
+            "fn": "$direct.p2_j",
+            "samples": 8,
+            "insn": "lea    0x1(%r8),%r14d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4560c",
+            "fn": "$direct.p2_j",
+            "samples": 8,
+            "insn": "mov    %r15,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 180,
+        "ext_samples": 3,
+        "matched_samples": 180,
+        "match_rate": 1.0,
+        "simd_samples": 78,
+        "simd_frac": 0.4333,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 180,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s3_embench_sglib_qsort",
+      "config": "std",
+      "id": "external_c_train_w25/s3_embench_sglib_qsort",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s3_embench_sglib_qsort.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/sglib-combined/sglib.h",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s3_embench_sglib_qsort.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "198743389",
+      "bend_ms": 53.23,
+      "c_o2_ms": 15.43,
+      "c_o3_ms": 15.35,
+      "raw_bend_ms": [
+        53.23,
+        53.81,
+        51.09
+      ],
+      "raw_c_o2_ms": [
+        15.43,
+        15.51,
+        15.32
+      ],
+      "raw_c_o3_ms": [
+        15.07,
+        15.35,
+        15.45
+      ],
+      "ratio_vs_c_o2": 3.4498,
+      "ratio_vs_c_o3": 3.4678,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "in_place_ptr_mutation"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 184,
+        "ext_samples": 2,
+        "ext_breakdown": {
+          "libc.so.6": 2
+        },
+        "matched_samples": 184,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 3.0,
+          "CALL_PROLOGUE": 19.0,
+          "SPILL_TRAFFIC": 8.0,
+          "ARRAY_GUARD_DECODE": 39.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 115.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0163,
+          "CALL_PROLOGUE": 0.1033,
+          "SPILL_TRAFFIC": 0.0435,
+          "ARRAY_GUARD_DECODE": 0.212,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.625
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.part_loop",
+            "samples": 70,
+            "pct": 38.0
+          },
+          {
+            "fn": "$direct.scan_l",
+            "samples": 50,
+            "pct": 27.2
+          },
+          {
+            "fn": "$direct.scan_r",
+            "samples": 36,
+            "pct": 19.6
+          },
+          {
+            "fn": "$direct.qs_loop",
+            "samples": 28,
+            "pct": 15.2
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x43e37",
+            "fn": "$direct.scan_l",
+            "samples": 6,
+            "insn": "mov    %rsi,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44c41",
+            "fn": "$direct.scan_r",
+            "samples": 6,
+            "insn": "mov    %r15,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x479a3",
+            "fn": "$direct.part_loop",
+            "samples": 4,
+            "insn": "jmpq   476eb <$direct.part_loop+0x3b>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44c33",
+            "fn": "$direct.scan_r",
+            "samples": 4,
+            "insn": "lea    -0x1(%r8),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47983",
+            "fn": "$direct.part_loop",
+            "samples": 3,
+            "insn": "lea    0x1(%r14),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x43e76",
+            "fn": "$direct.scan_l",
+            "samples": 3,
+            "insn": "pop    %r14",
+            "bucket": "CALL_PROLOGUE"
+          },
+          {
+            "addr": "0x47791",
+            "fn": "$direct.part_loop",
+            "samples": 3,
+            "insn": "and    $0x1f,%rcx",
+            "bucket": "ARRAY_GUARD_DECODE"
+          },
+          {
+            "addr": "0x43e27",
+            "fn": "$direct.scan_l",
+            "samples": 3,
+            "insn": "mov    (%rdi),%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47a49",
+            "fn": "$direct.part_loop",
+            "samples": 3,
+            "insn": "mov    0x10(%rsi),%rdx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x43e14",
+            "fn": "$direct.scan_l",
+            "samples": 3,
+            "insn": "test   %rbx,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 218,
+        "ext_samples": 2,
+        "matched_samples": 218,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 218,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s3_embench_ud",
+      "config": "std",
+      "id": "external_c_train_w25/s3_embench_ud",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s3_embench_ud.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/ud/libud.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s3_embench_ud.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/support"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "1228545157",
+      "bend_ms": 27.64,
+      "c_o2_ms": 14.35,
+      "c_o3_ms": 12.44,
+      "raw_bend_ms": [
+        28.34,
+        27.51,
+        27.64
+      ],
+      "raw_c_o2_ms": [
+        14.66,
+        14.13,
+        14.35
+      ],
+      "raw_c_o3_ms": [
+        12.44,
+        12.63,
+        12.14
+      ],
+      "ratio_vs_c_o2": 1.9261,
+      "ratio_vs_c_o3": 2.2219,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 265,
+        "ext_samples": 1,
+        "ext_breakdown": {
+          "libc.so.6": 1
+        },
+        "matched_samples": 265,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 3.0,
+          "CALL_PROLOGUE": 10.0,
+          "SPILL_TRAFFIC": 54.0,
+          "ARRAY_GUARD_DECODE": 15.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 183.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0113,
+          "CALL_PROLOGUE": 0.0377,
+          "SPILL_TRAFFIC": 0.2038,
+          "ARRAY_GUARD_DECODE": 0.0566,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.6906
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.lu1_j",
+            "samples": 98,
+            "pct": 37.0
+          },
+          {
+            "fn": "$direct.init_i",
+            "samples": 45,
+            "pct": 17.0
+          },
+          {
+            "fn": "$direct.lu2_j",
+            "samples": 44,
+            "pct": 16.6
+          },
+          {
+            "fn": "$direct.bwd_i",
+            "samples": 42,
+            "pct": 15.8
+          },
+          {
+            "fn": "$direct.fwd_i",
+            "samples": 19,
+            "pct": 7.2
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 9,
+            "pct": 3.4
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x46057",
+            "fn": "$direct.lu1_j",
+            "samples": 39,
+            "insn": "mov    %rax,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4b332",
+            "fn": "$direct.bwd_i",
+            "samples": 16,
+            "insn": "mov    %rax,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45fca",
+            "fn": "$direct.lu1_j",
+            "samples": 9,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x43a4f",
+            "fn": "$direct.init_i",
+            "samples": 8,
+            "insn": "mov    %rax,-0x70(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x439f2",
+            "fn": "$direct.init_i",
+            "samples": 6,
+            "insn": "add    %rdi,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x43a2e",
+            "fn": "$direct.init_i",
+            "samples": 5,
+            "insn": "mov    %r12,(%rdi)",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45ecc",
+            "fn": "$direct.lu1_j",
+            "samples": 5,
+            "insn": "test   %rbx,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45ef9",
+            "fn": "$direct.lu1_j",
+            "samples": 4,
+            "insn": "mov    %rax,-0x60(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x492ed",
+            "fn": "$direct.fwd_i",
+            "samples": 3,
+            "insn": "mov    %r14,%rcx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x43a35",
+            "fn": "$direct.init_i",
+            "samples": 3,
+            "insn": "mov    %rax,-0x88(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 193,
+        "ext_samples": 0,
+        "matched_samples": 193,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "ludcmp.constprop.0",
+            "samples": 179,
+            "pct": 92.7
+          },
+          {
+            "fn": "main",
+            "samples": 14,
+            "pct": 7.3
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s3_polybench_syr2k",
+      "config": "std",
+      "id": "external_c_train_w25/s3_polybench_syr2k",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s3_polybench_syr2k.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/linear-algebra/blas/syr2k/syr2k.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s3_polybench_syr2k.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities/polybench.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "216043434",
+      "bend_ms": 21.56,
+      "c_o2_ms": 9.25,
+      "c_o3_ms": 8.57,
+      "raw_bend_ms": [
+        21.83,
+        21.56,
+        20.95
+      ],
+      "raw_c_o2_ms": [
+        9.51,
+        9.02,
+        9.25
+      ],
+      "raw_c_o3_ms": [
+        8.57,
+        8.56,
+        8.69
+      ],
+      "ratio_vs_c_o2": 2.3308,
+      "ratio_vs_c_o3": 2.5158,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 235,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 235,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 4.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 42.0,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 188.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.017,
+          "CALL_PROLOGUE": 0.0043,
+          "SPILL_TRAFFIC": 0.1787,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.syr_k",
+            "samples": 223,
+            "pct": 94.9
+          },
+          {
+            "fn": "blk_new.constprop.0",
+            "samples": 3,
+            "pct": 1.3
+          },
+          {
+            "fn": "$direct.init_c",
+            "samples": 3,
+            "pct": 1.3
+          },
+          {
+            "fn": "$direct.scale_j",
+            "samples": 2,
+            "pct": 0.9
+          },
+          {
+            "fn": "$direct.syr_i",
+            "samples": 1,
+            "pct": 0.4
+          },
+          {
+            "fn": "p111_seg_248",
+            "samples": 1,
+            "pct": 0.4
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x47d58",
+            "fn": "$direct.syr_k",
+            "samples": 34,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d54",
+            "fn": "$direct.syr_k",
+            "samples": 29,
+            "insn": "addss  %xmm5,%xmm7",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d50",
+            "fn": "$direct.syr_k",
+            "samples": 22,
+            "insn": "addss  %xmm6,%xmm5",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d48",
+            "fn": "$direct.syr_k",
+            "samples": 21,
+            "insn": "mulss  %xmm2,%xmm6",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d16",
+            "fn": "$direct.syr_k",
+            "samples": 18,
+            "insn": "mov    %r15,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d26",
+            "fn": "$direct.syr_k",
+            "samples": 17,
+            "insn": "mov    -0x50(%rbp),%rdx",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x47cf2",
+            "fn": "$direct.syr_k",
+            "samples": 15,
+            "insn": "lea    -0x1(%r14),%rax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d04",
+            "fn": "$direct.syr_k",
+            "samples": 15,
+            "insn": "shl    $0x6,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x47d36",
+            "fn": "$direct.syr_k",
+            "samples": 13,
+            "insn": "and    -0x40(%rbp),%rdi",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x47d66",
+            "fn": "$direct.syr_k",
+            "samples": 10,
+            "insn": "movq   %xmm7,(%rdi)",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 182,
+        "ext_samples": 4,
+        "matched_samples": 182,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 182,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s3_polybench_trmm",
+      "config": "std",
+      "id": "external_c_train_w25/s3_polybench_trmm",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s3_polybench_trmm.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/linear-algebra/blas/trmm/trmm.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s3_polybench_trmm.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities/polybench.c"
+      ],
+      "c_flags": [
+        "-I/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/PolyBenchC-4.2.1/utilities"
+      ],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "2605819717",
+      "bend_ms": 15.56,
+      "c_o2_ms": 11.25,
+      "c_o3_ms": 11.01,
+      "raw_bend_ms": [
+        21.06,
+        15.25,
+        15.56
+      ],
+      "raw_c_o2_ms": [
+        11.25,
+        11.1,
+        11.26
+      ],
+      "raw_c_o3_ms": [
+        11.01,
+        10.95,
+        11.31
+      ],
+      "ratio_vs_c_o2": 1.3831,
+      "ratio_vs_c_o3": 1.4133,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 204,
+        "ext_samples": 3,
+        "ext_breakdown": {
+          "libc.so.6": 3
+        },
+        "matched_samples": 204,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 3.0,
+          "CALL_PROLOGUE": 5.0,
+          "SPILL_TRAFFIC": 10.0,
+          "ARRAY_GUARD_DECODE": 20.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 166.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0147,
+          "CALL_PROLOGUE": 0.0245,
+          "SPILL_TRAFFIC": 0.049,
+          "ARRAY_GUARD_DECODE": 0.098,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8137
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.trmm_k",
+            "samples": 168,
+            "pct": 82.4
+          },
+          {
+            "fn": "$direct.trmm_j",
+            "samples": 25,
+            "pct": 12.3
+          },
+          {
+            "fn": "$direct.init_b",
+            "samples": 8,
+            "pct": 3.9
+          },
+          {
+            "fn": "heap_alloc_miss",
+            "samples": 3,
+            "pct": 1.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x44846",
+            "fn": "$direct.trmm_k",
+            "samples": 24,
+            "insn": "addss  %xmm3,%xmm2",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4484a",
+            "fn": "$direct.trmm_k",
+            "samples": 20,
+            "insn": "sub    $0x1,%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44831",
+            "fn": "$direct.trmm_k",
+            "samples": 16,
+            "insn": "add    %ebx,%r15d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44842",
+            "fn": "$direct.trmm_k",
+            "samples": 13,
+            "insn": "mulss  %xmm4,%xmm3",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4481d",
+            "fn": "$direct.trmm_k",
+            "samples": 11,
+            "insn": "add    $0x1,%r8d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44821",
+            "fn": "$direct.trmm_k",
+            "samples": 11,
+            "insn": "lea    (%r15,%r9,1),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44819",
+            "fn": "$direct.trmm_k",
+            "samples": 11,
+            "insn": "shl    $0x6,%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4483e",
+            "fn": "$direct.trmm_k",
+            "samples": 10,
+            "insn": "movss  (%rdi),%xmm4",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44816",
+            "fn": "$direct.trmm_k",
+            "samples": 7,
+            "insn": "mov    %r8,%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44834",
+            "fn": "$direct.trmm_k",
+            "samples": 7,
+            "insn": "mov    %r15,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 181,
+        "ext_samples": 1,
+        "matched_samples": 181,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 181,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s4_crypto_md2",
+      "config": "std",
+      "id": "external_c_train_w25/s4_crypto_md2",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s4_crypto_md2.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/md2.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s4_crypto_md2.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/md2.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "2716303049",
+      "bend_ms": 48.13,
+      "c_o2_ms": 36.13,
+      "c_o3_ms": 38.68,
+      "raw_bend_ms": [
+        47.99,
+        48.13,
+        51.14
+      ],
+      "raw_c_o2_ms": [
+        36.13,
+        38.9,
+        35.88
+      ],
+      "raw_c_o3_ms": [
+        38.83,
+        38.51,
+        38.68
+      ],
+      "ratio_vs_c_o2": 1.3321,
+      "ratio_vs_c_o3": 1.2443,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 196,
+        "ext_samples": 2,
+        "ext_breakdown": {
+          "libc.so.6": 2
+        },
+        "matched_samples": 196,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 1.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 15.0,
+          "ARRAY_GUARD_DECODE": 1.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 178.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0051,
+          "CALL_PROLOGUE": 0.0051,
+          "SPILL_TRAFFIC": 0.0765,
+          "ARRAY_GUARD_DECODE": 0.0051,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.9082
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.tr_j",
+            "samples": 184,
+            "pct": 93.9
+          },
+          {
+            "fn": "$direct.load_blk",
+            "samples": 8,
+            "pct": 4.1
+          },
+          {
+            "fn": "$direct.chk_upd_loop",
+            "samples": 3,
+            "pct": 1.5
+          },
+          {
+            "fn": "$direct.hash_blocks",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x5444c",
+            "fn": "$direct.tr_j",
+            "samples": 32,
+            "insn": "mov    %r9,%r14",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54434",
+            "fn": "$direct.tr_j",
+            "samples": 24,
+            "insn": "xor    %rbx,%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54413",
+            "fn": "$direct.tr_j",
+            "samples": 20,
+            "insn": "lea    -0x1(%r14),%r9",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54437",
+            "fn": "$direct.tr_j",
+            "samples": 19,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54422",
+            "fn": "$direct.tr_j",
+            "samples": 17,
+            "insn": "and    %rdx,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54429",
+            "fn": "$direct.tr_j",
+            "samples": 16,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54445",
+            "fn": "$direct.tr_j",
+            "samples": 14,
+            "insn": "mov    %r15,(%rdi)",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54430",
+            "fn": "$direct.tr_j",
+            "samples": 8,
+            "insn": "mov    (%r10,%rdi,8),%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x54453",
+            "fn": "$direct.tr_j",
+            "samples": 7,
+            "insn": "mov    %rbx,-0x70(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x54448",
+            "fn": "$direct.tr_j",
+            "samples": 7,
+            "insn": "mov    -0x70(%rbp),%rbx",
+            "bucket": "SPILL_TRAFFIC"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 250,
+        "ext_samples": 0,
+        "matched_samples": 250,
+        "match_rate": 1.0,
+        "simd_samples": 1,
+        "simd_frac": 0.004,
+        "top_fns": [
+          {
+            "fn": "md2_transform",
+            "samples": 249,
+            "pct": 99.6
+          },
+          {
+            "fn": "md2_update",
+            "samples": 1,
+            "pct": 0.4
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s4_embench_sglib_hash",
+      "config": "std",
+      "id": "external_c_train_w25/s4_embench_sglib_hash",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s4_embench_sglib_hash.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/sglib-combined/sglib.h",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s4_embench_sglib_hash.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "3340057564",
+      "bend_ms": 72.55,
+      "c_o2_ms": 10.99,
+      "c_o3_ms": 10.7,
+      "raw_bend_ms": [
+        72.55,
+        72.69,
+        72.0
+      ],
+      "raw_c_o2_ms": [
+        11.15,
+        10.97,
+        10.99
+      ],
+      "raw_c_o3_ms": [
+        10.7,
+        10.83,
+        10.57
+      ],
+      "ratio_vs_c_o2": 6.6015,
+      "ratio_vs_c_o3": 6.7804,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "in_place_ptr_mutation"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 268,
+        "ext_samples": 1,
+        "ext_breakdown": {
+          "libc.so.6": 1
+        },
+        "matched_samples": 268,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 38.0,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 230.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0,
+          "CALL_PROLOGUE": 0.0,
+          "SPILL_TRAFFIC": 0.1418,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8582
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.query_loop",
+            "samples": 149,
+            "pct": 55.6
+          },
+          {
+            "fn": "$direct.insert_loop",
+            "samples": 118,
+            "pct": 44.0
+          },
+          {
+            "fn": "$direct.clear_buckets",
+            "samples": 1,
+            "pct": 0.4
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x4a036",
+            "fn": "$direct.query_loop",
+            "samples": 35,
+            "insn": "lea    -0x1(%r14),%r9",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a02a",
+            "fn": "$direct.query_loop",
+            "samples": 15,
+            "insn": "mov    $0x1,%eax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x48392",
+            "fn": "$direct.insert_loop",
+            "samples": 12,
+            "insn": "lea    -0x1(%r14),%r13",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a011",
+            "fn": "$direct.query_loop",
+            "samples": 11,
+            "insn": "xor    %eax,%eax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a052",
+            "fn": "$direct.query_loop",
+            "samples": 10,
+            "insn": "mov    $0xffffffff,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a04d",
+            "fn": "$direct.query_loop",
+            "samples": 9,
+            "insn": "jmpq   4a011 <$direct.query_loop+0x221>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a088",
+            "fn": "$direct.query_loop",
+            "samples": 8,
+            "insn": "mov    %r12,%rcx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x48386",
+            "fn": "$direct.insert_loop",
+            "samples": 7,
+            "insn": "mov    $0x1,%eax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4a081",
+            "fn": "$direct.query_loop",
+            "samples": 7,
+            "insn": "lea    (%r11,%rdi,8),%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x483d4",
+            "fn": "$direct.insert_loop",
+            "samples": 7,
+            "insn": "xor    %r8d,%r8d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 180,
+        "ext_samples": 0,
+        "matched_samples": 180,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 180,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s4_embench_sglib_heap",
+      "config": "std",
+      "id": "external_c_train_w25/s4_embench_sglib_heap",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s4_embench_sglib_heap.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/sglib-combined/sglib.h",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s4_embench_sglib_heap.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "2145985267",
+      "bend_ms": 49.81,
+      "c_o2_ms": 24.21,
+      "c_o3_ms": 29.12,
+      "raw_bend_ms": [
+        49.58,
+        50.56,
+        49.81
+      ],
+      "raw_c_o2_ms": [
+        24.21,
+        24.3,
+        23.94
+      ],
+      "raw_c_o3_ms": [
+        29.22,
+        29.12,
+        29.04
+      ],
+      "ratio_vs_c_o2": 2.0574,
+      "ratio_vs_c_o3": 1.7105,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "in_place_ptr_mutation"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 350,
+        "ext_samples": 1,
+        "ext_breakdown": {
+          "ld-linux-x86-64.so.2": 1
+        },
+        "matched_samples": 350,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 1.0,
+          "CALL_PROLOGUE": 7.0,
+          "SPILL_TRAFFIC": 90.0,
+          "ARRAY_GUARD_DECODE": 23.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 229.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0029,
+          "CALL_PROLOGUE": 0.02,
+          "SPILL_TRAFFIC": 0.2571,
+          "ARRAY_GUARD_DECODE": 0.0657,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.6543
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.sift_down",
+            "samples": 193,
+            "pct": 55.1
+          },
+          {
+            "fn": "$direct.push_loop",
+            "samples": 103,
+            "pct": 29.4
+          },
+          {
+            "fn": "$direct.pop_loop",
+            "samples": 53,
+            "pct": 15.1
+          },
+          {
+            "fn": "heap_alloc_miss",
+            "samples": 1,
+            "pct": 0.3
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x45c69",
+            "fn": "$direct.push_loop",
+            "samples": 22,
+            "insn": "mov    -0x50(%rbp),%r13",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x4e525",
+            "fn": "$direct.sift_down",
+            "samples": 14,
+            "insn": "mov    %r8,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4e4b0",
+            "fn": "$direct.sift_down",
+            "samples": 12,
+            "insn": "lea    -0x1(%r9),%rax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4e52f",
+            "fn": "$direct.sift_down",
+            "samples": 12,
+            "insn": "mov    %r13,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45c5c",
+            "fn": "$direct.push_loop",
+            "samples": 12,
+            "insn": "test   %r13,%r13",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4e5d4",
+            "fn": "$direct.sift_down",
+            "samples": 11,
+            "insn": "mov    -0x48(%rbp),%r12",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x4e51c",
+            "fn": "$direct.sift_down",
+            "samples": 11,
+            "insn": "cmp    %r14,%r9",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4e57c",
+            "fn": "$direct.sift_down",
+            "samples": 10,
+            "insn": "mov    %r12,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4e56b",
+            "fn": "$direct.sift_down",
+            "samples": 10,
+            "insn": "mov    %r12,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45cdf",
+            "fn": "$direct.push_loop",
+            "samples": 10,
+            "insn": "mov    -0x50(%rbp),%r13",
+            "bucket": "SPILL_TRAFFIC"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 199,
+        "ext_samples": 0,
+        "matched_samples": 199,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 199,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s4_embench_sglib_queue",
+      "config": "std",
+      "id": "external_c_train_w25/s4_embench_sglib_queue",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s4_embench_sglib_queue.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/sglib-combined/sglib.h",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s4_embench_sglib_queue.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "3114734861",
+      "bend_ms": 20.05,
+      "c_o2_ms": 14.08,
+      "c_o3_ms": 13.88,
+      "raw_bend_ms": [
+        20.05,
+        19.87,
+        20.06
+      ],
+      "raw_c_o2_ms": [
+        14.12,
+        13.74,
+        14.08
+      ],
+      "raw_c_o3_ms": [
+        13.76,
+        13.93,
+        13.88
+      ],
+      "ratio_vs_c_o2": 1.424,
+      "ratio_vs_c_o3": 1.4445,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "in_place_ptr_mutation"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 215,
+        "ext_samples": 2,
+        "ext_breakdown": {
+          "libpthread.so.0": 1,
+          "ld-linux-x86-64.so.2": 1
+        },
+        "matched_samples": 215,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 3.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 51.0,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 160.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.014,
+          "CALL_PROLOGUE": 0.0047,
+          "SPILL_TRAFFIC": 0.2372,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.7442
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.ops_loop",
+            "samples": 169,
+            "pct": 78.6
+          },
+          {
+            "fn": "$direct.drain_loop",
+            "samples": 42,
+            "pct": 19.5
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 2,
+            "pct": 0.9
+          },
+          {
+            "fn": "blk_new.constprop.0",
+            "samples": 1,
+            "pct": 0.5
+          },
+          {
+            "fn": "WL_FID_ENTER",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x45efb",
+            "fn": "$direct.drain_loop",
+            "samples": 15,
+            "insn": "jmpq   45e8c <$direct.drain_loop+0xac>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44af8",
+            "fn": "$direct.ops_loop",
+            "samples": 9,
+            "insn": "lea    0x1(%r8),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44ac6",
+            "fn": "$direct.ops_loop",
+            "samples": 8,
+            "insn": "mov    %rax,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44b6e",
+            "fn": "$direct.ops_loop",
+            "samples": 8,
+            "insn": "jmpq   44a48 <$direct.ops_loop+0xa8>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45ee9",
+            "fn": "$direct.drain_loop",
+            "samples": 6,
+            "insn": "mov    %rax,-0x70(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x45edc",
+            "fn": "$direct.drain_loop",
+            "samples": 5,
+            "insn": "mov    -0x60(%rbp),%rcx",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x44a65",
+            "fn": "$direct.ops_loop",
+            "samples": 5,
+            "insn": "mov    %rax,-0x58(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x44aa3",
+            "fn": "$direct.ops_loop",
+            "samples": 5,
+            "insn": "test   %r8,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44a57",
+            "fn": "$direct.ops_loop",
+            "samples": 5,
+            "insn": "mov    $0x1,%eax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44a93",
+            "fn": "$direct.ops_loop",
+            "samples": 5,
+            "insn": "and    $0x3,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 210,
+        "ext_samples": 0,
+        "matched_samples": 210,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 210,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s5_crypto_md5",
+      "config": "std",
+      "id": "external_c_train_w25/s5_crypto_md5",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s5_crypto_md5.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/md5.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s5_crypto_md5.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/crypto-algorithms/md5.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "3454057623",
+      "bend_ms": 35.58,
+      "c_o2_ms": 26.49,
+      "c_o3_ms": 22.56,
+      "raw_bend_ms": [
+        35.64,
+        35.58,
+        35.07
+      ],
+      "raw_c_o2_ms": [
+        26.41,
+        26.53,
+        26.49
+      ],
+      "raw_c_o3_ms": [
+        22.57,
+        22.56,
+        22.34
+      ],
+      "ratio_vs_c_o2": 1.3431,
+      "ratio_vs_c_o3": 1.5771,
+      "lang_abi_tax": {
+        "has_tax": false,
+        "reasons": []
+      },
+      "bend_profile": {
+        "main_samples": 233,
+        "ext_samples": 2,
+        "ext_breakdown": {
+          "libc.so.6": 2
+        },
+        "matched_samples": 233,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 5.0,
+          "CALL_PROLOGUE": 11.0,
+          "SPILL_TRAFFIC": 22.0,
+          "ARRAY_GUARD_DECODE": 13.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 182.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0215,
+          "CALL_PROLOGUE": 0.0472,
+          "SPILL_TRAFFIC": 0.0944,
+          "ARRAY_GUARD_DECODE": 0.0558,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.7811
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.load_m16",
+            "samples": 61,
+            "pct": 26.2
+          },
+          {
+            "fn": "$direct.grp_1",
+            "samples": 47,
+            "pct": 20.2
+          },
+          {
+            "fn": "$direct.grp_0",
+            "samples": 36,
+            "pct": 15.5
+          },
+          {
+            "fn": "$direct.grp_2",
+            "samples": 33,
+            "pct": 14.2
+          },
+          {
+            "fn": "$direct.grp_3",
+            "samples": 27,
+            "pct": 11.6
+          },
+          {
+            "fn": "$direct.hash_blocks",
+            "samples": 21,
+            "pct": 9.0
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x4580d",
+            "fn": "$direct.load_m16",
+            "samples": 13,
+            "insn": "lea    0x1(%r14),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4582b",
+            "fn": "$direct.load_m16",
+            "samples": 5,
+            "insn": "add    $0x3,%r14d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45856",
+            "fn": "$direct.load_m16",
+            "samples": 3,
+            "insn": "add    %r9,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x4581c",
+            "fn": "$direct.load_m16",
+            "samples": 3,
+            "insn": "lea    0x2(%r14),%r13d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45848",
+            "fn": "$direct.load_m16",
+            "samples": 3,
+            "insn": "mov    %r9,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x6810a",
+            "fn": "$direct.grp_2",
+            "samples": 3,
+            "insn": "mov    $0xd4ef3085,%r14d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x6828d",
+            "fn": "$direct.grp_2",
+            "samples": 2,
+            "insn": "test   %rdx,%rdx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x45839",
+            "fn": "$direct.load_m16",
+            "samples": 2,
+            "insn": "mov    (%r10,%rdi,8),%r13",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x67588",
+            "fn": "$direct.grp_1",
+            "samples": 2,
+            "insn": "mov    (%rdi),%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x682a4",
+            "fn": "$direct.grp_2",
+            "samples": 2,
+            "insn": "mov    %rcx,0x18(%rsi)",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 188,
+        "ext_samples": 1,
+        "matched_samples": 188,
+        "match_rate": 1.0,
+        "simd_samples": 12,
+        "simd_frac": 0.0638,
+        "top_fns": [
+          {
+            "fn": "md5_transform",
+            "samples": 122,
+            "pct": 64.9
+          },
+          {
+            "fn": "md5_update",
+            "samples": 61,
+            "pct": 32.4
+          },
+          {
+            "fn": "md5_final",
+            "samples": 3,
+            "pct": 1.6
+          },
+          {
+            "fn": "main",
+            "samples": 2,
+            "pct": 1.1
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s5_embench_depthconv",
+      "config": "std",
+      "id": "external_c_train_w25/s5_embench_depthconv",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s5_embench_depthconv.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/depthconv/depthconv.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s5_embench_depthconv.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "1605547420",
+      "bend_ms": 22.85,
+      "c_o2_ms": 18.46,
+      "c_o3_ms": 18.08,
+      "raw_bend_ms": [
+        22.85,
+        23.11,
+        22.74
+      ],
+      "raw_c_o2_ms": [
+        19.01,
+        18.46,
+        18.24
+      ],
+      "raw_c_o3_ms": [
+        18.03,
+        18.08,
+        18.11
+      ],
+      "ratio_vs_c_o2": 1.2378,
+      "ratio_vs_c_o3": 1.2638,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "byte_array_u8",
+          "i64_u64"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 185,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 185,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 5.0,
+          "CALL_PROLOGUE": 8.0,
+          "SPILL_TRAFFIC": 56.0,
+          "ARRAY_GUARD_DECODE": 8.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 108.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.027,
+          "CALL_PROLOGUE": 0.0432,
+          "SPILL_TRAFFIC": 0.3027,
+          "ARRAY_GUARD_DECODE": 0.0432,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.5838
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.fy_loop",
+            "samples": 131,
+            "pct": 70.8
+          },
+          {
+            "fn": "$direct.ch_loop",
+            "samples": 48,
+            "pct": 25.9
+          },
+          {
+            "fn": "$direct.ox_loop",
+            "samples": 3,
+            "pct": 1.6
+          },
+          {
+            "fn": "blk_new.constprop.0",
+            "samples": 2,
+            "pct": 1.1
+          },
+          {
+            "fn": "p111_seg_248",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x44cf8",
+            "fn": "$direct.fy_loop",
+            "samples": 21,
+            "insn": "lea    (%r14,%rdi,1),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44ce3",
+            "fn": "$direct.fy_loop",
+            "samples": 13,
+            "insn": "mov    -0x98(%rbp),%rsi",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x44cb1",
+            "fn": "$direct.fy_loop",
+            "samples": 9,
+            "insn": "add    %r15,%rsi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44c82",
+            "fn": "$direct.fy_loop",
+            "samples": 7,
+            "insn": "lea    -0x1(%rbx),%rax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44c91",
+            "fn": "$direct.fy_loop",
+            "samples": 7,
+            "insn": "mov    -0x88(%rbp),%rdi",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x44cc0",
+            "fn": "$direct.fy_loop",
+            "samples": 6,
+            "insn": "mov    %rax,-0x90(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x44cd2",
+            "fn": "$direct.fy_loop",
+            "samples": 4,
+            "insn": "mov    %rax,-0x98(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x44d0a",
+            "fn": "$direct.fy_loop",
+            "samples": 4,
+            "insn": "jmpq   44c6c <$direct.fy_loop+0x14c>",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44c6c",
+            "fn": "$direct.fy_loop",
+            "samples": 4,
+            "insn": "test   %rbx,%rbx",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x44cca",
+            "fn": "$direct.fy_loop",
+            "samples": 4,
+            "insn": "and    -0x40(%rbp),%rdi",
+            "bucket": "SPILL_TRAFFIC"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 224,
+        "ext_samples": 0,
+        "matched_samples": 224,
+        "match_rate": 1.0,
+        "simd_samples": 1,
+        "simd_frac": 0.0045,
+        "top_fns": [
+          {
+            "fn": "DepthwiseConvPerChannel.constprop.1",
+            "samples": 224,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s5_embench_qrduino_rs",
+      "config": "std",
+      "id": "external_c_train_w25/s5_embench_qrduino_rs",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s5_embench_qrduino_rs.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/embench-iot/src/qrduino/qrencode.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s5_embench_qrduino_rs.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "3189686345",
+      "bend_ms": 23.58,
+      "c_o2_ms": 8.04,
+      "c_o3_ms": 7.9,
+      "raw_bend_ms": [
+        36.43,
+        23.58,
+        22.45
+      ],
+      "raw_c_o2_ms": [
+        8.95,
+        7.92,
+        8.04
+      ],
+      "raw_c_o3_ms": [
+        7.94,
+        7.9,
+        7.83
+      ],
+      "ratio_vs_c_o2": 2.9328,
+      "ratio_vs_c_o3": 2.9848,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "byte_array_u8"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 212,
+        "ext_samples": 0,
+        "ext_breakdown": {},
+        "matched_samples": 212,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 2.0,
+          "CALL_PROLOGUE": 1.0,
+          "SPILL_TRAFFIC": 37.0,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 172.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.0094,
+          "CALL_PROLOGUE": 0.0047,
+          "SPILL_TRAFFIC": 0.1745,
+          "ARRAY_GUARD_DECODE": 0.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.8113
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.appendrs_loop",
+            "samples": 204,
+            "pct": 96.2
+          },
+          {
+            "fn": "$direct.fill_data",
+            "samples": 3,
+            "pct": 1.4
+          },
+          {
+            "fn": "WL_FID_ENTER",
+            "samples": 2,
+            "pct": 0.9
+          },
+          {
+            "fn": "$direct.chk_loop",
+            "samples": 1,
+            "pct": 0.5
+          },
+          {
+            "fn": "$direct.run_rounds",
+            "samples": 1,
+            "pct": 0.5
+          },
+          {
+            "fn": "$direct.gen_tables",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x520c0",
+            "fn": "$direct.appendrs_loop",
+            "samples": 32,
+            "insn": "lea    -0x1(%r14),%r12d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x520c7",
+            "fn": "$direct.appendrs_loop",
+            "samples": 15,
+            "insn": "mov    %r12,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x520d5",
+            "fn": "$direct.appendrs_loop",
+            "samples": 13,
+            "insn": "mov    %r8,(%rdi)",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x5204a",
+            "fn": "$direct.appendrs_loop",
+            "samples": 11,
+            "insn": "lea    (%r9,%r15,1),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x520ed",
+            "fn": "$direct.appendrs_loop",
+            "samples": 10,
+            "insn": "mov    %r15,-0xf0(%rbp)",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x520bc",
+            "fn": "$direct.appendrs_loop",
+            "samples": 9,
+            "insn": "mov    (%r11,%rdi,8),%r15",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x52064",
+            "fn": "$direct.appendrs_loop",
+            "samples": 8,
+            "insn": "shr    $0x8,%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x5203c",
+            "fn": "$direct.appendrs_loop",
+            "samples": 8,
+            "insn": "mov    -0x58(%rbp),%rax",
+            "bucket": "SPILL_TRAFFIC"
+          },
+          {
+            "addr": "0x52084",
+            "fn": "$direct.appendrs_loop",
+            "samples": 8,
+            "insn": "mov    $0x0,%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x51f92",
+            "fn": "$direct.appendrs_loop",
+            "samples": 6,
+            "insn": "cmp    $0xff,%r9",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 184,
+        "ext_samples": 2,
+        "matched_samples": 184,
+        "match_rate": 1.0,
+        "simd_samples": 1,
+        "simd_frac": 0.0054,
+        "top_fns": [
+          {
+            "fn": "main",
+            "samples": 184,
+            "pct": 100.0
+          }
+        ]
+      }
+    },
+    {
+      "suite": "external_c_train_w25",
+      "family": "external_c_train_w25_s5_lz4_block",
+      "config": "std",
+      "id": "external_c_train_w25/s5_lz4_block",
+      "bend_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/bend/s5_lz4_block.bend",
+      "c_file": "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/lz4/lib/lz4.c",
+      "c_srcs": [
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/harnesses/h_s5_lz4_block.c",
+        "/home/ai/.gemini/antigravity-cli/worktrees/6351d2ba-bfe7-4af3-b7b7-dc8909b3ea17/subagent-L27-PARETO-PROVEN26-AUDIT-Re-Mine-Proven-26-on-Train-20---Top-5-Bottleneck-Anatomy---3-Causal-Probes-self-3d2d58bc/research/agy/bend5k/external_c_train_w25/vendor/lz4/lib/lz4.c"
+      ],
+      "c_flags": [],
+      "c_args": [],
+      "strip_musttail": false,
+      "status": "OK",
+      "checksum": "408106301",
+      "bend_ms": 80.46,
+      "c_o2_ms": 15.29,
+      "c_o3_ms": 12.6,
+      "raw_bend_ms": [
+        94.9,
+        80.46,
+        73.95
+      ],
+      "raw_c_o2_ms": [
+        11.4,
+        17.5,
+        15.29
+      ],
+      "raw_c_o3_ms": [
+        15.63,
+        12.09,
+        12.6
+      ],
+      "ratio_vs_c_o2": 5.2623,
+      "ratio_vs_c_o3": 6.3857,
+      "lang_abi_tax": {
+        "has_tax": true,
+        "reasons": [
+          "byte_array_u8",
+          "i64_u64"
+        ]
+      },
+      "bend_profile": {
+        "main_samples": 300,
+        "ext_samples": 1,
+        "ext_breakdown": {
+          "libc.so.6": 1
+        },
+        "matched_samples": 300,
+        "match_rate": 1.0,
+        "bend_simd_frac": 0.0,
+        "simd_gap_flag": false,
+        "bucket_samples": {
+          "RT_ALLOC_RC": 12.0,
+          "CALL_PROLOGUE": 13.0,
+          "SPILL_TRAFFIC": 32.0,
+          "ARRAY_GUARD_DECODE": 9.0,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 234.0
+        },
+        "bucket_fracs": {
+          "RT_ALLOC_RC": 0.04,
+          "CALL_PROLOGUE": 0.0433,
+          "SPILL_TRAFFIC": 0.1067,
+          "ARRAY_GUARD_DECODE": 0.03,
+          "SCALAR_VS_SIMD": 0.0,
+          "ISEL_ADDR_BRANCH": 0.78
+        },
+        "top_fns": [
+          {
+            "fn": "$direct.cmp_loop",
+            "samples": 145,
+            "pct": 48.3
+          },
+          {
+            "fn": "$direct.clear_ht",
+            "samples": 51,
+            "pct": 17.0
+          },
+          {
+            "fn": "$direct.dec_match_copy",
+            "samples": 35,
+            "pct": 11.7
+          },
+          {
+            "fn": "$direct.dec_after_ll",
+            "samples": 27,
+            "pct": 9.0
+          },
+          {
+            "fn": "$direct.copy_bytes",
+            "samples": 16,
+            "pct": 5.3
+          },
+          {
+            "fn": "$direct.dec_loop",
+            "samples": 12,
+            "pct": 4.0
+          }
+        ],
+        "top_pcs": [
+          {
+            "addr": "0x42fc3",
+            "fn": "$direct.clear_ht",
+            "samples": 25,
+            "insn": "mov    %r8,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x42fcd",
+            "fn": "$direct.clear_ht",
+            "samples": 22,
+            "insn": "mov    %r12,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x56915",
+            "fn": "$direct.cmp_loop",
+            "samples": 21,
+            "insn": "lea    0x1(%r14),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x568ff",
+            "fn": "$direct.cmp_loop",
+            "samples": 15,
+            "insn": "mov    (%rdi),%r12",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x568a6",
+            "fn": "$direct.cmp_loop",
+            "samples": 14,
+            "insn": "lea    (%r8,%r14,1),%esi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x5c800",
+            "fn": "$direct.dec_match_copy",
+            "samples": 12,
+            "insn": "mov    %r9,%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x5c80d",
+            "fn": "$direct.dec_match_copy",
+            "samples": 10,
+            "insn": "mov    %r13,%r8",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x568d6",
+            "fn": "$direct.cmp_loop",
+            "samples": 8,
+            "insn": "lea    (%r10,%rdi,8),%rdi",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x56873",
+            "fn": "$direct.cmp_loop",
+            "samples": 8,
+            "insn": "mov    $0x1,%eax",
+            "bucket": "ISEL_ADDR_BRANCH"
+          },
+          {
+            "addr": "0x5c7f2",
+            "fn": "$direct.dec_match_copy",
+            "samples": 7,
+            "insn": "lea    0x1(%r9),%r14d",
+            "bucket": "ISEL_ADDR_BRANCH"
+          }
+        ]
+      },
+      "c_o3_profile": {
+        "main_samples": 183,
+        "ext_samples": 141,
+        "matched_samples": 183,
+        "match_rate": 1.0,
+        "simd_samples": 0,
+        "simd_frac": 0.0,
+        "top_fns": [
+          {
+            "fn": "LZ4_compress_fast_extState_fastReset",
+            "samples": 107,
+            "pct": 58.5
+          },
+          {
+            "fn": "main",
+            "samples": 55,
+            "pct": 30.1
+          },
+          {
+            "fn": "LZ4_decompress_safe",
+            "samples": 19,
+            "pct": 10.4
+          },
+          {
+            "fn": "memcpy@plt",
+            "samples": 1,
+            "pct": 0.5
+          },
+          {
+            "fn": "LZ4_compress_fast",
+            "samples": 1,
+            "pct": 0.5
+          }
+        ]
+      }
+    }
+  ]
+}

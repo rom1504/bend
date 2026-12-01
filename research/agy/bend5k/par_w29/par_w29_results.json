@@ -1,0 +1,562 @@
+{
+  "cpu": "Intel Xeon E3-1245 V2 @ 3.40GHz (4C/8T)",
+  "runs_per_cfg": 3,
+  "pin_1t_2t_4t": "CPUs 4-7 (4 physical cores)",
+  "pin_8t": "CPUs 0-7 (4C/8T)",
+  "results": [
+    {
+      "name": "raytrace",
+      "kind": "unmodified_upstream",
+      "pattern": "b5k_par_fork2",
+      "par_syms": [
+        "$par.colf",
+        "$par.rowf",
+        "b5k_par_budget",
+        "b5k_par_fork2"
+      ],
+      "checksum": "1924309504",
+      "bit_identical": true,
+      "gcc_o2": {
+        "median_s": 29.8297,
+        "runs_s": [
+          19.1715,
+          29.8297,
+          41.0382
+        ],
+        "user_s": 19.2155,
+        "eff_cores": 0.64,
+        "stdout": "1924309504"
+      },
+      "gcc_o3": {
+        "median_s": 18.1033,
+        "runs_s": [
+          23.3661,
+          18.1033,
+          12.1457
+        ],
+        "user_s": 11.8398,
+        "eff_cores": 0.65,
+        "stdout": "1924309504"
+      },
+      "bend5k_o2": {
+        "median_s": 20.336,
+        "runs_s": [
+          20.336,
+          20.2427,
+          22.2502
+        ],
+        "user_s": 20.2637,
+        "eff_cores": 1.0,
+        "stdout": "1924309504"
+      },
+      "par_1t": {
+        "median_s": 20.7041,
+        "runs_s": [
+          21.1406,
+          20.7041,
+          20.4945
+        ],
+        "user_s": 20.5327,
+        "eff_cores": 0.99,
+        "stdout": "1924309504"
+      },
+      "par_2t": {
+        "median_s": 14.7837,
+        "runs_s": [
+          14.7837,
+          16.317,
+          12.5215
+        ],
+        "user_s": 21.1716,
+        "eff_cores": 1.43,
+        "stdout": "1924309504"
+      },
+      "par_4t": {
+        "median_s": 11.8199,
+        "runs_s": [
+          9.3988,
+          11.8199,
+          54.4988
+        ],
+        "user_s": 25.8969,
+        "eff_cores": 2.19,
+        "stdout": "1924309504"
+      },
+      "par_8t": {
+        "median_s": 5.9834,
+        "runs_s": [
+          5.5659,
+          6.0688,
+          5.9834
+        ],
+        "user_s": 31.8675,
+        "eff_cores": 5.33,
+        "stdout": "1924309504"
+      },
+      "speedup_4t_vs_1t": 1.75,
+      "speedup_4t_vs_gcc_o3": 1.53,
+      "speedup_8t_vs_gcc_o3": 3.03
+    },
+    {
+      "name": "mandelbrot",
+      "kind": "unmodified_upstream",
+      "pattern": "b5k_par_fork2",
+      "par_syms": [
+        "$par.rcol",
+        "b5k_par_budget",
+        "b5k_par_fork2"
+      ],
+      "checksum": "3101455856",
+      "bit_identical": true,
+      "gcc_o2": {
+        "median_s": 3.3849,
+        "runs_s": [
+          3.3922,
+          3.3849,
+          3.3395
+        ],
+        "user_s": 3.3831,
+        "eff_cores": 1.0,
+        "stdout": "3101455856"
+      },
+      "gcc_o3": {
+        "median_s": 2.6855,
+        "runs_s": [
+          2.7281,
+          2.6855,
+          2.572
+        ],
+        "user_s": 2.6754,
+        "eff_cores": 1.0,
+        "stdout": "3101455856"
+      },
+      "bend5k_o2": {
+        "median_s": 3.0131,
+        "runs_s": [
+          3.0131,
+          3.0109,
+          3.1351
+        ],
+        "user_s": 3.0108,
+        "eff_cores": 1.0,
+        "stdout": "3101455856"
+      },
+      "par_1t": {
+        "median_s": 3.2747,
+        "runs_s": [
+          3.1624,
+          3.2747,
+          3.4458
+        ],
+        "user_s": 3.2527,
+        "eff_cores": 0.99,
+        "stdout": "3101455856"
+      },
+      "par_2t": {
+        "median_s": 2.8198,
+        "runs_s": [
+          3.1869,
+          2.4402,
+          2.8198
+        ],
+        "user_s": 3.274,
+        "eff_cores": 1.16,
+        "stdout": "3101455856"
+      },
+      "par_4t": {
+        "median_s": 2.1698,
+        "runs_s": [
+          2.1698,
+          2.0919,
+          2.6204
+        ],
+        "user_s": 3.5066,
+        "eff_cores": 1.62,
+        "stdout": "3101455856"
+      },
+      "par_8t": {
+        "median_s": 2.9001,
+        "runs_s": [
+          2.5827,
+          3.2048,
+          2.9001
+        ],
+        "user_s": 4.5946,
+        "eff_cores": 1.58,
+        "stdout": "3101455856"
+      },
+      "speedup_4t_vs_1t": 1.51,
+      "speedup_4t_vs_gcc_o3": 1.24,
+      "speedup_8t_vs_gcc_o3": 0.93
+    },
+    {
+      "name": "s2_polybench_2mm",
+      "kind": "unmodified_train",
+      "pattern": "b5k_par_for",
+      "par_syms": [
+        "$direct.pseq.p1_i_loop",
+        "$direct.pseq.p2_i_loop",
+        "b5k_par_budget",
+        "b5k_par_for"
+      ],
+      "checksum": "19795531",
+      "bit_identical": true,
+      "gcc_o2": {
+        "median_s": 0.0156,
+        "runs_s": [
+          0.0382,
+          0.0156,
+          0.0144
+        ],
+        "user_s": 0.0103,
+        "eff_cores": 0.66,
+        "stdout": "19795531"
+      },
+      "gcc_o3": {
+        "median_s": 0.0051,
+        "runs_s": [
+          0.0051,
+          0.0055,
+          0.0048
+        ],
+        "user_s": 0.0031,
+        "eff_cores": 0.61,
+        "stdout": "19795531"
+      },
+      "bend5k_o2": {
+        "median_s": 0.0196,
+        "runs_s": [
+          0.0222,
+          0.0196,
+          0.0188
+        ],
+        "user_s": 0.0177,
+        "eff_cores": 0.9,
+        "stdout": "19795531"
+      },
+      "par_1t": {
+        "median_s": 0.0198,
+        "runs_s": [
+          0.0189,
+          0.0198,
+          0.021
+        ],
+        "user_s": 0.0182,
+        "eff_cores": 0.92,
+        "stdout": "19795531"
+      },
+      "par_2t": {
+        "median_s": 0.0109,
+        "runs_s": [
+          0.0115,
+          0.0109,
+          0.0108
+        ],
+        "user_s": 0.0129,
+        "eff_cores": 1.19,
+        "stdout": "19795531"
+      },
+      "par_4t": {
+        "median_s": 0.0074,
+        "runs_s": [
+          0.0074,
+          0.0068,
+          0.0078
+        ],
+        "user_s": 0.0138,
+        "eff_cores": 1.87,
+        "stdout": "19795531"
+      },
+      "par_8t": {
+        "median_s": 0.0073,
+        "runs_s": [
+          0.0071,
+          0.0077,
+          0.0073
+        ],
+        "user_s": 0.0241,
+        "eff_cores": 3.32,
+        "stdout": "19795531"
+      },
+      "speedup_4t_vs_1t": 2.68,
+      "speedup_4t_vs_gcc_o3": 0.69,
+      "speedup_8t_vs_gcc_o3": 0.7
+    },
+    {
+      "name": "s3_polybench_syr2k",
+      "kind": "unmodified_train",
+      "pattern": "b5k_par_for",
+      "par_syms": [
+        "$direct.pseq.syr_i",
+        "b5k_par_budget",
+        "b5k_par_for"
+      ],
+      "checksum": "216043434",
+      "bit_identical": true,
+      "gcc_o2": {
+        "median_s": 0.0087,
+        "runs_s": [
+          0.0079,
+          0.0087,
+          0.0094
+        ],
+        "user_s": 0.0072,
+        "eff_cores": 0.83,
+        "stdout": "216043434"
+      },
+      "gcc_o3": {
+        "median_s": 0.0081,
+        "runs_s": [
+          0.0082,
+          0.008,
+          0.0081
+        ],
+        "user_s": 0.0063,
+        "eff_cores": 0.78,
+        "stdout": "216043434"
+      },
+      "bend5k_o2": {
+        "median_s": 0.0207,
+        "runs_s": [
+          0.0207,
+          0.0201,
+          0.0212
+        ],
+        "user_s": 0.0185,
+        "eff_cores": 0.89,
+        "stdout": "216043434"
+      },
+      "par_1t": {
+        "median_s": 0.021,
+        "runs_s": [
+          0.0211,
+          0.0209,
+          0.021
+        ],
+        "user_s": 0.0185,
+        "eff_cores": 0.88,
+        "stdout": "216043434"
+      },
+      "par_2t": {
+        "median_s": 0.0152,
+        "runs_s": [
+          0.0157,
+          0.0152,
+          0.0148
+        ],
+        "user_s": 0.0208,
+        "eff_cores": 1.37,
+        "stdout": "216043434"
+      },
+      "par_4t": {
+        "median_s": 0.0101,
+        "runs_s": [
+          0.0101,
+          0.01,
+          0.0103
+        ],
+        "user_s": 0.023,
+        "eff_cores": 2.28,
+        "stdout": "216043434"
+      },
+      "par_8t": {
+        "median_s": 0.0077,
+        "runs_s": [
+          0.0087,
+          0.0077,
+          0.0074
+        ],
+        "user_s": 0.0242,
+        "eff_cores": 3.15,
+        "stdout": "216043434"
+      },
+      "speedup_4t_vs_1t": 2.08,
+      "speedup_4t_vs_gcc_o3": 0.8,
+      "speedup_8t_vs_gcc_o3": 1.05
+    },
+    {
+      "name": "par_mandelbrot_4k",
+      "kind": "full_parallel_proof",
+      "pattern": "b5k_par_fork2",
+      "par_syms": [
+        "$par.rcol",
+        "b5k_par_budget",
+        "b5k_par_fork2"
+      ],
+      "checksum": "1536903711",
+      "bit_identical": true,
+      "gcc_o2": {
+        "median_s": 2.9255,
+        "runs_s": [
+          2.9255,
+          2.8871,
+          2.9968
+        ],
+        "user_s": 2.9119,
+        "eff_cores": 1.0,
+        "stdout": "1536903711"
+      },
+      "gcc_o3": {
+        "median_s": 2.9316,
+        "runs_s": [
+          2.9182,
+          2.9316,
+          3.0141
+        ],
+        "user_s": 2.9175,
+        "eff_cores": 1.0,
+        "stdout": "1536903711"
+      },
+      "bend5k_o2": {
+        "median_s": 1.273,
+        "runs_s": [
+          1.2713,
+          1.273,
+          1.2797
+        ],
+        "user_s": 1.2667,
+        "eff_cores": 1.0,
+        "stdout": "1536903711"
+      },
+      "par_1t": {
+        "median_s": 1.2661,
+        "runs_s": [
+          1.2661,
+          1.2725,
+          1.2648
+        ],
+        "user_s": 1.2562,
+        "eff_cores": 0.99,
+        "stdout": "1536903711"
+      },
+      "par_2t": {
+        "median_s": 1.2843,
+        "runs_s": [
+          1.2843,
+          1.3124,
+          0.7423
+        ],
+        "user_s": 1.3454,
+        "eff_cores": 1.05,
+        "stdout": "1536903711"
+      },
+      "par_4t": {
+        "median_s": 0.3971,
+        "runs_s": [
+          0.3971,
+          0.5095,
+          0.389
+        ],
+        "user_s": 1.3623,
+        "eff_cores": 3.43,
+        "stdout": "1536903711"
+      },
+      "par_8t": {
+        "median_s": 0.4578,
+        "runs_s": [
+          0.4578,
+          0.3374,
+          0.5828
+        ],
+        "user_s": 2.4143,
+        "eff_cores": 5.27,
+        "stdout": "1536903711"
+      },
+      "speedup_4t_vs_1t": 3.19,
+      "speedup_4t_vs_gcc_o3": 7.38,
+      "speedup_8t_vs_gcc_o3": 6.4
+    },
+    {
+      "name": "par_gemm_256",
+      "kind": "full_parallel_proof",
+      "pattern": "b5k_par_for",
+      "par_syms": [
+        "$direct.pseq.gemm_i_loop",
+        "b5k_par_budget",
+        "b5k_par_for"
+      ],
+      "checksum": "1509626309",
+      "bit_identical": true,
+      "gcc_o2": {
+        "median_s": 0.3067,
+        "runs_s": [
+          0.3519,
+          0.2923,
+          0.3067
+        ],
+        "user_s": 0.3047,
+        "eff_cores": 0.99,
+        "stdout": "1509626309"
+      },
+      "gcc_o3": {
+        "median_s": 0.0686,
+        "runs_s": [
+          0.0705,
+          0.0686,
+          0.0674
+        ],
+        "user_s": 0.0645,
+        "eff_cores": 0.94,
+        "stdout": "1509626309"
+      },
+      "bend5k_o2": {
+        "median_s": 0.4778,
+        "runs_s": [
+          0.4875,
+          0.4778,
+          0.4774
+        ],
+        "user_s": 0.4715,
+        "eff_cores": 0.99,
+        "stdout": "1509626309"
+      },
+      "par_1t": {
+        "median_s": 0.4804,
+        "runs_s": [
+          0.4772,
+          0.4811,
+          0.4804
+        ],
+        "user_s": 0.4741,
+        "eff_cores": 0.99,
+        "stdout": "1509626309"
+      },
+      "par_2t": {
+        "median_s": 0.2497,
+        "runs_s": [
+          0.2626,
+          0.244,
+          0.2497
+        ],
+        "user_s": 0.4917,
+        "eff_cores": 1.97,
+        "stdout": "1509626309"
+      },
+      "par_4t": {
+        "median_s": 0.1294,
+        "runs_s": [
+          0.1294,
+          0.1292,
+          0.1351
+        ],
+        "user_s": 0.4929,
+        "eff_cores": 3.81,
+        "stdout": "1509626309"
+      },
+      "par_8t": {
+        "median_s": 0.1393,
+        "runs_s": [
+          0.1393,
+          0.1365,
+          0.1413
+        ],
+        "user_s": 1.0093,
+        "eff_cores": 7.25,
+        "stdout": "1509626309"
+      },
+      "speedup_4t_vs_1t": 3.71,
+      "speedup_4t_vs_gcc_o3": 0.53,
+      "speedup_8t_vs_gcc_o3": 0.49
+    }
+  ]
+}

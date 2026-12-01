@@ -65,8 +65,8 @@ def ra_touch_tail(+vd: Nat, +bw: U32, +same: Bool, +hs: RaVec<U32>, args: List<&
   match args:
     case Nil{}: ivs
     case Con{+a, t}:
-      +coal = Bool.and(same, Bool.or(U32.is_eq(a, i), U32.is_eq(ra_vec_get(U32, vd, 0, a, hs), U32.add(i, 1))))
-      ra_touch_tail(vd, bw, same, hs, t, U32.add(i, 1), ra_touch_w(vd, bw, ivs, a, idx, Bool.pick(U32, coal, 0, 1)),
+      +coal = Bool.and(same, U32.is_eq(a, i))
+      ra_touch_tail(vd, bw, same, hs, t, U32.add(i, 1), ra_touch_w(vd, bw, ivs, a, idx, Bool.pick(U32, coal, 0, 2)),
         idx)
 def ra_set_hint(vd: Nat, +d: U32, +s: U32, hs: RaVec<U32>) -> RaVec<U32>:
   ra_vec_set_if(U32, vd, U32.is_ne(d, s), d, U32.add(s, 1), hs)
@@ -124,7 +124,8 @@ def ra_scan_op(+vd: Nat, cd: Nat, +track_f: Bool, +bw: U32, st: RaScan, op: IrOp
       ra_rec(cd, 0, ra_touch(vd, bw, ivs, d, idx), bs, cb, nc, rb, nr, es, ra_mark_b(vd, track_f, d, f32s), nf32s, hs,
         ra_set_fconst(vd, d, cvals), idx)
     case ICopy{+d, +s}:
-      ra_rec(cd, 0, ra_touch(vd, bw, ra_touch(vd, bw, ivs, s, idx), d, idx), bs, cb, nc, rb, nr, es,
+      ra_rec(cd, 0, ra_touch(vd, bw, ra_touch_w(vd, bw, ivs, s, idx, Bool.pick(U32, U32.is_eq(d, s), 1, 2)), d, idx),
+        bs, cb, nc, rb, nr, es,
         ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, f32s)), d, f32s),
         ra_mark_b(vd, Bool.and(track_f, ra_vec_get(Bool, vd, False{}, s, nf32s)), d, nf32s),
         ra_copy_hint(vd, d, s, ivs, hs), ra_clr_cval(vd, d, cvals), idx)
@@ -284,15 +285,19 @@ def ra_loop_step_dep(ld: RaLoopDiff, +ord: U32, +dep: U32) -> U32:
   opt_if(U32, has_l,
     _ => U32.sub(U32.add(dep, ra_vec_get(U32, 8n, 0, ord, linc)), ra_vec_get(U32, 8n, 0, ord, ldec)),
     _ => 0)
+def ra_term_dep(fn_fid: U32, +dep1: U32, term: IrTerm) -> U32:
+  match term:
+    case TRet{_}: 0
+    case TFail{_}: 0
+    case TTailCall{fid, _}: Bool.pick(U32, U32.is_eq(fid, fn_fid), U32.min(dep1, 1), 0)
+    case _: dep1
 def ra_scan_blks(blks: List<&2, IrBlock>, +vd: Nat, +cd: Nat, +track_f: Bool, +fn_fid: U32, +ld: RaLoopDiff, +ord: U32,
   +dep: U32, st: RaScan) -> RaScan:
   match blks st:
     case Nil{} _: st
     case Con{IrBlock{bid, ops, +term}, t} RaScan{ivs, bs, cb, nc, rb, nr, es, f32s, nf32s, hs, cvals, +idx}:
       +dep1 = ra_loop_step_dep(ld, ord, dep)
-      +tt = opt_term_tag(term)
-      +is_exit = Bool.or(U32.is_eq(tt, 2), U32.is_eq(tt, 5))
-      +bw = Bool.pick(U32, is_exit, 1, ra_depth_w(dep1))
+      +bw = ra_depth_w(ra_term_dep(fn_fid, dep1, term))
       st0: RaScan = RaScan{ivs, ra_vec_set(U32, 8n, bid, U32.add(idx, 1), bs), cb, nc, rb, nr, es, f32s, nf32s, hs,
         cvals, idx}
       st1 = ra_scan_term(vd, cd, track_f, fn_fid, bw, ra_scan_ops(vd, cd, track_f, bw, ops, st0), term)
@@ -314,8 +319,7 @@ def ra_ext_end_all(+arity: U32, es: List<&2, RaEdge>, iv: RaIv) -> RaIv:
     case Con{+e1, Con{+e2, +t}}: ra_ext_end(arity, Con{e1, Con{e2, t}}, ra_ext_end(arity, Con{e1, Con{e2, t}}, iv))
 def ra_score_iv(+cval: U32, iv: RaIv) -> RaIv:
   RaIv{v, s, e, +u, lu, sn} = iv
-  +sc = Bool.pick(U32, Bool.or(U32.is_eq(cval, 1), U32.is_eq(cval, 2)), 1,
-    Bool.pick(U32, U32.is_eq(cval, 3), 2, U32.max(u, 3)))
+  +sc = Bool.pick(U32, Bool.or(U32.is_eq(cval, 1), U32.is_eq(cval, 2)), U32.max(U32.shrn(u, 1n), 1), u)
   RaIv{v, s, e, sc, lu, sn}
 type RaParts is Data:
   RaParts{cross: List<&2, RaIv>, xmm_nc: List<&2, RaIv>, gpr_nc: List<&2, RaIv>}
@@ -1269,6 +1273,38 @@ def peep_step_xmm(dlim: Nat, h: X64Inst, t: List<&2, X64Inst>, +acc: List<&2, X6
         t2),
         Con{XXmmStore{b1, d1, x1}, acc}}
     case inst rest: PeepSt{rest, Con{inst, acc}}
+def peep_ld_st_drop(fuel: Nat, +r1: U32, +d1: U32, xs: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  match fuel xs:
+    case 0n rest: b5k_list_rev_go(X64Inst, acc, rest)
+    case _ Nil{}: b5k_list_rev(X64Inst, acc)
+    case 1n+p Con{XStore{+sb, +sd, +sr}, +t}:
+      opt_if(List<&2, X64Inst>, Bool.and(U32.is_eq(sb, 5), Bool.and(U32.is_eq(sd, d1), U32.is_eq(sr, r1))),
+        _ => b5k_list_rev_go(X64Inst, acc, t),
+        _ => opt_if(List<&2, X64Inst>, peep_no_alias(XStore{sb, sd, sr}, 5, d1, r1),
+          _ => peep_ld_st_drop(p, r1, d1, t, Con{XStore{sb, sd, sr}, acc}),
+          _ => b5k_list_rev_go(X64Inst, acc, Con{XStore{sb, sd, sr}, t})))
+    case 1n+p Con{+h, +t}:
+      opt_if(List<&2, X64Inst>, peep_no_alias(h, 5, d1, r1),
+        _ => peep_ld_st_drop(p, r1, d1, t, Con{h, acc}),
+        _ => b5k_list_rev_go(X64Inst, acc, Con{h, t}))
+def peep_load_match(+r1: U32, +b1: U32, +d1: U32, t2: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt:
+  match t2:
+    case Con{XLoad{+r2, +b2, +d2}, t3}:
+      PeepSt{peep_sl_tail(Bool.and(Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), U32.is_ne(r1, b1)),
+        U32.is_eq(r1, r2), XMovRR{r2, r1}, XLoad{r2, b2, d2}, t3), Con{XLoad{r1, b1, d1}, acc}}
+    case Con{XMovRR{+r2, +s}, +t3}:
+      peep_fwd(peep_and_dead(Bool.and(U32.is_eq(r1, s), U32.is_ne(r1, r2)), 4n, r1, t3), XLoad{r2, b1, d1},
+        XLoad{r1, b1, d1}, XMovRR{r2, s}, t3, acc)
+    case Con{+m1, Con{XLoad{+r2, +b2, +d2}, t3}}:
+      PeepSt{Con{m1,
+        peep_sl_tail(Bool.and(Bool.and(Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), U32.is_ne(r1, b1)),
+        peep_no_alias(m1, b1, d1, r1)), U32.is_eq(r1, r2), XMovRR{r2, r1}, XLoad{r2, b2, d2}, t3)},
+        Con{XLoad{r1, b1, d1}, acc}}
+    case rest: PeepSt{rest, Con{XLoad{r1, b1, d1}, acc}}
+def peep_load_step(+r1: U32, +b1: U32, +d1: U32, +t1: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> PeepSt:
+  opt_if(PeepSt, Bool.and(U32.is_eq(b1, 5), peep_dead_reg(8n, r1, t1)), _ => PeepSt{t1, acc},
+    _ => peep_load_match(r1, b1, d1,
+      opt_if(List<&2, X64Inst>, U32.is_eq(b1, 5), _ => peep_ld_st_drop(4n, r1, d1, t1, Nil{}), _ => t1), acc))
 def peep_step(dlim: Nat, use_cmov: Bool, lcnt: RaVec<U32>, h: X64Inst, t: List<&2, X64Inst>, +acc: List<&2,
   X64Inst>) -> PeepSt:
   match h t:
@@ -1281,17 +1317,7 @@ def peep_step(dlim: Nat, use_cmov: Bool, lcnt: RaVec<U32>, h: X64Inst, t: List<&
     case XShift{a, b, c, d} t1: peep_step_alu(dlim, XShift{a, b, c, d}, t1, acc)
     case XAluRR{a, b, c} t1: peep_step_alu(dlim, XAluRR{a, b, c}, t1, acc)
     case XStore{b1, d1, r1} rest: peep_st_fwd(b1, d1, r1, rest, acc)
-    case XLoad{+r1, +b1, +d1} Con{XLoad{+r2, +b2, +d2}, t2}:
-      PeepSt{peep_sl_tail(Bool.and(Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), U32.is_ne(r1, b1)),
-        U32.is_eq(r1, r2), XMovRR{r2, r1}, XLoad{r2, b2, d2}, t2), Con{XLoad{r1, b1, d1}, acc}}
-    case XLoad{+r1, +b, +d} Con{XMovRR{+r2, +s}, +t2}:
-      peep_fwd(peep_and_dead(Bool.and(U32.is_eq(r1, s), U32.is_ne(r1, r2)), 4n, r1, t2), XLoad{r2, b, d},
-        XLoad{r1, b, d}, XMovRR{r2, s}, t2, acc)
-    case XLoad{+r1, +b1, +d1} Con{+m1, Con{XLoad{+r2, +b2, +d2}, t2}}:
-      PeepSt{Con{m1,
-        peep_sl_tail(Bool.and(Bool.and(Bool.and(U32.is_eq(b1, b2), U32.is_eq(d1, d2)), U32.is_ne(r1, b1)),
-        peep_no_alias(m1, b1, d1, r1)), U32.is_eq(r1, r2), XMovRR{r2, r1}, XLoad{r2, b2, d2}, t2)},
-        Con{XLoad{r1, b1, d1}, acc}}
+    case XLoad{r1, b1, d1} rest: peep_load_step(r1, b1, d1, rest, acc)
     case XJmp{+lbl1} Con{XLabel{+lbl2}, t2}:
       peep_drop_dead(U32.is_eq(lbl1, lbl2), XJmp{lbl1}, Con{XLabel{lbl2}, t2}, acc)
     case XLabel{+id} rest: peep_drop_dead(Bool.and(use_cmov, peep_lbl_zero(id, lcnt)), XLabel{id}, rest, acc)

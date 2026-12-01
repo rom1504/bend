@@ -95,7 +95,8 @@ def elf_inst_len(inst: X64Inst) -> U32:
     case XCvt{op, dst, src}: Bool.pick(U32, Bool.or(U32.is_lt(op, 2), elf_is_hi(dst, src)), 5, 4)
     case XExtReloc{+k, _, +c}:
       Bool.pick(U32, U32.is_eq(k, 2), 7,
-        Bool.pick(U32, U32.is_eq(k, 3), 3, Bool.pick(U32, U32.is_eq(k, 4), elf_sib4_len(c), 0)))
+        Bool.pick(U32, U32.is_eq(k, 3), 3,
+        Bool.pick(U32, U32.is_eq(k, 4), elf_sib4_len(c), Bool.pick(U32, U32.is_eq(k, 5), 23, 0))))
     case _: 3
 def elf_lbl_key(+id: U32) -> U32:
   Bool.pick(U32, U32.is_ge(id, 2147483648), U32.add(U32.sub(id, 2147483648), 131072), id)
@@ -351,6 +352,8 @@ def elf_pass1_go(fuel: Nat, +do_lut: Bool, +lcnt: RaVec<U32>, st: P1St) -> RaVec
     case 1n+p P1St{Con{_, t}, 1n+sk, off, lbls}: elf_pass1_go(p, do_lut, lcnt, P1St{t, sk, off, lbls})
     case 1n+p P1St{Con{XLabel{id}, t}, _, +off, lbls}:
       elf_pass1_go(p, do_lut, lcnt, P1St{t, 0n, off, ra_vec_set(U32, 9n, elf_lbl_key(id), off, lbls)})
+    case 1n+p P1St{Con{XExtReloc{5, _, +c}, t}, _, off, lbls}:
+      elf_pass1_go(p, do_lut, lcnt, P1St{t, U32.to_nat(U32.shrn(c, 8n)), U32.add(off, 23), lbls})
     case 1n+p P1St{Con{XTestRR{+a, +b}, Con{XJcc{5, +nlbl}, +body}}, _, +off, lbls}:
       elf_pass1_go(p, do_lut, lcnt,
         elf_p1_lut(elf_lut_start(Bool.and(do_lut, U32.is_eq(a, b)), lcnt, a, nlbl, body), off, U32.add(off, 3), 0n,
@@ -707,6 +710,24 @@ def elf_emit_aluri_lut(do_lut: Bool, op: U32, d: U32, +ok: Bool, lcnt: RaVec<U32
     case True{}:
       +b2 = b1
       elf_emit_lut(elf_alu_lut(True{}, op, d, ok, lcnt, t), lbls, Bool.pick(Nat, ok, 2n, 0n), b2, t, b2, rels, luts)
+def elf_emit_jtbl_entries(rem: Nat, +base_off: U32, +lbls: RaVec<U32>, xs: List<&2, X64Inst>,
+  luts: ByteBuf) -> List<&2, X64Inst> & ByteBuf:
+  match rem xs:
+    case 0n _: (xs, luts)
+    case 1n+p Con{XJcc{_, tgt}, t}:
+      elf_emit_jtbl_entries(p, base_off, lbls, t,
+        bb_emit_u32(luts, U32.sub(ra_vec_get(U32, 9n, 0, elf_lbl_key(tgt), lbls), base_off)))
+    case _ _: (xs, luts)
+def elf_emit_jtbl(+idx: U32, +span: U32, +lbls: RaVec<U32>, t: List<&2, X64Inst>, +off: U32, rev: List<&2, U32>,
+  rels: List<&2, ElfReloc>, +luts: ByteBuf) -> EmitSt:
+  r1 = e_u32(e_b3(rev, 72, 141, 13), 0)
+  r2 = e_b4(r1, elf_rex(1, 0, idx, 1), 99, 4, U32.or(129, U32.shln(U32.and(idx, 7), 3n)))
+  r3 = e_u32(e_b3(r2, 72, 141, 13), 0)
+  r4 = e_b2(e_b3(r3, 72, 1, 200), 255, 224)
+  ra_un_pair(List<&2, X64Inst>, ByteBuf, EmitSt,
+    elf_emit_jtbl_entries(U32.to_nat(span), U32.add(off, 18), lbls, t, luts),
+    rest => luts1 => EmitSt{rest, 0n, ByteBuf{U32.add(off, 23), r4},
+      Con{ElfReloc{U32.add(off, 3), ".rodata", 2, U32.sub(bb_len(luts), 4)}, rels}, luts1})
 def elf_emit_insts_go(fuel: Nat, +do_lut: Bool, +lcnt: RaVec<U32>, +lbls: RaVec<U32>, st: EmitSt) -> ByteBuf & (List<&2,
   ElfReloc> & ByteBuf):
   match fuel st:
@@ -720,6 +741,9 @@ def elf_emit_insts_go(fuel: Nat, +do_lut: Bool, +lcnt: RaVec<U32>, +lbls: RaVec<
       elf_emit_insts_go(p, do_lut, lcnt, lbls,
         EmitSt{t, 0n, ByteBuf{U32.add(off, 7), e_u32(e_b3(rev, elf_rex(1, reg, 0, 0), 141, elf_modrm(0, reg, 5)), 0)},
         Con{ElfReloc{U32.add(off, 3), ".rodata", 2, U32.sub(bb_len(luts), 4)}, rels}, luts})
+    case 1n+p EmitSt{Con{XExtReloc{5, _, +c}, t}, _, ByteBuf{off, rev}, rels, luts}:
+      elf_emit_insts_go(p, do_lut, lcnt, lbls,
+        elf_emit_jtbl(U32.and(c, 255), U32.shrn(c, 8n), lbls, t, off, rev, rels, luts))
     case 1n+p EmitSt{Con{XTestRR{a, b0}, Con{XJcc{5, nlbl}, body}}, _, ByteBuf{off, rev}, rels, luts}:
       elf_emit_insts_go(p, do_lut, lcnt, lbls,
         elf_emit_test_jcc(do_lut, a, b0, nlbl, body, lcnt, lbls, off, rev, rels, luts))

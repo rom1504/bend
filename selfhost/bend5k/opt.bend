@@ -2272,7 +2272,18 @@ def opt_fuse_scan(+defc: U32Map, +ar: U32, +preds: U32Map, +bmap: RaVec<Maybe<&2
         ra_vec_get(Maybe<&2, IrBlock>, 5n, None{}, tb1, bmap), None{}),
         ra_vec_get(Maybe<&2, IrBlock>, 5n, None{}, fb1, bmap), preds, bmap, id, c, tb1, fb1, rep))
     case Con{_, t}: opt_fuse_scan(defc, ar, preds, bmap, t, rep)
-def opt_sink_info(+defc: U32Map, +ar: U32, op: IrOp) -> U32:
+def opt_sink_mem_safe(op: IrOp) -> Bool:
+  match op:
+    case IConst{_, _}: True{}
+    case IFlt{_, _}: True{}
+    case ICopy{_, _}: True{}
+    case IBin{_, _, _, _}: True{}
+    case IUn{_, _, _}: True{}
+    case ICmp{_, _, _, _}: True{}
+    case ITag{_, _}: True{}
+    case IArrOp{Con{_, Nil{}}, 78, _}: True{}
+    case _: False{}
+def opt_sink_info(+defc: U32Map, +ar: U32, +mem_ok: Bool, +pd: U32Map, op: IrOp) -> U32:
   match op:
     case IBin{+d, +bop, a, b}:
       Bool.pick(U32,
@@ -2293,6 +2304,13 @@ def opt_sink_info(+defc: U32Map, +ar: U32, op: IrOp) -> U32:
     case IConst{+d, _}:
       Bool.pick(U32, Bool.and(U32.is_ge(d, ar), U32.is_eq(um_get(defc, d), 1)), U32.or(U32.shln(U32.add(d, 1), 3n), 1),
         0)
+    case IArrOp{Con{+d, Nil{}}, 78, Con{+a, Con{+i, Nil{}}}}:
+      Bool.pick(U32,
+        Bool.and(mem_ok,
+        Bool.and(U32.is_ge(d, ar),
+        Bool.and(U32.is_eq(um_get(defc, d), 1),
+        Bool.and(U32.is_zero(um_get(pd, a)), U32.is_zero(um_get(pd, i)))))),
+        U32.or(U32.shln(U32.add(d, 1), 3n), 4), 0)
     case _: 0
 type SinkSt is Data:
   SinkSt{ut: U32Map, uf: U32Map, keep: List<&2, IrOp>, st: List<&2, IrOp>, sf: List<&2, IrOp>, ct: U32, cf: U32}
@@ -2303,18 +2321,20 @@ def opt_sink_step(go_t: Bool, go_f: Bool, +op: IrOp, cost: U32, ut: U32Map, uf: 
     case False{} True{}: SinkSt{ut, opt_op_uses(op, uf), keep, st, Con{op, sf}, ct, U32.add(cf, cost)}
     case _ _: SinkSt{ut, uf, Con{op, keep}, st, sf, ct, cf}
 def opt_sink_walk(+defc: U32Map, +uses: U32Map, +ar: U32, +okt: Bool, +okf: Bool, ops_rev: List<&2, IrOp>,
-  s: SinkSt) -> SinkSt:
+  +mem_ok: Bool, +pd: U32Map, s: SinkSt) -> SinkSt:
   match ops_rev s:
     case Nil{} _: s
     case Con{+op, t} SinkSt{+ut, +uf, keep, st, sf, ct, cf}:
-      +inf = opt_sink_info(defc, ar, op)
+      +inf = opt_sink_info(defc, ar, mem_ok, pd, op)
       +d = U32.sub(U32.shrn(inf, 3n), 1)
       +tu = Bool.pick(U32, U32.is_ne(inf, 0), um_get(uses, d), 0)
       +go_t = Bool.and(okt, Bool.and(U32.is_ne(tu, 0), U32.is_eq(um_get(ut, d), tu)))
-      opt_sink_walk(defc, uses, ar, okt, okf, t,
-        opt_sink_step(go_t,
-        Bool.and(Bool.not(go_t), Bool.and(okf, Bool.and(U32.is_ne(tu, 0), U32.is_eq(um_get(uf, d), tu)))), op,
-        U32.and(inf, 7), ut, uf, keep, st, sf, ct, cf))
+      +go_f = Bool.and(Bool.not(go_t), Bool.and(okf, Bool.and(U32.is_ne(tu, 0), U32.is_eq(um_get(uf, d), tu))))
+      +kept = Bool.not(Bool.or(go_t, go_f))
+      +m1 = Bool.pick(Bool, kept, Bool.and(mem_ok, opt_sink_mem_safe(op)), mem_ok)
+      +pd1 = Bool.pick(U32Map, kept, opt_op_defs(op, pd), pd)
+      opt_sink_walk(defc, uses, ar, okt, okf, t, m1, pd1,
+        opt_sink_step(go_t, go_f, op, U32.and(inf, 7), ut, uf, keep, st, sf, ct, cf))
 type SinkBlksRes is Data:
   SinkBlksRes{blks_rev: List<&2, IrBlock>, prep: RaVec<List<&2, IrOp>>}
 def opt_sink_side(is_t: Bool, id: U32, c: U32, +tb: U32, +fb: U32, s: SinkSt, acc: List<&2, IrBlock>,
@@ -2334,11 +2354,11 @@ def opt_sink_commit(wt: Bool, wf: Bool, id: U32, orig: List<&2, IrOp>, c: U32, +
         ra_vec_set(List<&2, IrOp>, 5n, fb, sf, ra_vec_set(List<&2, IrOp>, 5n, tb, st, prep))}
     case True{} False{}:
       opt_sink_side(True{}, id, c, tb, fb,
-        opt_sink_walk(defc, uses, ar, True{}, False{}, b5k_list_rev(IrOp, orig),
+        opt_sink_walk(defc, uses, ar, True{}, False{}, b5k_list_rev(IrOp, orig), True{}, UM0{},
         SinkSt{ut0, UM0{}, Nil{}, Nil{}, Nil{}, 0, 0}), acc, prep)
     case False{} True{}:
       opt_sink_side(False{}, id, c, tb, fb,
-        opt_sink_walk(defc, uses, ar, False{}, True{}, b5k_list_rev(IrOp, orig),
+        opt_sink_walk(defc, uses, ar, False{}, True{}, b5k_list_rev(IrOp, orig), True{}, UM0{},
         SinkSt{UM0{}, uf0, Nil{}, Nil{}, Nil{}, 0, 0}), acc, prep)
 
 # Pass G — Identity Match-Arm Elision
@@ -3648,7 +3668,8 @@ def opt_sink_blk(id: U32, +ops: List<&2, IrOp>, c: U32, +tb: U32, +fb: U32, +okt
   +ut0 = Bool.pick(U32Map, okt, opt_blk_uses_mb(ra_vec_get(Maybe<&2, IrBlock>, 5n, None{}, tb, bmap)), UM0{})
   +uf0 = Bool.pick(U32Map, okf, opt_blk_uses_mb(ra_vec_get(Maybe<&2, IrBlock>, 5n, None{}, fb, bmap)), UM0{})
   opt_un_sink(SinkBlksRes,
-    opt_sink_walk(defc, uses, ar, okt, okf, b5k_list_rev(IrOp, ops), SinkSt{ut0, uf0, Nil{}, Nil{}, Nil{}, 0, 0}),
+    opt_sink_walk(defc, uses, ar, okt, okf, b5k_list_rev(IrOp, ops), True{}, UM0{},
+    SinkSt{ut0, uf0, Nil{}, Nil{}, Nil{}, 0, 0}),
     keep => st => sf => ct => cf => opt_sink_commit(U32.is_ge(ct, 4), U32.is_ge(cf, 4), id, ops, c, tb, fb, defc, uses,
       ar, ut0, uf0, keep, st, sf, acc, prep))
 def opt_sink_scan(+defc: U32Map, +uses: U32Map, +ar: U32, +preds: U32Map, +bmap: RaVec<Maybe<&2, IrBlock>>,
@@ -3724,9 +3745,8 @@ def opt_ru_prop(+preds: U32Map, +jmps: U32Map, +bmap: RaVec<Maybe<&2, IrBlock>>,
       Bool.pick(RaVec<List<&2, ReuseTok>>, ok_m,
         ra_vec_set(List<&2, ReuseTok>, 5n, m, opt_ru_filter_m(opt_ru_blk_ud(mbf, opt_ru_blk_ud(mbt, UM0{})), Con{h, t}),
           pmap),
-        Bool.pick(RaVec<List<&2, ReuseTok>>, diam,
-          ra_vec_set(List<&2, ReuseTok>, 5n, fb, Con{h, t}, ra_vec_set(List<&2, ReuseTok>, 5n, tb, Con{h, t}, pmap)),
-          pmap))
+        opt_rv_put(List<&2, ReuseTok>, opt_is_sp(preds, id, fb), 5n, fb, Con{h, t},
+          opt_rv_put(List<&2, ReuseTok>, opt_is_sp(preds, id, tb), 5n, tb, Con{h, t}, pmap)))
     case TSwitch{_, arms, +db} Con{+h, +t}:
       opt_rv_put(List<&2, ReuseTok>, opt_is_sp(preds, id, db), 5n, db, Con{h, t},
         opt_ru_prop_arms(preds, id, Con{h, t}, arms, pmap))
@@ -4083,9 +4103,12 @@ def opt_map_blk_step(k: BlkMap, b: IrBlock) -> IrBlock:
             +hit_done = Bool.and(U32.is_ne(dp1, 0),
               Bool.and(U32.is_eq(um_get(lh1, adp), 1),
                 Bool.and(U32.is_eq(um_get(lv1, adp), 1), opt_done_safe_args(pn, ar, args, 0))));
-            Bool.pick(IrBlock, Bool.or(hit_abs, hit_done),
-              IrBlock{id, b5k_list_app(IrOp, ops, b5k_list_rev(IrOp, opt_abs_emit_cps(pn, args, 0, Nil{}))), TJmp{eb}},
-              IrBlock{id, ops, TTailCall{cfid, args}}))),
+            Bool.pick(IrBlock, hit_abs,
+              IrBlock{id, ops, TJmp{eb}},
+              Bool.pick(IrBlock, hit_done,
+                IrBlock{id,
+                  b5k_list_app(IrOp, ops, b5k_list_rev(IrOp, opt_abs_emit_cps(pn, args, 0, Nil{}))), TJmp{eb}},
+                IrBlock{id, ops, TTailCall{cfid, args}})))),
         _ => IrBlock{id, ops, TTailCall{cfid, args}})
     case BMAbsRw{_, _, _, _, _, _, _, _, _, _} other: other
     case BMHoBeta{cf, cn, defc, uses, ar} IrBlock{id, ops, term}:
@@ -4168,9 +4191,75 @@ def opt_jt_round(+ar: U32, +blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
     opt_elim_unreach(opt_map_blks(BMJtRw{defc, ar, gh, gv,
     cf_collect_facts(defc, ar, opt_preds_init(blks), blks, RVEmpty{}),
     opt_jt_collect(opt_blks_uses(blks, UM0{}), gh, gv, blks, RVEmpty{})}, blks))))
+def opt_lh_ops_z(+v: U32, +gh: U32Map, +gv: U32Map, ops: List<&2, IrOp>, +lz: U32Map, +st: U32) -> Bool:
+  match ops:
+    case Nil{}: U32.is_eq(st, 1)
+    case Con{IConst{+d, +val}, t}:
+      +iz = U32.is_zero(val)
+      opt_lh_ops_z(v, gh, gv, t, um_set(lz, d, Bool.to_u32(iz)),
+        Bool.pick(U32, U32.is_eq(d, v), Bool.pick(U32, iz, 1, 2), st))
+    case Con{ICopy{+d, +s}, t}:
+      +iz = Bool.or(U32.is_ne(um_get(lz, s), 0), Bool.and(U32.is_eq(um_get(gh, s), 1), U32.is_zero(um_get(gv, s))))
+      opt_lh_ops_z(v, gh, gv, t, um_set(lz, d, Bool.to_u32(iz)),
+        Bool.pick(U32, U32.is_eq(d, v), Bool.pick(U32, iz, 1, 2), st))
+    case Con{+op, t}:
+      +dm = opt_op_defs(op, UM0{})
+      opt_lh_ops_z(v, gh, gv, t, opt_kill_op_dsts(op, lz), Bool.pick(U32, U32.is_ne(um_get(dm, v), 0), 2, st))
+def opt_lh_arms_hit(+tgt: U32, arms: List<&2, IrSwitchArm>) -> Bool:
+  match arms:
+    case Nil{}: False{}
+    case Con{IrArm{_, b}, t}: Bool.or(U32.is_eq(b, tgt), opt_lh_arms_hit(tgt, t))
+def opt_lh_term_hits(+tgt: U32, term: IrTerm) -> Bool:
+  match term:
+    case TJmp{b}: U32.is_eq(b, tgt)
+    case TBr{_, tb, fb}: Bool.or(U32.is_eq(tb, tgt), U32.is_eq(fb, tgt))
+    case TSwitch{_, arms, db}: Bool.or(U32.is_eq(db, tgt), opt_lh_arms_hit(tgt, arms))
+    case _: False{}
+def opt_lh_preds_ok(+hdr: U32, +v: U32, +gh: U32Map, +gv: U32Map, blks: List<&2, IrBlock>, +cnt: U32) -> Bool:
+  match blks:
+    case Nil{}: U32.is_ge(cnt, 1)
+    case Con{IrBlock{_, +ops, term}, +t}:
+      low_if(Bool, opt_lh_term_hits(hdr, term),
+        _ => Bool.and(opt_lh_ops_z(v, gh, gv, ops, UM0{}, 0), opt_lh_preds_ok(hdr, v, gh, gv, t, U32.add(cnt, 1))),
+        _ => opt_lh_preds_ok(hdr, v, gh, gv, t, cnt))
+def opt_lh_find_hdr(+nzb: U32, blks: List<&2, IrBlock>) -> U32:
+  match blks:
+    case Nil{}: 0
+    case Con{IrBlock{+id, _, term}, t}:
+      Bool.pick(U32, Bool.and(U32.is_ne(id, 0), opt_lh_term_hits(nzb, term)), id, opt_lh_find_hdr(nzb, t))
+def opt_lh_no_def(+v: U32, mb: Maybe<&2, IrBlock>) -> Bool:
+  match mb:
+    case Some{IrBlock{_, ops, _}}: U32.is_zero(um_get(opt_ops_defs(ops, UM0{}), v))
+    case None{}: False{}
+type LhRes is Data:
+  LhRes{blks: List<&2, IrBlock>, chg: Bool}
+def opt_lh_rw_blks(+ar: U32, +preds: U32Map, +gh: U32Map, +gv: U32Map, +bmap: RaVec<Maybe<&2, IrBlock>>,
+  +all_b: List<&2, IrBlock>, blks: List<&2, IrBlock>, +chg: Bool, acc: List<&2, IrBlock>) -> LhRes:
+  match blks:
+    case Nil{}: LhRes{b5k_list_rev(IrBlock, acc), chg}
+    case Con{IrBlock{+id, +ops, TBr{+v, +tb, +fb}}, t}:
+      +cand = Bool.and(U32.is_ne(id, 0),
+        Bool.and(U32.is_ge(v, ar),
+          Bool.and(U32.is_eq(um_get(preds, id), 1), U32.is_zero(um_get(opt_ops_defs(ops, UM0{}), v)))))
+      +hdr = Bool.pick(U32, cand, opt_lh_find_hdr(id, all_b), 0)
+      +ok = Bool.and(U32.is_ne(hdr, 0),
+        Bool.and(U32.is_ne(hdr, id),
+          Bool.and(opt_lh_no_def(v, opt_blk_get(bmap, hdr)), opt_lh_preds_ok(hdr, v, gh, gv, all_b, 0))))
+      opt_lh_rw_blks(ar, preds, gh, gv, bmap, all_b, t, Bool.or(chg, ok),
+        Con{IrBlock{id, ops, Bool.pick(IrTerm, ok, TJmp{fb}, TBr{v, tb, fb})}, acc})
+    case Con{b, t}: opt_lh_rw_blks(ar, preds, gh, gv, bmap, all_b, t, chg, Con{b, acc})
+def opt_lh_fin(+orig: List<&2, IrBlock>, r: LhRes) -> List<&2, IrBlock>:
+  match r:
+    case LhRes{blks1, True{}}: opt_dce_round(opt_merge_n(2n, opt_elim_unreach(blks1)))
+    case LhRes{_, False{}}: orig
+def opt_lh_fold(+ar: U32, +blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
+  +defc = opt_blks_defs(blks, UM0{})
+  opt_un_gc(List<&2, IrBlock>, cf_gc_blks(defc, ar, blks, CfGConsts{UM0{}, UM0{}}),
+    gh0 => gv0 => opt_lh_fin(blks,
+      opt_lh_rw_blks(ar, opt_preds_init(blks), gh0, gv0, opt_index_blks(blks, RVEmpty{}), blks, blks, False{}, Nil{})))
 def opt_fn_jt_ru(f: IrFn) -> IrFn:
   IrFn{+fid, nm, +ar, nregs, esc, eff, is_m, blks} = f
-  +b1 = opt_jt_round(ar, opt_jt_round(ar, blks))
+  +b1 = opt_jt_round(ar, opt_jt_round(ar, opt_lh_fold(ar, blks)))
   +b2 = opt_sink_fin(opt_tsink_scan(opt_preds_init(b1), b1, SinkBlksRes{Nil{}, RVEmpty{}}))
   cf_fn_fin(fid, nm, ar, esc, eff, is_m,
     opt_cswap_go(opt_sc_compute(True{}, UM0{}, UM0{}, fid, ar, b2), opt_preds_init(b2), opt_index_blks(b2, RVEmpty{}),
@@ -4939,9 +5028,37 @@ def opt_licm_rec(+d: U32, +c: U32, +u: Bool, +op: IrOp, st: LicmScan) -> LicmSca
       +beat = Bool.and(u, U32.is_gt(c, bc))
       LicmScan{um_set(inv, d, 1), um_set(cost, d, c), Bool.pick(U32Map, u, um_set(up, d, 1), up),
         ra_vec_set(Maybe<&2, IrOp>, 6n, d, Some{op}, defop), Bool.pick(U32, beat, d, br), Bool.pick(U32, beat, c, bc)}
+def opt_licm_dst1(op: IrOp) -> U32:
+  match op:
+    case IArrOp{Con{d, Nil{}}, 78, _}: U32.add(d, 1)
+    case o: opt_op_dst1(o)
+type LicmArr is Data:
+  LicmArr{has_call: Bool, bad_a: U32Map}
+def opt_licm_arr_op(op: IrOp, st: LicmArr) -> LicmArr:
+  match op st:
+    case ICallDirect{_, _, _} LicmArr{_, ba}: LicmArr{True{}, ba}
+    case IApply{_, _, _} LicmArr{_, ba}: LicmArr{True{}, ba}
+    case ICopy{_, s} LicmArr{hc, ba}: LicmArr{hc, um_set(ba, s, 1)}
+    case IKeep{_, s} LicmArr{hc, ba}: LicmArr{hc, um_set(ba, s, 1)}
+    case IArrOp{_, +aop, Con{a, _}} LicmArr{hc, +ba}:
+      +ro = Bool.or(U32.is_eq(aop, 78), U32.is_eq(aop, 75))
+      LicmArr{hc, Bool.pick(U32Map, ro, ba, um_set(ba, a, 1))}
+    case _ _: st
+def opt_licm_arr_ops(ops: List<&2, IrOp>, st: LicmArr) -> LicmArr:
+  match ops:
+    case Nil{}: st
+    case Con{op, t}: opt_licm_arr_ops(t, opt_licm_arr_op(op, st))
+def opt_licm_arr_blks(blks: List<&2, IrBlock>, st: LicmArr) -> LicmArr:
+  match blks:
+    case Nil{}: st
+    case Con{IrBlock{_, ops, _}, t}: opt_licm_arr_blks(t, opt_licm_arr_ops(ops, st))
+def opt_un_larr(-R: Type, s: LicmArr, k: Bool -> U32Map -> R) -> R:
+  LicmArr{hc, ba} = s
+  k(hc, ba)
 def opt_licm_bop_cost(+bop: U32) -> U32:
   Bool.pick(U32, Bool.or(U32.is_eq(bop, 3), Bool.or(U32.is_eq(bop, 4), U32.is_eq(bop, 13))), 10, 1)
-def opt_licm_scan_op(+ar: U32, +defc: U32Map, +bp: U32Map, +op: IrOp, +st: LicmScan) -> LicmScan:
+def opt_licm_scan_op(+ar: U32, +defc: U32Map, +bp: U32Map, +hc: Bool, +ba: U32Map, +op: IrOp,
+  +st: LicmScan) -> LicmScan:
   match op st:
     case IConst{+d, _} _:
       low_if(LicmScan, Bool.and(U32.is_ge(d, ar), Bool.and(U32.is_lt(d, 2048), U32.is_eq(um_get(defc, d), 1))),
@@ -4958,7 +5075,7 @@ def opt_licm_scan_op(+ar: U32, +defc: U32Map, +bp: U32Map, +op: IrOp, +st: LicmS
       +ok = Bool.and(U32.is_ge(d, ar),
         Bool.and(U32.is_lt(d, 2048), Bool.and(U32.is_eq(um_get(defc, d), 1), opt_licm_is_inv(ar, bp, inv, a))))
       low_if(LicmScan, ok,
-        _ => opt_licm_rec(d, U32.add(um_get(cost, a), 1), opt_licm_uses_p(ar, bp, up, a), op, st), _ => st)
+        _ => opt_licm_rec(d, U32.add(um_get(cost, a), 2), opt_licm_uses_p(ar, bp, up, a), op, st), _ => st)
     case IBin{+d, +bop, +a, +b} LicmScan{+inv, +cost, +up, _, _, _}:
       +ok = Bool.and(U32.is_ge(d, ar),
         Bool.and(U32.is_lt(d, 2048),
@@ -4975,15 +5092,27 @@ def opt_licm_scan_op(+ar: U32, +defc: U32Map, +bp: U32Map, +op: IrOp, +st: LicmS
       low_if(LicmScan, ok,
         _ => opt_licm_rec(d, U32.add(U32.add(um_get(cost, a), um_get(cost, b)), 1),
           Bool.or(opt_licm_uses_p(ar, bp, up, a), opt_licm_uses_p(ar, bp, up, b)), op, st), _ => st)
+    case IArrOp{Con{+d, Nil{}}, 78, Con{+a, Con{+i, Nil{}}}} LicmScan{+inv, _, _, _, _, _}:
+      +ok = Bool.and(Bool.not(hc),
+        Bool.and(U32.is_ge(d, ar),
+          Bool.and(U32.is_lt(d, 2048),
+            Bool.and(U32.is_eq(um_get(defc, d), 1),
+              Bool.and(U32.is_lt(a, ar),
+                Bool.and(U32.is_zero(um_get(ba, a)),
+                  Bool.and(opt_licm_is_inv(ar, bp, inv, a), opt_licm_is_inv(ar, bp, inv, i))))))))
+      low_if(LicmScan, ok, _ => opt_licm_rec(d, 10, True{}, op, st), _ => st)
     case _ _: st
-def opt_licm_scan_ops(+ar: U32, +defc: U32Map, +bp: U32Map, ops: List<&2, IrOp>, st: LicmScan) -> LicmScan:
+def opt_licm_scan_ops(+ar: U32, +defc: U32Map, +bp: U32Map, +hc: Bool, +ba: U32Map, ops: List<&2, IrOp>,
+  st: LicmScan) -> LicmScan:
   match ops:
     case Nil{}: st
-    case Con{op, t}: opt_licm_scan_ops(ar, defc, bp, t, opt_licm_scan_op(ar, defc, bp, op, st))
-def opt_licm_scan_blks(+ar: U32, +defc: U32Map, +bp: U32Map, blks: List<&2, IrBlock>, st: LicmScan) -> LicmScan:
+    case Con{op, t}: opt_licm_scan_ops(ar, defc, bp, hc, ba, t, opt_licm_scan_op(ar, defc, bp, hc, ba, op, st))
+def opt_licm_scan_blks(+ar: U32, +defc: U32Map, +bp: U32Map, +hc: Bool, +ba: U32Map, blks: List<&2, IrBlock>,
+  st: LicmScan) -> LicmScan:
   match blks:
     case Nil{}: st
-    case Con{IrBlock{_, ops, _}, t}: opt_licm_scan_blks(ar, defc, bp, t, opt_licm_scan_ops(ar, defc, bp, ops, st))
+    case Con{IrBlock{_, ops, _}, t}:
+      opt_licm_scan_blks(ar, defc, bp, hc, ba, t, opt_licm_scan_ops(ar, defc, bp, hc, ba, ops, st))
 def opt_un_lsl(-R: Type, s: LicmSlice, k: U32Map -> List<&2, IrOp> -> Bool -> R) -> R:
   LicmSlice{a, b, c} = s
   k(a, b, c)
@@ -5031,17 +5160,18 @@ def opt_licm_plan_one(+fid: U32, +ar: U32, +blks: List<&2, IrBlock>, +pl: LicmPl
   +bp_init = opt_licm_defc_bad(defc, U32.to_nat(ar), 0, UM0{})
   opt_un_linv(LicmPlan, opt_licm_inv_blks(fid, ar, blks, LicmInv{False{}, bp_init}),
     hs => bp0 => low_if(LicmPlan, Bool.and(hs, opt_all_blks_ops(OPNoSelf{fid}, blks)),
-      _ => opt_un_lsc(LicmPlan,
-        opt_licm_scan_blks(ar, defc, bp0, blks, LicmScan{UM0{}, UM0{}, UM0{}, RVEmpty{}, 0, 0}),
-        defop => br => bc => (+br1 = br;
-          low_if(LicmPlan, U32.is_ge(bc, 10),
-            _ => opt_un_lsl(LicmPlan,
-              opt_licm_slice(12n, ar, defop, Con{br1, Nil{}}, LicmSlice{UM0{}, Nil{}, True{}}),
-              _ => rev => ok => (+chain = b5k_list_rev(IrOp, rev);
-                +good = Bool.and(ok, Bool.and(U32.is_ge(b5k_list_len(IrOp, chain), 1),
-                  U32.is_le(b5k_list_len(IrOp, chain), 12)));
-                opt_licm_plan_put(good, fid, ar, br1, chain, pl))),
-            _ => pl))),
+      _ => opt_un_larr(LicmPlan, opt_licm_arr_blks(blks, LicmArr{False{}, UM0{}}),
+        hc => ba => opt_un_lsc(LicmPlan,
+          opt_licm_scan_blks(ar, defc, bp0, hc, ba, blks, LicmScan{UM0{}, UM0{}, UM0{}, RVEmpty{}, 0, 0}),
+          defop => br => bc => (+br1 = br;
+            low_if(LicmPlan, U32.is_ge(bc, 10),
+              _ => opt_un_lsl(LicmPlan,
+                opt_licm_slice(12n, ar, defop, Con{br1, Nil{}}, LicmSlice{UM0{}, Nil{}, True{}}),
+                _ => rev => ok => (+chain = b5k_list_rev(IrOp, rev);
+                  +good = Bool.and(ok, Bool.and(U32.is_ge(b5k_list_len(IrOp, chain), 1),
+                    U32.is_le(b5k_list_len(IrOp, chain), 12)));
+                  opt_licm_plan_put(good, fid, ar, br1, chain, pl))),
+              _ => pl)))),
       _ => pl))
 def opt_licm_build_plan(+bad_fn: U32Map, fns: List<&2, IrFn>, +pl: LicmPlan) -> LicmPlan:
   match fns:
@@ -5058,7 +5188,7 @@ def opt_licm_rw_callee_ops(+r1: U32, +pnew: U32, ops: List<&2, IrOp>, +acc: List
   match ops:
     case Nil{}: b5k_list_rev(IrOp, acc)
     case Con{+op, t}:
-      +d1 = opt_op_dst1(op)
+      +d1 = opt_licm_dst1(op)
       +hit = Bool.and(U32.is_ne(d1, 0), U32.is_eq(U32.sub(d1, 1), r1))
       opt_licm_rw_callee_ops(r1, pnew, t, Con{Bool.pick(IrOp, hit, ICopy{r1, pnew}, op), acc})
 def opt_licm_rw_callee_blks(+fid: U32, +ar: U32, +r1: U32, blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
@@ -5091,7 +5221,7 @@ def opt_licm_emit_chain(chain: List<&2, IrOp>, st: LicmRm) -> LicmRm:
   match chain st:
     case Nil{} _: st
     case Con{+op, t} LicmRm{rm, acc, +nr}:
-      +d = U32.sub(opt_op_dst1(op), 1)
+      +d = U32.sub(opt_licm_dst1(op), 1)
       +rm1 = um_set(rm, d, U32.add(nr, 1))
       opt_licm_emit_chain(t, LicmRm{rm1, Con{opt_rm_op(True{}, RMLookup{rm1}, op), acc}, U32.add(nr, 1)})
 def opt_licm_call_ent(ent: LicmEnt, +args: List<&2, U32>, +acc: List<&2, IrOp>, +nr: U32) -> WwCallRw:
@@ -5166,8 +5296,8 @@ def b5k_opt_go(small: Bool, +fns: List<&2, IrFn>) -> List<&2, IrFn>:
             opt_inl_r(False{}, False{}, 32, 4, 16,
               opt_inl_r(False{}, True{}, 224, 40, 64, opt_inl_beta(ctab, True{}, False{}, 512, 64, 48, fns3d))))))
       +fns4a = opt_map_fns(FMMid{},
-        opt_map_fns(FMEarlyExit{}, opt_map_fns(FMCadt{}, opt_map_fns(FMMid{}, opt_map_fns(FMMsroa{},
-          opt_ww_loop(6n, fns3e))))))
+        opt_map_fns(FMEarlyExit{}, opt_map_fns(FMEarlyExit{}, opt_map_fns(FMCadt{}, opt_map_fns(FMMid{},
+          opt_map_fns(FMMsroa{}, opt_ww_loop(6n, fns3e)))))))
       +fns4b = opt_map_fns(FMMid{},
         opt_map_fns(FMInl{False{}, False{}, 4, opt_collect_self_tc(False{}, fns4a, InlBank{UM0{}, RVEmpty{}})}, fns4a))
       +fns4c = opt_map_fns(FMMid{},

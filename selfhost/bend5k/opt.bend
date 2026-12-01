@@ -273,6 +273,8 @@ def opt_op_pred(p: OpPred, op: IrOp) -> Bool:
     case OPNoSelf{fid} ICallDirect{_, cfid, _}: U32.is_ne(cfid, fid)
     case OPMsEdge{+ex} ICopy{d, s}:
       U32.is_eq(Bool.to_u32(U32.is_ne(um_get(ex, d), 0)), Bool.to_u32(U32.is_ne(um_get(ex, s), 0)))
+    case OPMsEdge{+ex} IKeep{d, s}:
+      U32.is_eq(Bool.to_u32(U32.is_ne(um_get(ex, d), 0)), Bool.to_u32(U32.is_ne(um_get(ex, s), 0)))
     case _ _: True{}
 def opt_all_ops(+p: OpPred, ops: List<&2, IrOp>) -> Bool:
   opt_alll(~IrOp, ~OpPred, ~(e => op => opt_op_pred(e, op)), p, ops)
@@ -1172,7 +1174,7 @@ def opt_ww_scan_take(+in_tag: Bool, +al: U32Map, ds: List<&2, U32>, s: U32, st: 
       +k = b5k_u32_list_len(ds)
       +p = U32.sub(a, 1)
       +cur = um_get(ta, p)
-      +ok = Bool.and(U32.is_ge(k, 2), Bool.and(U32.is_le(k, 8), Bool.or(U32.is_zero(cur), U32.is_eq(cur, k))))
+      +ok = Bool.and(U32.is_ge(k, 2), Bool.and(U32.is_le(k, 16), Bool.or(U32.is_zero(cur), U32.is_eq(cur, k))))
       WwScan{Bool.pick(U32Map, Bool.and(U32.is_ne(a, 0), Bool.not(ok)), um_set(bp, p, 1), bp),
         Bool.pick(U32Map, Bool.and(U32.is_ne(a, 0), ok), um_set(ta, p, k), ta), ht, hs,
         Bool.pick(U32Map, Bool.and(U32.is_ne(a, 0), Bool.and(ok, Bool.not(in_tag))), um_set(hr, p, 1), hr), hrt}
@@ -1204,20 +1206,64 @@ def opt_ww_scan_self(+al: U32Map, args: List<&2, U32>, +idx: U32, st: WwScan) ->
       opt_ww_scan_self(al, t, U32.add(idx, 1),
         WwScan{Bool.pick(U32Map, Bool.and(U32.is_ne(a, 0), Bool.not(is_sp)), um_set(bp, U32.sub(a, 1), 1), bp), ta, ht,
         Bool.pick(U32Map, is_sp, um_set(hs, idx, 1), hs), hr, hrt})
-def opt_ww_mark_cands(+fid: U32, +ar: U32, +defc: U32Map, st: WwScan, n: Nat, +idx: U32, +cm: U32Map) -> U32Map:
+def opt_ww_fs_has_p(+al: U32Map, +p1: U32, fs: List<&2, U32>) -> Bool:
+  match fs:
+    case Nil{}: False{}
+    case Con{v, t}: Bool.or(U32.is_eq(um_get(al, v), p1), opt_ww_fs_has_p(al, p1, t))
+def opt_ww_blk_has_take(+al: U32Map, +p1: U32, ops: List<&2, IrOp>) -> Bool:
+  match ops:
+    case Nil{}: False{}
+    case Con{ITake{_, s}, t}: Bool.or(U32.is_eq(um_get(al, s), p1), opt_ww_blk_has_take(al, p1, t))
+    case Con{ICtor{_, _, fs}, t}: Bool.or(opt_ww_fs_has_p(al, p1, fs), opt_ww_blk_has_take(al, p1, t))
+    case Con{_, t}: opt_ww_blk_has_take(al, p1, t)
+def opt_ww_arms_avoid(+av: U32Map, arms: List<&2, IrSwitchArm>) -> Bool:
+  match arms:
+    case Nil{}: False{}
+    case Con{IrArm{_, tgt}, t}: Bool.or(U32.is_ne(um_get(av, tgt), 0), opt_ww_arms_avoid(av, t))
+def opt_ww_term_avoids(+fid: U32, +al: U32Map, +idx: U32, +av: U32Map, term: IrTerm) -> Bool:
+  match term:
+    case TJmp{tgt}: U32.is_ne(um_get(av, tgt), 0)
+    case TBr{_, tb, fb}: Bool.or(U32.is_ne(um_get(av, tb), 0), U32.is_ne(um_get(av, fb), 0))
+    case TSwitch{_, arms, defb}: Bool.or(U32.is_ne(um_get(av, defb), 0), opt_ww_arms_avoid(av, arms))
+    case TTailCall{cfid, args}:
+      low_if(Bool, U32.is_eq(cfid, fid),
+        _ => Bool.pick(Bool, U32.is_eq(um_get(al, low_nth(U32, U32.to_nat(idx), 4294967295, args)), U32.add(idx, 1)),
+        U32.is_ne(um_get(av, 0), 0), True{}), _ => True{})
+    case TRet{rv}: U32.is_ne(um_get(al, rv), U32.add(idx, 1))
+    case _: True{}
+def opt_ww_avoid_scan(+fid: U32, +al: U32Map, +idx: U32, blks: List<&2, IrBlock>, st: ReachStep) -> ReachStep:
+  match blks st:
+    case Nil{} _: st
+    case Con{IrBlock{+bid, ops, term}, t} ReachStep{+av, +chg}:
+      +hit = Bool.and(U32.is_zero(um_get(av, bid)),
+        Bool.and(Bool.not(opt_ww_blk_has_take(al, U32.add(idx, 1), ops)), opt_ww_term_avoids(fid, al, idx, av, term)))
+      opt_ww_avoid_scan(fid, al, idx, t, ReachStep{Bool.pick(U32Map, hit, um_set(av, bid, 1), av), Bool.or(chg, hit)})
+def opt_ww_avoid_fix(fuel: Nat, +fid: U32, +al: U32Map, +idx: U32, +rblks: List<&2, IrBlock>, av: U32Map) -> Bool:
+  match fuel:
+    case 0n: True{}
+    case 1n+p:
+      +p1 = p
+      opt_un_rs(Bool, opt_ww_avoid_scan(fid, al, idx, rblks, ReachStep{av, False{}}),
+        av1 => chg => (+av2 = av1;
+          low_if(Bool, chg, _ => opt_ww_avoid_fix(p1, fid, al, idx, rblks, av2), _ => U32.is_ne(um_get(av2, 0), 0))))
+def opt_ww_must_take(+fid: U32, +al: U32Map, +rblks: List<&2, IrBlock>, +idx: U32) -> Bool:
+  Bool.not(opt_ww_avoid_fix(16n, fid, al, idx, rblks, UM0{}))
+def opt_ww_mark_cands(+fid: U32, +ar: U32, +defc: U32Map, +al: U32Map, +rblks: List<&2, IrBlock>, st: WwScan, n: Nat,
+  +idx: U32, +cm: U32Map) -> U32Map:
   match st n:
     case _ 0n: cm
     case WwScan{+bp, +ta, +ht, +hs, +hr, +hrt} 1n+p:
       +k = um_get(ta, idx)
-      ok = Bool.and(U32.is_zero(um_get(defc, idx)),
+      +ok = Bool.and(U32.is_zero(um_get(defc, idx)),
         Bool.and(U32.is_zero(um_get(bp, idx)),
-          Bool.and(U32.is_ge(k, 2), Bool.and(U32.is_le(k, 8), U32.is_le(U32.add(ar, k), 28)))))
-      +can_h = Bool.and(U32.is_zero(um_get(hrt, idx)),
-        Bool.and(U32.is_ne(um_get(hs, idx), 0), U32.is_ne(um_get(hr, idx), 0)))
-      is_rec = Bool.and(Bool.not(can_h), Bool.and(U32.is_zero(um_get(ht, idx)), U32.is_ne(um_get(hr, idx), 0)))
+          Bool.and(U32.is_ge(k, 2), Bool.and(U32.is_le(k, 16), U32.is_le(U32.add(ar, k), 32)))))
+      +mt = low_if(Bool, Bool.and(ok, U32.is_ne(um_get(hr, idx), 0)), _ => opt_ww_must_take(fid, al, rblks, idx),
+        _ => False{})
+      +can_h = Bool.and(mt, Bool.and(U32.is_zero(um_get(hrt, idx)), U32.is_ne(um_get(hs, idx), 0)))
+      is_rec = Bool.and(mt, Bool.and(Bool.not(can_h), U32.is_zero(um_get(ht, idx))))
       code = U32.add(k,
-        Bool.pick(U32, can_h, Bool.pick(U32, U32.is_ne(um_get(ht, idx), 0), 20, 10), Bool.pick(U32, is_rec, 30, 0)))
-      opt_ww_mark_cands(fid, ar, defc, WwScan{bp, ta, ht, hs, hr, hrt}, p, U32.add(idx, 1),
+        Bool.pick(U32, can_h, Bool.pick(U32, U32.is_ne(um_get(ht, idx), 0), 64, 32), Bool.pick(U32, is_rec, 96, 0)))
+      opt_ww_mark_cands(fid, ar, defc, al, rblks, WwScan{bp, ta, ht, hs, hr, hrt}, p, U32.add(idx, 1),
         Bool.pick(U32Map, ok, um_set(cm, opt_pkey(fid, idx), code), cm))
 type WwCtorEnt is Data:
   WNone{}
@@ -1226,18 +1272,18 @@ def opt_ww_obs_ent(pe: WwCtorEnt, +a: U32, +ck: U32, +k: U32, +obs: U32Map) -> U
   match pe:
     case WNone{}:
       +cur = um_get(obs, k)
-      +is_rec = U32.is_ge(ck, 30)
+      +is_rec = U32.is_ge(ck, 96)
       +nv = Bool.pick(U32, is_rec, Bool.pick(U32, U32.is_zero(cur), 4294967292, cur),
-        Bool.pick(U32, Bool.and(U32.is_ge(ck, 10), U32.is_ne(cur, 4294967295)), 4294967294, 4294967295))
+        Bool.pick(U32, Bool.and(U32.is_ge(ck, 32), U32.is_ne(cur, 4294967295)), 4294967294, 4294967295))
       um_set(obs, k, nv)
     case WSome{v, +cid, ar, _}:
       +cur = um_get(obs, k)
-      +is_rec = U32.is_ge(ck, 30)
-      +fb = Bool.pick(U32, Bool.and(Bool.not(is_rec), Bool.and(U32.is_ge(ck, 10), U32.is_ne(cur, 4294967295))),
+      +is_rec = U32.is_ge(ck, 96)
+      +fb = Bool.pick(U32, Bool.and(Bool.not(is_rec), Bool.and(U32.is_ge(ck, 32), U32.is_ne(cur, 4294967295))),
         4294967294, 4294967295)
       +c1 = U32.add(cid, 1)
       um_set(obs, k,
-        Bool.pick(U32, Bool.and(U32.is_eq(v, a), U32.is_eq(ar, U32.mod(ck, 10))),
+        Bool.pick(U32, Bool.and(U32.is_eq(v, a), U32.is_eq(ar, U32.and(ck, 31))),
         Bool.pick(U32, Bool.or(U32.is_zero(cur), U32.is_eq(cur, 4294967292)), c1,
         Bool.pick(U32, U32.is_eq(cur, c1), cur, fb)), fb))
 def opt_ww_obs_args(+sfid: U32, +cfid: U32, +cand: U32Map, +al: U32Map, +pc: RaVec<WwCtorEnt>, args: List<&2, U32>,
@@ -1261,7 +1307,7 @@ def opt_ww_obs_ops(+sfid: U32, +defc: U32Map, +uses: U32Map, +ar: U32, +al: U32M
       +k = b5k_u32_list_len(fs)
       +su_d = Bool.and(U32.is_lt(d, 4095), Bool.and(U32.is_eq(um_get(defc, d), 1), U32.is_eq(um_get(uses, d), 1)))
       ok = Bool.and(U32.is_ge(k, 2),
-        Bool.and(U32.is_le(k, 8), Bool.and(su_d, Bool.or(opt_all_can_prop(defc, ar, fs), opt_is_nil_ops(t)))))
+        Bool.and(U32.is_le(k, 16), Bool.and(su_d, Bool.or(opt_all_can_prop(defc, ar, fs), opt_is_nil_ops(t)))))
       opt_ww_obs_ops(sfid, defc, uses, ar, al, cand, rc, t,
         WwObsBlk{opt_rv_put(WwCtorEnt, ok, 6n, d, WSome{d, cid, k, fs}, pc), obs})
     case Con{ICallDirect{+d, +cfid, args}, t} WwObsBlk{+pc, obs}:
@@ -1269,7 +1315,7 @@ def opt_ww_obs_ops(+sfid: U32, +defc: U32Map, +uses: U32Map, +ar: U32, +al: U32M
       ok = Bool.and(U32.is_ne(re, 0),
         Bool.and(U32.is_lt(d, 4095), Bool.and(U32.is_eq(um_get(defc, d), 1), U32.is_eq(um_get(uses, d), 1))))
       opt_ww_obs_ops(sfid, defc, uses, ar, al, cand, rc, t,
-        WwObsBlk{opt_rv_put(WwCtorEnt, ok, 6n, d, WSome{d, U32.sub(U32.shrn(re, 4n), 1), U32.and(re, 15), Nil{}}, pc),
+        WwObsBlk{opt_rv_put(WwCtorEnt, ok, 6n, d, WSome{d, U32.sub(U32.shrn(re, 5n), 1), U32.and(re, 31), Nil{}}, pc),
         opt_ww_obs_args(sfid, cfid, cand, al, pc, args, 0, obs)})
     case Con{_, t} _: opt_ww_obs_ops(sfid, defc, uses, ar, al, cand, rc, t, st)
 type WwPlan is Data:
@@ -1283,15 +1329,15 @@ def opt_ww_pick_param(+fid: U32, +cand: U32Map, +obs: U32Map, n: Nat, +idx: U32,
       +c = um_get(obs, k)
       ok = Bool.and(U32.is_ne(ck, 0),
         Bool.and(U32.is_ne(c, 0), Bool.and(U32.is_ne(c, 4294967295), U32.is_ne(c, 4294967292))))
-      cinfo = Bool.pick(U32, U32.is_eq(c, 4294967294), Bool.pick(U32, U32.is_ge(ck, 20), 4294967294, 4294967293), c)
+      cinfo = Bool.pick(U32, U32.is_eq(c, 4294967294), Bool.pick(U32, U32.is_ge(ck, 64), 4294967294, 4294967293), c)
       Bool.pick(WwPlan, ok,
-        WwPlan{um_set(pi, fid, U32.add(idx, 1)), um_set(pa, fid, U32.mod(ck, 10)), um_set(pc, fid, cinfo), True{}},
+        WwPlan{um_set(pi, fid, U32.add(idx, 1)), um_set(pa, fid, U32.and(ck, 31)), um_set(pc, fid, cinfo), True{}},
         opt_ww_pick_param(fid, cand, obs, p, U32.add(idx, 1), WwPlan{pi, pa, pc, any}))
 def opt_ww_build_plan(+bad_fn: U32Map, +cand: U32Map, +obs: U32Map, fns: List<&2, IrFn>, pl: WwPlan) -> WwPlan:
   opt_foldl3(~IrFn, ~U32Map, ~U32Map, ~U32Map, ~WwPlan,
     ~(bf => ca => ob => f => p0 => opt_un_fn(WwPlan, f,
     fid => _ => ar => _ => _ => _ => _ => _ => (+fi = fid; +a = ar; +p = p0;
-    Bool.pick(WwPlan, Bool.and(U32.is_zero(um_get(bf, fi)), Bool.and(U32.is_ge(a, 1), U32.is_lt(a, 26))),
+    Bool.pick(WwPlan, Bool.and(U32.is_zero(um_get(bf, fi)), Bool.and(U32.is_ge(a, 1), U32.is_lt(a, 30))),
     opt_ww_pick_param(fi, ca, ob, U32.to_nat(a), 0, p), p)))), bad_fn, cand, obs, fns, pl)
 type WwExSt is Data:
   WwExSt{ex: U32Map, nr: U32}
@@ -1847,9 +1893,19 @@ def opt_stc_consts_blks(+ar: U32, blks: List<&2, IrBlock>, st: CfGConsts) -> CfG
   match blks:
     case Nil{}: st
     case Con{IrBlock{_, ops, _}, t}: opt_stc_consts_blks(ar, t, opt_stc_consts_ops(ar, ops, st))
-def opt_stc_big_trip(+gh: U32Map, +gv: U32Map, args: List<&2, U32>) -> Bool:
+def opt_stc_ret_cnt(blks: List<&2, IrBlock>, +acc: U32) -> U32:
+  match blks:
+    case Nil{}: acc
+    case Con{IrBlock{_, _, TRet{_}}, t}: opt_stc_ret_cnt(t, U32.add(acc, 1))
+    case Con{_, t}: opt_stc_ret_cnt(t, acc)
+def opt_stc_has_early_ret(me: Maybe<&2, InlEntry>) -> Bool:
+  match me:
+    case Some{InlEntry{_, _, _, _, cblks}}: U32.is_ge(opt_stc_ret_cnt(cblks, 0), 2)
+    case None{}: False{}
+def opt_stc_big_trip(+early: Bool, +gh: U32Map, +gv: U32Map, args: List<&2, U32>) -> Bool:
   match args:
-    case Con{+a0, _}: Bool.and(U32.is_eq(um_get(gh, a0), 1), U32.is_ge(um_get(gv, a0), 128))
+    case Con{+a0, _}:
+      Bool.and(U32.is_eq(um_get(gh, a0), 1), U32.is_ge(um_get(gv, a0), Bool.pick(U32, early, 513, 128)))
     case Nil{}: False{}
 def opt_stc_call_op(
   +has: U32Map, +tr: RaVec<Maybe<&2, InlEntry>>, +corg: U32Map, +car: U32,
@@ -1857,8 +1913,10 @@ def opt_stc_call_op(
 ) -> StcScan:
   match op st:
     case ICallDirect{_, +cfid, +args} StcScan{+m, +am, +nc, btc}:
-      +in_h = Bool.and(U32.is_ne(um_get(has, cfid), 0), Bool.not(opt_stc_big_trip(gh, gv, args)))
-      +apm = Bool.pick(U32, in_h, opt_stc_callee_apm(ra_vec_get(Maybe<&2, InlEntry>, 6n, None{}, cfid, tr)), 0)
+      +has_f = U32.is_ne(um_get(has, cfid), 0)
+      +me = Bool.pick(Maybe<&2, InlEntry>, has_f, ra_vec_get(Maybe<&2, InlEntry>, 6n, None{}, cfid, tr), None{})
+      +in_h = Bool.and(has_f, Bool.not(opt_stc_big_trip(opt_stc_has_early_ret(me), gh, gv, args)))
+      +apm = Bool.pick(U32, in_h, opt_stc_callee_apm(me), 0)
       +am1 = Bool.pick(U32, in_h, opt_stc_args_hoist(corg, car, apm, args, 0, am), 4294967295)
       +bad = Bool.or(Bool.not(in_h), U32.is_eq(am1, 4294967295))
       StcScan{Bool.pick(U32, bad, U32.or(m, 8), U32.or(m, 1)), Bool.pick(U32, bad, am, am1), U32.add(nc, 1), btc}
@@ -1992,11 +2050,17 @@ def opt_ww_rw_callee_blks(+sfid: U32, +ar: U32, +pi1: U32, +k1: U32, +cinfo: U32
       opt_ww_rw_callee_blks(sfid, ar, pi1, k1, cinfo, al, ex, t,
         opt_ww_rw_callee_blk_go(id, sfid, ar, pi1, k1, cinfo, al, ex,
         opt_ww_rw_callee_ops(ar, pi1, k1, cinfo, al, ex, ops, WwOpsRes{Nil{}, nr}), term, acc_b))
+def opt_u32_in(+x: U32, xs: List<&2, U32>) -> Bool:
+  match xs:
+    case Nil{}: False{}
+    case Con{h, t}: Bool.or(U32.is_eq(h, x), opt_u32_in(x, t))
 def opt_ww_has_call(+a: U32, acc: List<&2, IrOp>) -> Bool:
   match acc:
     case Nil{}: False{}
-    case Con{ICallDirect{d, _, _}, t}: Bool.or(U32.is_eq(d, a), opt_ww_has_call(a, t))
-    case Con{_, t}: opt_ww_has_call(a, t)
+    case Con{ICallDirect{d, _, args}, t}:
+      Bool.pick(Bool, opt_u32_in(a, args), False{}, Bool.or(U32.is_eq(d, a), opt_ww_has_call(a, t)))
+    case Con{op, t}:
+      Bool.pick(Bool, opt_u32_in(a, opt_op_uses_list(op)), False{}, opt_ww_has_call(a, t))
 def opt_ww_ins_after_call(+a: U32, +tk: IrOp, acc: List<&2, IrOp>) -> List<&2, IrOp>:
   match acc:
     case Nil{}: Con{tk, Nil{}}
@@ -2053,7 +2117,7 @@ def opt_ww_rw_caller_ops(+sfid: U32, +defc: U32Map, +uses: U32Map, +ar: U32, +pi
       +k = b5k_u32_list_len(fs)
       +su_d = Bool.and(U32.is_lt(d, 4096), Bool.and(U32.is_eq(um_get(defc, d), 1), U32.is_eq(um_get(uses, d), 1)))
       ok = Bool.and(U32.is_ge(k, 2),
-        Bool.and(U32.is_le(k, 8), Bool.and(su_d, Bool.or(opt_all_can_prop(defc, ar, fs), opt_is_nil_ops(t)))))
+        Bool.and(U32.is_le(k, 16), Bool.and(su_d, Bool.or(opt_all_can_prop(defc, ar, fs), opt_is_nil_ops(t)))))
       opt_ww_rw_caller_ops(sfid, defc, uses, ar, pidx, par, pcid, t,
         WwBlkRw{opt_rv_put(WwCtorEnt, ok, 6n, d, WSome{d, cid, k, fs}, pc), Con{ICtor{d, cid, fs}, acc}, drop, nr})
     case Con{ICallDirect{dst, +cfid, args}, t} WwBlkRw{+pc, acc, drop, nr}:
@@ -2563,6 +2627,9 @@ def opt_ru_blk_has_ctor(mb: Maybe<&2, IrBlock>) -> Bool:
 type JtTest is Data:
   JTNone{}
   JTSome{v: U32, k: U32, is_ne: Bool, tb: U32, fb: U32}
+type AbsFact is Data:
+  AFNz{p: U32}
+  AFEq{p: U32, val: U32}
 type BlkMap is Data:
   BMScRw{small: Bool, sc: U32Map}
   BMSroaTag{}
@@ -2578,7 +2645,8 @@ type BlkMap is Data:
     fm: RaVec<TagFact>}
   BMJtRw{defc: U32Map, ar: U32, gh: U32Map, gv: U32Map, fm: RaVec<BrFact>, jtm: RaVec<JtTest>}
   BMEscApply{pret: U32, hits: U32Map}
-  BMAbsRw{fid: U32, ar: U32, pn: U32, eb: U32, decs: U32Map, fm: RaVec<TagFact>}
+  BMAbsRw{fid: U32, ar: U32, pn: U32, eb: U32, dp1: U32, decs: U32Map, gh: U32Map, gv: U32Map, fm: RaVec<TagFact>,
+    bfm: RaVec<List<&2, AbsFact>>}
   BMHoBeta{cf: U32Map, cn: U32Map, defc: U32Map, uses: U32Map, ar: U32}
   BMMsRw{arm: U32Map, cidm: U32Map, ex: U32Map}
   BMRmw{no_arr: Bool, cs: U32Map, gcs: U32Map, uses: U32Map}
@@ -2831,16 +2899,138 @@ def opt_esc_ret_param(mb: Maybe<&2, IrBlock>, +ar: U32) -> U32:
   match mb:
     case Some{IrBlock{_, Nil{}, TRet{+rv}}}: Bool.pick(U32, U32.is_lt(rv, ar), U32.add(rv, 1), 0)
     case _: 0
-def opt_abs_args(+pn: U32, +decs: U32Map, +zcs: U32Map, +tf: TagFact, args: List<&2, U32>, +idx: U32) -> Bool:
-  match tf args:
-    case _ Nil{}: True{}
-    case TFSome{src, cid} Con{+a, t}:
+def opt_abs_lconsts(ops: List<&2, IrOp>, st: CfGConsts) -> CfGConsts:
+  match ops st:
+    case Nil{} _: st
+    case Con{IConst{+d, v}, t} CfGConsts{gh, gv}:
+      opt_abs_lconsts(t, CfGConsts{um_set(gh, d, 1), um_set(gv, d, v)})
+    case Con{ICopy{+d, +s}, t} CfGConsts{+gh, +gv}:
+      +hs = U32.is_eq(um_get(gh, s), 1)
+      opt_abs_lconsts(t, CfGConsts{Bool.pick(U32Map, hs, um_set(gh, d, 1), um_set(gh, d, 0)),
+        Bool.pick(U32Map, hs, um_set(gv, d, um_get(gv, s)), gv)})
+    case Con{op, t} CfGConsts{gh, gv}:
+      opt_abs_lconsts(t, CfGConsts{opt_op_defs_act(RASet{0}, op, gh), gv})
+def opt_abs_bf_cmp(+c: U32, +ar: U32, +gh: U32Map, +gv: U32Map, ops: List<&2, IrOp>, +id: U32, +tb: U32, +fb: U32,
+  +preds: U32Map, +fs: List<&2, AbsFact>, +bfm: RaVec<List<&2, AbsFact>>) -> RaVec<List<&2, AbsFact>>:
+  match ops:
+    case Nil{}:
+      +m1 = opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, tb), 5n, tb, fs, bfm)
+      opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, fb), 5n, fb, fs, m1)
+    case Con{ICmp{+d, +cop, +a, +b}, t}:
+      low_if(RaVec<List<&2, AbsFact>>, Bool.and(U32.is_eq(d, c), U32.is_le(cop, 1)),
+        _ => (+pa = Bool.and(U32.is_lt(a, ar), U32.is_eq(um_get(gh, b), 1));
+          +pb = Bool.and(U32.is_lt(b, ar), U32.is_eq(um_get(gh, a), 1));
+          +p = Bool.pick(U32, pa, a, b);
+          +kv = Bool.pick(U32, pa, um_get(gv, b), um_get(gv, a));
+          +ok = Bool.or(pa, pb);
+          +is_eq = U32.is_zero(cop);
+          +ft : List<&2, AbsFact> = Bool.pick(List<&2, AbsFact>, Bool.and(ok, is_eq), Con{AFEq{p, kv}, fs},
+            Bool.pick(List<&2, AbsFact>, Bool.and(ok, U32.is_zero(kv)), Con{AFNz{p}, fs}, fs));
+          +ff : List<&2, AbsFact> = Bool.pick(List<&2, AbsFact>, Bool.and(ok, Bool.not(is_eq)), Con{AFEq{p, kv}, fs},
+            Bool.pick(List<&2, AbsFact>, Bool.and(ok, U32.is_zero(kv)), Con{AFNz{p}, fs}, fs));
+          +m1 = opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, tb), 5n, tb, ft, bfm);
+          opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, fb), 5n, fb, ff, m1)),
+        _ => opt_abs_bf_cmp(c, ar, gh, gv, t, id, tb, fb, preds, fs, bfm))
+    case Con{_, t}: opt_abs_bf_cmp(c, ar, gh, gv, t, id, tb, fb, preds, fs, bfm)
+def opt_abs_bf_step(+ar: U32, +gh: U32Map, +gv: U32Map, +preds: U32Map, blks: List<&2, IrBlock>,
+  +bfm: RaVec<List<&2, AbsFact>>) -> RaVec<List<&2, AbsFact>>:
+  match blks:
+    case Nil{}: bfm
+    case Con{IrBlock{+id, +ops, TJmp{+tgt}}, t}:
+      +fs = opt_rv_get(List<&2, AbsFact>, Nil{}, id, bfm)
+      opt_abs_bf_step(ar, gh, gv, preds, t, opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, tgt), 5n, tgt, fs, bfm))
+    case Con{IrBlock{+id, +ops, TBr{+c, +tb, +fb}}, t}:
+      +fs = opt_rv_get(List<&2, AbsFact>, Nil{}, id, bfm)
+      +bfm1 = low_if(RaVec<List<&2, AbsFact>>, U32.is_lt(c, ar),
+        _ => (+m1 = opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, tb), 5n, tb, Con{AFNz{c}, fs}, bfm);
+          opt_rv_put(List<&2, AbsFact>, opt_is_sp(preds, id, fb), 5n, fb, Con{AFEq{c, 0}, fs}, m1)),
+        _ => opt_un_gc(RaVec<List<&2, AbsFact>>, opt_abs_lconsts(ops, CfGConsts{gh, gv}),
+          lh => lv => opt_abs_bf_cmp(c, ar, lh, lv, ops, id, tb, fb, preds, fs, bfm)))
+      opt_abs_bf_step(ar, gh, gv, preds, t, bfm1)
+    case Con{_, t}: opt_abs_bf_step(ar, gh, gv, preds, t, bfm)
+def opt_abs_collect_bf(+ar: U32, +gh: U32Map, +gv: U32Map, +preds: U32Map, +blks: List<&2, IrBlock>) -> RaVec<List<&2,
+  AbsFact>>:
+  opt_abs_bf_step(ar, gh, gv, preds, blks, opt_abs_bf_step(ar, gh, gv, preds, blks, RVEmpty{}))
+def opt_abs_fact_ok(fs: List<&2, AbsFact>, +idx: U32, +kv: U32) -> Bool:
+  match fs:
+    case Nil{}: False{}
+    case Con{AFEq{p, val}, t}: Bool.or(Bool.and(U32.is_eq(p, idx), U32.is_eq(val, kv)), opt_abs_fact_ok(t, idx, kv))
+    case Con{AFNz{p}, t}: Bool.or(Bool.and(U32.is_eq(p, idx), U32.is_ne(kv, 0)), opt_abs_fact_ok(t, idx, kv))
+def opt_abs_tf_ok(tf: TagFact, +zcs: U32Map, +idx: U32, +a: U32) -> Bool:
+  match tf:
+    case TFSome{src, cid}: Bool.and(U32.is_eq(src, idx), U32.is_eq(U32.add(cid, 1), um_get(zcs, a)))
+    case _: False{}
+def opt_abs_arg_ok(+zcs: U32Map, +tf: TagFact, +bf: List<&2, AbsFact>, +lh: U32Map, +lv: U32Map, +idx: U32, +a: U32) ->
+  Bool:
+  Bool.or(U32.is_eq(a, idx),
+    Bool.or(opt_abs_tf_ok(tf, zcs, idx, a),
+      Bool.and(U32.is_eq(um_get(lh, a), 1), opt_abs_fact_ok(bf, idx, um_get(lv, a)))))
+def opt_abs_args(+pn: U32, +decs: U32Map, +zcs: U32Map, +tf: TagFact, +bf: List<&2, AbsFact>, +lh: U32Map, +lv: U32Map,
+  args: List<&2, U32>, +idx: U32) -> Bool:
+  match args:
+    case Nil{}: True{}
+    case Con{+a, t}:
       Bool.and(Bool.pick(Bool, U32.is_eq(idx, pn), U32.is_eq(um_get(decs, a), U32.add(pn, 1)),
-        Bool.or(U32.is_eq(a, idx), Bool.and(U32.is_eq(src, idx), U32.is_eq(U32.add(cid, 1), um_get(zcs, a))))),
-        opt_abs_args(pn, decs, zcs, tf, t, U32.add(idx, 1)))
-    case _ Con{+a, t}:
-      Bool.and(Bool.pick(Bool, U32.is_eq(idx, pn), U32.is_eq(um_get(decs, a), U32.add(pn, 1)), U32.is_eq(a, idx)),
-        opt_abs_args(pn, decs, zcs, tf, t, U32.add(idx, 1)))
+        opt_abs_arg_ok(zcs, tf, bf, lh, lv, idx, a)),
+        opt_abs_args(pn, decs, zcs, tf, bf, lh, lv, t, U32.add(idx, 1)))
+def opt_abs_emit_cps(+pn: U32, args: List<&2, U32>, +idx: U32, +acc: List<&2, IrOp>) -> List<&2, IrOp>:
+  match args:
+    case Nil{}: acc
+    case Con{+a, t}:
+      +need = Bool.and(U32.is_ne(idx, pn), U32.is_ne(a, idx))
+      opt_abs_emit_cps(pn, t, U32.add(idx, 1), Bool.pick(List<&2, IrOp>, need, Con{ICopy{idx, a}, acc}, acc))
+def opt_done_safe_args(+pn: U32, +ar: U32, args: List<&2, U32>, +idx: U32) -> Bool:
+  match args:
+    case Nil{}: True{}
+    case Con{+a, t}:
+      +ok = Bool.or(U32.is_eq(idx, pn), Bool.or(U32.is_eq(a, idx), U32.is_ge(a, ar)))
+      Bool.and(ok, opt_done_safe_args(pn, ar, t, U32.add(idx, 1)))
+def opt_done_fs_eq(+dp: U32, +lh: U32Map, +lv: U32Map, fs1: List<&2, U32>, fs2: List<&2, U32>) -> Bool:
+  match fs1 fs2:
+    case Nil{} Nil{}: True{}
+    case Con{+a, t1} Con{+b, t2}:
+      +eq = Bool.or(U32.is_eq(a, b),
+        Bool.and(U32.is_eq(a, dp), Bool.and(U32.is_eq(um_get(lh, b), 1), U32.is_eq(um_get(lv, b), 1))))
+      Bool.and(eq, opt_done_fs_eq(dp, lh, lv, t1, t2))
+    case _ _: False{}
+def opt_done_ret_ctor(+rv: U32, ops: List<&2, IrOp>) -> WwCtorEnt:
+  match ops:
+    case Nil{}: WNone{}
+    case Con{ICtor{+d, cid, fs}, Nil{}}: Bool.pick(WwCtorEnt, U32.is_eq(d, rv), WSome{d, cid, 0, fs}, WNone{})
+    case Con{_, t}: opt_done_ret_ctor(rv, t)
+def opt_done_chk_ctors(+dp: U32, +gh: U32Map, +gv: U32Map, +ops2: List<&2, IrOp>, c1: WwCtorEnt,
+  c2: WwCtorEnt) -> Bool:
+  match c1 c2:
+    case WSome{_, cid1, _, fs1} WSome{_, cid2, _, fs2}:
+      Bool.and(U32.is_eq(cid1, cid2),
+        opt_un_gc(Bool, opt_abs_lconsts(ops2, CfGConsts{gh, gv}),
+          lh => lv => opt_done_fs_eq(dp, lh, lv, fs1, fs2)))
+    case _ _: False{}
+def opt_done_chk_eb(+dp: U32, +gh: U32Map, +gv: U32Map, +ops2: List<&2, IrOp>, +rv2: U32,
+  ebm: Maybe<&2, IrBlock>) -> Bool:
+  match ebm:
+    case Some{IrBlock{_, +ops1, TRet{+rv1}}}:
+      low_if(Bool, Bool.and(U32.is_eq(rv1, rv2), Bool.and(opt_is_nil_ops(ops1), opt_is_nil_ops(ops2))),
+        _ => True{},
+        _ => opt_done_chk_ctors(dp, gh, gv, ops2, opt_done_ret_ctor(rv1, ops1), opt_done_ret_ctor(rv2, ops2)))
+    case _: False{}
+def opt_done_chk_ret(+dp: U32, +eb: U32, ebm: Maybe<&2, IrBlock>, +gh: U32Map, +gv: U32Map,
+  bd: Maybe<&2, IrBlock>) -> Bool:
+  match bd:
+    case Some{IrBlock{_, ops2, TJmp{tgt}}}:
+      Bool.and(U32.is_eq(tgt, eb), opt_all_ops(OPAbsPure{}, ops2))
+    case Some{IrBlock{_, ops2, TRet{rv2}}}: opt_done_chk_eb(dp, gh, gv, ops2, rv2, ebm)
+    case _: False{}
+def opt_done_find(+ar: U32, +pn: U32, +eb: U32, ebm: Maybe<&2, IrBlock>, +gh: U32Map, +gv: U32Map,
+  +bmap: RaVec<Maybe<&2, IrBlock>>, nzm: Maybe<&2, IrBlock>) -> U32:
+  match nzm:
+    case Some{IrBlock{_, ops, TBr{+dp, +b_done, _}}}:
+      +ok = Bool.and(U32.is_lt(dp, ar),
+        Bool.and(U32.is_ne(dp, pn),
+          Bool.and(opt_all_ops(OPAbsPure{}, ops),
+            opt_done_chk_ret(dp, eb, ebm, gh, gv, opt_blk_get(bmap, b_done)))))
+      Bool.pick(U32, ok, U32.add(dp, 1), 0)
+    case _: 0
 def opt_esc_b0_pn(+c0: U32, +ar: U32, ops: List<&2, IrOp>, +zm: U32Map) -> U32:
   match ops:
     case Nil{}: 0
@@ -3113,7 +3303,7 @@ def ms_scan_ops(ops: List<&2, IrOp>, st: MsInfo) -> MsInfo:
       +k = b5k_u32_list_len(fs)
       +ok = Bool.and(U32.is_lt(d, 4096),
         Bool.and(U32.is_ge(k, 2),
-          Bool.and(U32.is_le(k, 8), Bool.or(U32.is_zero(um_get(arm, d)), U32.is_eq(um_get(arm, d), k)))))
+          Bool.and(U32.is_le(k, 16), Bool.or(U32.is_zero(um_get(arm, d)), U32.is_eq(um_get(arm, d), k)))))
       ms_scan_ops(t,
         MsInfo{Bool.pick(U32Map, ok, um_set(arm, d, k), arm),
           Bool.pick(U32Map, ok, um_set(cidm, d, ms_merge_cid(um_get(cidm, d), U32.add(cid, 1))), cidm),
@@ -3122,11 +3312,12 @@ def ms_scan_ops(ops: List<&2, IrOp>, st: MsInfo) -> MsInfo:
       +k = b5k_u32_list_len(ds)
       +ok = Bool.and(U32.is_lt(s, 4096),
         Bool.and(U32.is_ge(k, 2),
-        Bool.and(U32.is_le(k, 8), Bool.or(U32.is_zero(um_get(arm, s)), U32.is_eq(um_get(arm, s), k)))))
+        Bool.and(U32.is_le(k, 16), Bool.or(U32.is_zero(um_get(arm, s)), U32.is_eq(um_get(arm, s), k)))))
       ms_scan_ops(t,
         MsInfo{Bool.pick(U32Map, ok, um_set(arm, s, k), arm), cidm,
         Bool.pick(U32Map, ok, opt_um_inc_list(ds, bad), um_set(opt_um_inc_list(ds, bad), s, 1)), htag})
     case Con{ICopy{_, _}, t} _: ms_scan_ops(t, st)
+    case Con{IKeep{_, _}, t} _: ms_scan_ops(t, st)
     case Con{ISink{+s}, t} MsInfo{arm, cidm, +bad, htag}:
       ms_scan_ops(t, MsInfo{arm, cidm, Bool.pick(U32Map, U32.is_lt(s, 4096), bad, um_set(bad, s, 1)), htag})
     case Con{ITag{+d, +s}, t} MsInfo{arm, cidm, bad, htag}:
@@ -3140,10 +3331,9 @@ def ms_scan_blks(blks: List<&2, IrBlock>, st: MsInfo) -> MsInfo:
   opt_fold_blks0(~MsInfo,
     ~(_ => ops => tm => s => opt_un_ms(MsInfo, s,
     arm => cidm => bad => htag => ms_scan_ops(ops, MsInfo{arm, cidm, opt_term_uses(tm, bad), htag}))), blks, st)
-def ms_prop_ops(ops: List<&2, IrOp>, st: MsInfo) -> MsInfo:
-  match ops st:
-    case Nil{} _: st
-    case Con{ICopy{+d, +s}, t} MsInfo{+arm, +cidm, +bad, +htag}:
+def ms_prop_edge(+d: U32, +s: U32, st: MsInfo) -> MsInfo:
+  match st:
+    case MsInfo{+arm, +cidm, +bad, +htag}:
       +ad = um_get(arm, d)
       +as0 = um_get(arm, s)
       +conf = Bool.or(U32.is_ge(d, 4096),
@@ -3152,16 +3342,19 @@ def ms_prop_ops(ops: List<&2, IrOp>, st: MsInfo) -> MsInfo:
             Bool.or(U32.is_ne(um_get(bad, s), 0),
               Bool.and(U32.is_ne(ad, 0), Bool.and(U32.is_ne(as0, 0), U32.is_ne(ad, as0)))))))
       +a2 = Bool.pick(U32, U32.is_ne(ad, 0), ad, as0)
-      ms_prop_ops(t,
-        Bool.pick(MsInfo, U32.is_eq(d, s), MsInfo{arm, cidm, bad, htag},
-          MsInfo{Bool.pick(U32Map, Bool.and(Bool.not(conf), U32.is_ne(a2, 0)), um_set(um_set(arm, d, a2), s, a2), arm),
-            Bool.pick(U32Map, conf, cidm, um_set(cidm, d, ms_merge_cid(um_get(cidm, d), um_get(cidm, s)))),
-            Bool.pick(U32Map, conf, um_set(um_set(bad, d, 1), s, 1), bad),
-            Bool.pick(U32Map,
-              Bool.and(Bool.not(conf), Bool.or(U32.is_ne(um_get(htag, d), 0), U32.is_ne(um_get(htag, s), 0))),
-              um_set(um_set(htag, d, 1), s, 1),
-              htag)}))
-    case Con{_, t} _: ms_prop_ops(t, st)
+      Bool.pick(MsInfo, U32.is_eq(d, s), MsInfo{arm, cidm, bad, htag},
+        MsInfo{Bool.pick(U32Map, Bool.and(Bool.not(conf), U32.is_ne(a2, 0)), um_set(um_set(arm, d, a2), s, a2), arm),
+          Bool.pick(U32Map, conf, cidm, um_set(cidm, d, ms_merge_cid(um_get(cidm, d), um_get(cidm, s)))),
+          Bool.pick(U32Map, conf, um_set(um_set(bad, d, 1), s, 1), bad),
+          Bool.pick(U32Map,
+            Bool.and(Bool.not(conf), Bool.or(U32.is_ne(um_get(htag, d), 0), U32.is_ne(um_get(htag, s), 0))),
+            um_set(um_set(htag, d, 1), s, 1), htag)})
+def ms_prop_ops(ops: List<&2, IrOp>, st: MsInfo) -> MsInfo:
+  match ops:
+    case Nil{}: st
+    case Con{ICopy{d, s}, t}: ms_prop_ops(t, ms_prop_edge(d, s, st))
+    case Con{IKeep{d, s}, t}: ms_prop_ops(t, ms_prop_edge(d, s, st))
+    case Con{_, t}: ms_prop_ops(t, st)
 def ms_prop_blks(blks: List<&2, IrBlock>, st: MsInfo) -> MsInfo:
   opt_foldl0(~IrBlock, ~MsInfo, ~(b => s => opt_un_blk(MsInfo, b, _ => ops => _ => ms_prop_ops(ops, s))), blks, st)
 def ms_prop_n(k: Nat, +blks: List<&2, IrBlock>, st: MsInfo) -> MsInfo:
@@ -3206,6 +3399,7 @@ def opt_op_fold_step(k: OpFold, op: IrOp, +m: U32Map) -> U32Map:
         um_set(m, d, U32.add(s, 1)), m)
     case OFRuKsrc{} IKeep{_, s}: um_set(m, s, 1)
     case OFMsChk{+arm, +cidm, +htag} ICopy{d, s}: ms_chk_v(arm, cidm, htag, d, ms_chk_v(arm, cidm, htag, s, m))
+    case OFMsChk{+arm, +cidm, +htag} IKeep{d, s}: ms_chk_v(arm, cidm, htag, d, ms_chk_v(arm, cidm, htag, s, m))
     case OFMsChk{arm, cidm, htag} ITake{_, s}: ms_chk_v(arm, cidm, htag, s, m)
     case OFMsChk{arm, cidm, htag} ITag{_, s}: ms_chk_v(arm, cidm, htag, s, m)
     case OFMsChk{arm, cidm, htag} ISink{s}: ms_chk_v(arm, cidm, htag, s, m)
@@ -3382,23 +3576,23 @@ def opt_ww_alias(+defc: U32Map, +ar: U32, +blks: List<&2, IrBlock>) -> U32Map:
 def opt_ww_cand_one(+fid: U32, +ar: U32, +blks: List<&2, IrBlock>, cm: U32Map) -> U32Map:
   +defc = opt_blks_defs(blks, UM0{})
   +al = opt_ww_alias(defc, ar, blks)
-  opt_ww_mark_cands(fid, ar, defc,
+  opt_ww_mark_cands(fid, ar, defc, al, b5k_list_rev(IrBlock, blks),
     opt_ww_scan_blks(fid, al, opt_ww_tag_tgts(al, blks, UM0{}), blks, WwScan{UM0{}, UM0{}, UM0{}, UM0{}, UM0{}, UM0{}}),
     U32.to_nat(ar), 0, cm)
 def opt_ww_cand_fns(+bad_fn: U32Map, fns: List<&2, IrFn>, cm: U32Map) -> U32Map:
   opt_foldl(~IrFn, ~U32Map, ~U32Map,
     ~(bf => f => acc => opt_un_fn(U32Map, f,
     fid => _ => ar => _ => _ => _ => _ => blks => (+fi = fid; +a = ar; +ac = acc;
-    low_if(U32Map, Bool.and(U32.is_zero(um_get(bf, fi)), Bool.and(U32.is_ge(a, 1), U32.is_lt(a, 26))),
+    low_if(U32Map, Bool.and(U32.is_zero(um_get(bf, fi)), Bool.and(U32.is_ge(a, 1), U32.is_lt(a, 30))),
     _ => opt_ww_cand_one(fi, a, blks, ac), _ => ac)))), bad_fn, fns, cm)
 def opt_ww_ret_ops(+v: U32, ops: List<&2, IrOp>, +cur: U32) -> U32:
   match ops:
     case Con{ICtor{d, +cid, +fs}, Nil{}}:
       +k = b5k_u32_list_len(fs)
-      +enc = U32.or(U32.shln(U32.add(cid, 1), 4n), k)
+      +enc = U32.or(U32.shln(U32.add(cid, 1), 5n), k)
       +ok = Bool.and(
         U32.is_eq(d, v),
-        Bool.and(U32.is_ge(k, 2), Bool.and(U32.is_le(k, 8), Bool.or(U32.is_zero(cur), U32.is_eq(cur, enc)))),
+        Bool.and(U32.is_ge(k, 2), Bool.and(U32.is_le(k, 16), Bool.or(U32.is_zero(cur), U32.is_eq(cur, enc)))),
       )
       Bool.pick(U32, ok, enc, 4294967295)
     case Con{_, Nil{}}: 4294967295
@@ -3630,6 +3824,9 @@ def ms_alloc_ops(+arm: U32Map, +cidm: U32Map, +bad: U32Map, +htag: U32Map, ops: 
     case Con{ICopy{d, s}, t}:
       ms_alloc_ops(arm, cidm, bad, htag, t,
         ms_alloc_v(arm, cidm, bad, htag, d, ms_alloc_v(arm, cidm, bad, htag, s, st)))
+    case Con{IKeep{d, s}, t}:
+      ms_alloc_ops(arm, cidm, bad, htag, t,
+        ms_alloc_v(arm, cidm, bad, htag, d, ms_alloc_v(arm, cidm, bad, htag, s, st)))
     case Con{ITake{_, s}, t}: ms_alloc_ops(arm, cidm, bad, htag, t, ms_alloc_v(arm, cidm, bad, htag, s, st))
     case Con{_, t}: ms_alloc_ops(arm, cidm, bad, htag, t, st)
 def ms_alloc_blks(+arm: U32Map, +cidm: U32Map, +bad: U32Map, +htag: U32Map, blks: List<&2, IrBlock>,
@@ -3650,6 +3847,11 @@ def ms_rw_ops(+arm: U32Map, +cidm: U32Map, +ex: U32Map, ops: List<&2, IrOp>, +ac
         Bool.pick(List<&2, IrOp>, Bool.and(U32.is_ne(um_get(ex, d), 0), U32.is_ne(um_get(ex, s), 0)),
         sroa_emit_copies(opt_ww_seq(U32.to_nat(um_get(arm, d)), U32.sub(um_get(ex, d), 1)),
         opt_ww_seq(U32.to_nat(um_get(arm, s)), U32.sub(um_get(ex, s), 1)), acc), Con{ICopy{d, s}, acc}))
+    case Con{IKeep{+d, +s}, t}:
+      ms_rw_ops(arm, cidm, ex, t,
+        Bool.pick(List<&2, IrOp>, Bool.and(U32.is_ne(um_get(ex, d), 0), U32.is_ne(um_get(ex, s), 0)),
+        opt_ww_emit_keeps(opt_ww_seq(U32.to_nat(um_get(arm, d)), U32.sub(um_get(ex, d), 1)),
+        opt_ww_seq(U32.to_nat(um_get(arm, s)), U32.sub(um_get(ex, s), 1)), acc), Con{IKeep{d, s}, acc}))
     case Con{ITake{+ds, +s}, t}:
       ms_rw_ops(arm, cidm, ex, t,
         Bool.pick(List<&2, IrOp>, U32.is_ne(um_get(ex, s), 0),
@@ -3867,15 +4069,25 @@ def opt_map_blk_step(k: BlkMap, b: IrBlock) -> IrBlock:
     case BMJtRw{_, _, _, _, _, _} other: other
     case BMEscApply{pret, hits} IrBlock{+id, ops, term}:
       Bool.pick(IrBlock, U32.is_ne(um_get(hits, id), 0), IrBlock{id, Nil{}, TRet{pret}}, IrBlock{id, ops, term})
-    case BMAbsRw{fid, ar, pn, +eb, decs, fm} IrBlock{+id, +ops, TTailCall{+cfid, +args}}:
-      Bool.pick(IrBlock,
-        Bool.and(U32.is_eq(cfid, fid),
-        Bool.and(U32.is_eq(b5k_u32_list_len(args), ar),
-        Bool.and(U32.is_ne(id, eb),
-        Bool.and(opt_all_ops(OPAbsPure{}, ops),
-        opt_abs_args(pn, decs, opt_fold_ops(OFAbsZctors{}, ops, UM0{}), opt_rv_get(TagFact, TFNone{}, id, fm), args,
-        0))))), IrBlock{id, Nil{}, TJmp{eb}}, IrBlock{id, ops, TTailCall{cfid, args}})
-    case BMAbsRw{_, _, _, _, _, _} other: other
+    case BMAbsRw{fid, +ar, +pn, +eb, +dp1, decs, gh, gv, fm, bfm} IrBlock{+id, +ops, TTailCall{+cfid, +args}}:
+      +go0 = Bool.and(U32.is_eq(cfid, fid),
+        Bool.and(U32.is_eq(b5k_u32_list_len(args), ar), U32.is_ne(id, eb)))
+      low_if(IrBlock, go0,
+        _ => opt_un_gc(IrBlock, opt_abs_lconsts(ops, CfGConsts{gh, gv}),
+          lh => lv => (+lh1 = lh; +lv1 = lv;
+            +hit_abs = Bool.and(opt_all_ops(OPAbsPure{}, ops),
+              opt_abs_args(pn, decs, opt_fold_ops(OFAbsZctors{}, ops, UM0{}), opt_rv_get(TagFact, TFNone{}, id, fm),
+                opt_rv_get(List<&2, AbsFact>, Nil{}, id, bfm), lh1, lv1, args, 0));
+            +adp = Bool.pick(U32, U32.is_ne(dp1, 0), low_nth(U32, U32.to_nat(U32.sub(dp1, 1)), 4294967295, args),
+              4294967295);
+            +hit_done = Bool.and(U32.is_ne(dp1, 0),
+              Bool.and(U32.is_eq(um_get(lh1, adp), 1),
+                Bool.and(U32.is_eq(um_get(lv1, adp), 1), opt_done_safe_args(pn, ar, args, 0))));
+            Bool.pick(IrBlock, Bool.or(hit_abs, hit_done),
+              IrBlock{id, b5k_list_app(IrOp, ops, b5k_list_rev(IrOp, opt_abs_emit_cps(pn, args, 0, Nil{}))), TJmp{eb}},
+              IrBlock{id, ops, TTailCall{cfid, args}}))),
+        _ => IrBlock{id, ops, TTailCall{cfid, args}})
+    case BMAbsRw{_, _, _, _, _, _, _, _, _, _} other: other
     case BMHoBeta{cf, cn, defc, uses, ar} IrBlock{id, ops, term}:
       sroa_blk_fin(id, term, opt_ho_beta_ops(cf, cn, defc, uses, ar, ops, RVEmpty{}, SroaRes{Nil{}, UM0{}}))
     case BMMsRw{arm, cidm, ex} IrBlock{id, ops, term}: IrBlock{id, ms_rw_ops(arm, cidm, ex, ops, Nil{}), term}
@@ -3967,7 +4179,7 @@ def opt_un_esc(-R: Type, e: EscInfo, k: U32Map -> R) -> R:
   EscInfo{decs, _, _} = e
   k(decs)
 def opt_esc_fn_gc(ok: Bool, abs_ok: Bool, +fid: U32, nm: String, +ar: U32, nregs: U32, esc: Bool, eff: Bool, is_m: Bool,
-  +pn: U32, +eb: U32, +pret: U32, +defc: U32Map, +bmap: RaVec<Maybe<&2, IrBlock>>, +blks: List<&2, IrBlock>,
+  +pn: U32, +eb: U32, +nzb: U32, +pret: U32, +defc: U32Map, +bmap: RaVec<Maybe<&2, IrBlock>>, +blks: List<&2, IrBlock>,
   gc: CfGConsts) -> IrFn:
   match ok abs_ok gc:
     case True{} _ CfGConsts{gh, gv}:
@@ -3976,11 +4188,13 @@ def opt_esc_fn_gc(ok: Bool, abs_ok: Bool, +fid: U32, nm: String, +ar: U32, nregs
         opt_esc_find_fb(fid, ar, pn, pret, opt_preds_init(blks), bmap,
         opt_esc_scan_blks(defc, ar, gh, gv, blks, EscInfo{UM0{}, UM0{}, UM0{}}), blks, UM0{})}, blks)}
     case False{} True{} CfGConsts{+gh, +gv}:
+      +preds = opt_preds_init(blks)
+      +dp1 = opt_done_find(ar, pn, eb, opt_blk_get(bmap, eb), gh, gv, bmap, opt_blk_get(bmap, nzb))
       opt_un_esc(IrFn, opt_esc_scan_blks(defc, ar, gh, gv, blks, EscInfo{UM0{}, UM0{}, UM0{}}),
         decs => IrFn{fid, nm, ar, nregs, esc, eff, is_m,
-        opt_map_blks(BMAbsRw{fid, ar, pn, eb, decs,
-        opt_id_collect_tf(opt_fold_blks_ops(OFIdTag{defc, ar}, blks, UM0{}), gh, gv, opt_preds_init(blks), blks,
-        RVEmpty{})}, blks)})
+        opt_map_blks(BMAbsRw{fid, ar, pn, eb, dp1, decs, gh, gv,
+        opt_id_collect_tf(opt_fold_blks_ops(OFIdTag{defc, ar}, blks, UM0{}), gh, gv, preds, blks, RVEmpty{}),
+        opt_abs_collect_bf(ar, gh, gv, preds, blks)}, blks)})
     case _ _ _: IrFn{fid, nm, ar, nregs, esc, eff, is_m, blks}
 def opt_esc_fn(f: IrFn) -> IrFn:
   match f:
@@ -3989,6 +4203,7 @@ def opt_esc_fn(f: IrFn) -> IrFn:
       +zp = opt_esc_b0_pn(c0, ar, ops0, UM0{})
       +pn = Bool.pick(U32, U32.is_lt(c0, ar), c0, U32.sub(zp, 1))
       +eb = Bool.pick(U32, U32.is_lt(c0, ar), fb, tb)
+      +nzb = Bool.pick(U32, U32.is_lt(c0, ar), tb, fb)
       +bmap = opt_index_blks(blks, RVEmpty{})
       +ebm = Bool.pick(Maybe<&2, IrBlock>, Bool.or(U32.is_lt(c0, ar), U32.is_ne(zp, 0)), opt_blk_get(bmap, eb), None{})
       +pr1 = opt_esc_ret_param(ebm, ar)
@@ -3997,7 +4212,7 @@ def opt_esc_fn(f: IrFn) -> IrFn:
       +ok = Bool.and(U32.is_ne(pr1, 0),
         Bool.and(U32.is_ne(U32.sub(pr1, 1), pn), Bool.and(opt_esc_pure_blks(blks), clean)))
       +abs_ok = Bool.and(Bool.not(ok), Bool.and(Bool.not(eff), Bool.and(clean, opt_abs_eb_ok(ebm, pn))))
-      opt_esc_fn_gc(ok, abs_ok, fid, nm, ar, nregs, esc, eff, is_m, pn, eb, U32.sub(pr1, 1), defc, bmap, blks,
+      opt_esc_fn_gc(ok, abs_ok, fid, nm, ar, nregs, esc, eff, is_m, pn, eb, nzb, U32.sub(pr1, 1), defc, bmap, blks,
         low_if(CfGConsts, Bool.or(ok, abs_ok), _ => cf_gc_blks(defc, ar, blks, CfGConsts{UM0{}, UM0{}}),
           _ => CfGConsts{UM0{}, UM0{}}))
     case other: other
@@ -4680,6 +4895,259 @@ def opt_inl_beta(ctab: CloTab, sc: Bool, leaf: Bool, mo: U32, mb: U32, bud: U32,
     opt_ho_beta_fns(ctab,
     opt_map_fns(FMInl{False{}, False{}, bud, opt_collect_inlines(sc, leaf, mo, mb, fns, InlBank{UM0{}, RVEmpty{}})},
     fns)))
+# Pass LICM — Interprocedural Loop-Invariant Pure Arithmetic / Division Hoisting
+type LicmInv is Data:
+  LicmInv{has_stc: Bool, bad_p: U32Map}
+type LicmScan is Data:
+  LicmScan{inv: U32Map, cost: U32Map, up: U32Map, defop: RaVec<Maybe<&2, IrOp>>, best_r: U32, best_c: U32}
+type LicmSlice is Data:
+  LicmSlice{seen: U32Map, rev: List<&2, IrOp>, ok: Bool}
+type LicmEnt is Data:
+  LicmNo{}
+  LicmHit{ar: U32, root: U32, chain: List<&2, IrOp>}
+type LicmPlan is Data:
+  LicmPlan{has: U32Map, tr: RaVec<LicmEnt>, any: Bool}
+type LicmRm is Data:
+  LicmRm{rm: U32Map, acc: List<&2, IrOp>, nr: U32}
+def opt_licm_tc_bad(args: List<&2, U32>, +idx: U32, +bp: U32Map) -> U32Map:
+  match args:
+    case Nil{}: bp
+    case Con{a, t}: opt_licm_tc_bad(t, U32.add(idx, 1), Bool.pick(U32Map, U32.is_eq(a, idx), bp, um_set(bp, idx, 1)))
+def opt_licm_inv_blks(+fid: U32, +ar: U32, blks: List<&2, IrBlock>, st: LicmInv) -> LicmInv:
+  match blks st:
+    case Nil{} _: st
+    case Con{IrBlock{_, _, TTailCall{cfid, +args}}, t} LicmInv{+hs, +bp}:
+      +is_s = U32.is_eq(cfid, fid)
+      +ok_a = U32.is_eq(b5k_u32_list_len(args), ar)
+      opt_licm_inv_blks(fid, ar, t,
+        LicmInv{Bool.or(hs, Bool.and(is_s, ok_a)),
+          Bool.pick(U32Map, Bool.and(is_s, ok_a), opt_licm_tc_bad(args, 0, bp), bp)})
+    case Con{_, t} _: opt_licm_inv_blks(fid, ar, t, st)
+def opt_licm_defc_bad(+defc: U32Map, n: Nat, +idx: U32, +bp: U32Map) -> U32Map:
+  match n:
+    case 0n: bp
+    case 1n+p:
+      +bp1 = Bool.pick(U32Map, U32.is_zero(um_get(defc, idx)), bp, um_set(bp, idx, 1))
+      opt_licm_defc_bad(defc, p, U32.add(idx, 1), bp1)
+def opt_licm_is_inv(+ar: U32, +bp: U32Map, +inv: U32Map, +r: U32) -> Bool:
+  Bool.pick(Bool, U32.is_lt(r, ar), U32.is_zero(um_get(bp, r)), U32.is_ne(um_get(inv, r), 0))
+def opt_licm_uses_p(+ar: U32, +bp: U32Map, +up: U32Map, +r: U32) -> Bool:
+  Bool.pick(Bool, U32.is_lt(r, ar), U32.is_zero(um_get(bp, r)), U32.is_ne(um_get(up, r), 0))
+def opt_licm_rec(+d: U32, +c: U32, +u: Bool, +op: IrOp, st: LicmScan) -> LicmScan:
+  match st:
+    case LicmScan{inv, cost, +up, defop, +br, +bc}:
+      +beat = Bool.and(u, U32.is_gt(c, bc))
+      LicmScan{um_set(inv, d, 1), um_set(cost, d, c), Bool.pick(U32Map, u, um_set(up, d, 1), up),
+        ra_vec_set(Maybe<&2, IrOp>, 6n, d, Some{op}, defop), Bool.pick(U32, beat, d, br), Bool.pick(U32, beat, c, bc)}
+def opt_licm_bop_cost(+bop: U32) -> U32:
+  Bool.pick(U32, Bool.or(U32.is_eq(bop, 3), Bool.or(U32.is_eq(bop, 4), U32.is_eq(bop, 13))), 10, 1)
+def opt_licm_scan_op(+ar: U32, +defc: U32Map, +bp: U32Map, +op: IrOp, +st: LicmScan) -> LicmScan:
+  match op st:
+    case IConst{+d, _} _:
+      low_if(LicmScan, Bool.and(U32.is_ge(d, ar), Bool.and(U32.is_lt(d, 2048), U32.is_eq(um_get(defc, d), 1))),
+        _ => opt_licm_rec(d, 0, False{}, op, st), _ => st)
+    case IFlt{+d, _} _:
+      low_if(LicmScan, Bool.and(U32.is_ge(d, ar), Bool.and(U32.is_lt(d, 2048), U32.is_eq(um_get(defc, d), 1))),
+        _ => opt_licm_rec(d, 0, False{}, op, st), _ => st)
+    case ICopy{+d, +s} LicmScan{+inv, +cost, +up, _, _, _}:
+      +ok = Bool.and(U32.is_ge(d, ar),
+        Bool.and(U32.is_lt(d, 2048), Bool.and(U32.is_eq(um_get(defc, d), 1), opt_licm_is_inv(ar, bp, inv, s))))
+      low_if(LicmScan, ok,
+        _ => opt_licm_rec(d, um_get(cost, s), opt_licm_uses_p(ar, bp, up, s), op, st), _ => st)
+    case IUn{+d, _, +a} LicmScan{+inv, +cost, +up, _, _, _}:
+      +ok = Bool.and(U32.is_ge(d, ar),
+        Bool.and(U32.is_lt(d, 2048), Bool.and(U32.is_eq(um_get(defc, d), 1), opt_licm_is_inv(ar, bp, inv, a))))
+      low_if(LicmScan, ok,
+        _ => opt_licm_rec(d, U32.add(um_get(cost, a), 1), opt_licm_uses_p(ar, bp, up, a), op, st), _ => st)
+    case IBin{+d, +bop, +a, +b} LicmScan{+inv, +cost, +up, _, _, _}:
+      +ok = Bool.and(U32.is_ge(d, ar),
+        Bool.and(U32.is_lt(d, 2048),
+          Bool.and(U32.is_eq(um_get(defc, d), 1),
+            Bool.and(opt_licm_is_inv(ar, bp, inv, a), opt_licm_is_inv(ar, bp, inv, b)))))
+      low_if(LicmScan, ok,
+        _ => opt_licm_rec(d, U32.add(U32.add(um_get(cost, a), um_get(cost, b)), opt_licm_bop_cost(bop)),
+          Bool.or(opt_licm_uses_p(ar, bp, up, a), opt_licm_uses_p(ar, bp, up, b)), op, st), _ => st)
+    case ICmp{+d, _, +a, +b} LicmScan{+inv, +cost, +up, _, _, _}:
+      +ok = Bool.and(U32.is_ge(d, ar),
+        Bool.and(U32.is_lt(d, 2048),
+          Bool.and(U32.is_eq(um_get(defc, d), 1),
+            Bool.and(opt_licm_is_inv(ar, bp, inv, a), opt_licm_is_inv(ar, bp, inv, b)))))
+      low_if(LicmScan, ok,
+        _ => opt_licm_rec(d, U32.add(U32.add(um_get(cost, a), um_get(cost, b)), 1),
+          Bool.or(opt_licm_uses_p(ar, bp, up, a), opt_licm_uses_p(ar, bp, up, b)), op, st), _ => st)
+    case _ _: st
+def opt_licm_scan_ops(+ar: U32, +defc: U32Map, +bp: U32Map, ops: List<&2, IrOp>, st: LicmScan) -> LicmScan:
+  match ops:
+    case Nil{}: st
+    case Con{op, t}: opt_licm_scan_ops(ar, defc, bp, t, opt_licm_scan_op(ar, defc, bp, op, st))
+def opt_licm_scan_blks(+ar: U32, +defc: U32Map, +bp: U32Map, blks: List<&2, IrBlock>, st: LicmScan) -> LicmScan:
+  match blks:
+    case Nil{}: st
+    case Con{IrBlock{_, ops, _}, t}: opt_licm_scan_blks(ar, defc, bp, t, opt_licm_scan_ops(ar, defc, bp, ops, st))
+def opt_un_lsl(-R: Type, s: LicmSlice, k: U32Map -> List<&2, IrOp> -> Bool -> R) -> R:
+  LicmSlice{a, b, c} = s
+  k(a, b, c)
+def opt_un_lsc(-R: Type, s: LicmScan, k: RaVec<Maybe<&2, IrOp>> -> U32 -> U32 -> R) -> R:
+  LicmScan{_, _, _, defop, br, bc} = s
+  k(defop, br, bc)
+def opt_un_lrm(-R: Type, s: LicmRm, k: U32Map -> List<&2, IrOp> -> U32 -> R) -> R:
+  LicmRm{rm, acc, nr} = s
+  k(rm, acc, nr)
+def opt_licm_slice(fuel: Nat, +ar: U32, +defop: RaVec<Maybe<&2, IrOp>>, rs: List<&2, U32>,
+  st: LicmSlice) -> LicmSlice:
+  match fuel rs st:
+    case _ Nil{} _: st
+    case 0n _ LicmSlice{seen, rev, _}: LicmSlice{seen, rev, False{}}
+    case 1n+p Con{+r, +t} LicmSlice{+seen, +rev, +ok}:
+      +p1 = p
+      low_if(LicmSlice, Bool.not(ok),
+        _ => LicmSlice{seen, rev, False{}},
+        _ => low_if(LicmSlice, Bool.or(U32.is_lt(r, ar), U32.is_ne(um_get(seen, r), 0)),
+          _ => opt_licm_slice(1n+p1, ar, defop, t, LicmSlice{seen, rev, True{}}),
+          _ => opt_maybe(IrOp, LicmSlice, ra_vec_get(Maybe<&2, IrOp>, 6n, None{}, r, defop),
+            _ => LicmSlice{seen, rev, False{}},
+            op => (+op1 = op;
+              opt_un_lsl(LicmSlice,
+                opt_licm_slice(p1, ar, defop, opt_op_uses_list(op1), LicmSlice{seen, rev, True{}}),
+                s1 => rev1 => ok1 => opt_licm_slice(p1, ar, defop, t,
+                  LicmSlice{um_set(s1, r, 1), Con{op1, rev1}, ok1}))))))
+def opt_licm_plan_put(good: Bool, +fid: U32, +ar: U32, +br: U32, chain: List<&2, IrOp>, pl: LicmPlan) -> LicmPlan:
+  match pl:
+    case LicmPlan{+has, +tr, any}:
+      Bool.pick(LicmPlan, good,
+        LicmPlan{um_set(has, fid, 1), ra_vec_set(LicmEnt, 6n, fid, LicmHit{ar, br, chain}, tr), True{}},
+        LicmPlan{has, tr, any})
+def opt_un_linv(-R: Type, s: LicmInv, k: Bool -> U32Map -> R) -> R:
+  LicmInv{hs, bp} = s
+  k(hs, bp)
+def opt_un_wwo(-R: Type, s: WwOpsRes, k: List<&2, IrOp> -> U32 -> R) -> R:
+  WwOpsRes{orev, nr} = s
+  k(orev, nr)
+def opt_un_lpl(-R: Type, s: LicmPlan, k: U32Map -> RaVec<LicmEnt> -> Bool -> R) -> R:
+  LicmPlan{has, tr, any} = s
+  k(has, tr, any)
+def opt_licm_plan_one(+fid: U32, +ar: U32, +blks: List<&2, IrBlock>, +pl: LicmPlan) -> LicmPlan:
+  +defc = opt_blks_defs(blks, UM0{})
+  +bp_init = opt_licm_defc_bad(defc, U32.to_nat(ar), 0, UM0{})
+  opt_un_linv(LicmPlan, opt_licm_inv_blks(fid, ar, blks, LicmInv{False{}, bp_init}),
+    hs => bp0 => low_if(LicmPlan, Bool.and(hs, opt_all_blks_ops(OPNoSelf{fid}, blks)),
+      _ => opt_un_lsc(LicmPlan,
+        opt_licm_scan_blks(ar, defc, bp0, blks, LicmScan{UM0{}, UM0{}, UM0{}, RVEmpty{}, 0, 0}),
+        defop => br => bc => (+br1 = br;
+          low_if(LicmPlan, U32.is_ge(bc, 10),
+            _ => opt_un_lsl(LicmPlan,
+              opt_licm_slice(12n, ar, defop, Con{br1, Nil{}}, LicmSlice{UM0{}, Nil{}, True{}}),
+              _ => rev => ok => (+chain = b5k_list_rev(IrOp, rev);
+                +good = Bool.and(ok, Bool.and(U32.is_ge(b5k_list_len(IrOp, chain), 1),
+                  U32.is_le(b5k_list_len(IrOp, chain), 12)));
+                opt_licm_plan_put(good, fid, ar, br1, chain, pl))),
+            _ => pl))),
+      _ => pl))
+def opt_licm_build_plan(+bad_fn: U32Map, fns: List<&2, IrFn>, +pl: LicmPlan) -> LicmPlan:
+  match fns:
+    case Nil{}: pl
+    case Con{IrFn{+fid, _, +ar, +nregs, _, eff, is_m, +blks}, t}:
+      +elig = Bool.and(U32.is_ge(fid, 3),
+        Bool.and(U32.is_lt(fid, 2048),
+          Bool.and(U32.is_zero(um_get(bad_fn, fid)),
+            Bool.and(Bool.not(eff),
+              Bool.and(Bool.not(is_m),
+                Bool.and(U32.is_ge(ar, 1), Bool.and(U32.is_le(ar, 28), U32.is_lt(nregs, 2048))))))))
+      opt_licm_build_plan(bad_fn, t, low_if(LicmPlan, elig, _ => opt_licm_plan_one(fid, ar, blks, pl), _ => pl))
+def opt_licm_rw_callee_ops(+r1: U32, +pnew: U32, ops: List<&2, IrOp>, +acc: List<&2, IrOp>) -> List<&2, IrOp>:
+  match ops:
+    case Nil{}: b5k_list_rev(IrOp, acc)
+    case Con{+op, t}:
+      +d1 = opt_op_dst1(op)
+      +hit = Bool.and(U32.is_ne(d1, 0), U32.is_eq(U32.sub(d1, 1), r1))
+      opt_licm_rw_callee_ops(r1, pnew, t, Con{Bool.pick(IrOp, hit, ICopy{r1, pnew}, op), acc})
+def opt_licm_rw_callee_blks(+fid: U32, +ar: U32, +r1: U32, blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
+  match blks:
+    case Nil{}: Nil{}
+    case Con{IrBlock{id, ops, TTailCall{+cfid, +args}}, t}:
+      +tm : IrTerm = Bool.pick(IrTerm, Bool.and(U32.is_eq(cfid, fid), U32.is_eq(b5k_u32_list_len(args), ar)),
+        TTailCall{cfid, b5k_list_app(U32, args, Con{ar, Nil{}})}, TTailCall{cfid, args})
+      Con{IrBlock{id, opt_licm_rw_callee_ops(r1, ar, ops, Nil{}), tm}, opt_licm_rw_callee_blks(fid, ar, r1, t)}
+    case Con{IrBlock{id, ops, tm}, t}:
+      Con{IrBlock{id, opt_licm_rw_callee_ops(r1, ar, ops, Nil{}), tm}, opt_licm_rw_callee_blks(fid, ar, r1, t)}
+def opt_licm_rw_callee_ent(ent: LicmEnt, +fid: U32, +nm: String, +ar: U32, +nregs: U32, +esc: Bool, +eff: Bool,
+  +is_m: Bool, +blks: List<&2, IrBlock>) -> IrFn:
+  match ent:
+    case LicmHit{_, root, _}:
+      +b1 = opt_map_blks(BMBump{ar, 1}, blks)
+      IrFn{fid, nm, U32.add(ar, 1), U32.add(U32.max(nregs, ar), 1), esc, eff, is_m,
+        opt_licm_rw_callee_blks(fid, ar, U32.add(root, 1), b1)}
+    case LicmNo{}: IrFn{fid, nm, ar, nregs, esc, eff, is_m, blks}
+def opt_licm_rw_callee_fn(+has: U32Map, +tr: RaVec<LicmEnt>, f: IrFn) -> IrFn:
+  IrFn{+fid, +nm, +ar, +nregs, +esc, +eff, +is_m, +blks} = f
+  low_if(IrFn, U32.is_ne(um_get(has, fid), 0),
+    _ => opt_licm_rw_callee_ent(ra_vec_get(LicmEnt, 6n, LicmNo{}, fid, tr), fid, nm, ar, nregs, esc, eff, is_m, blks),
+    _ => IrFn{fid, nm, ar, nregs, esc, eff, is_m, blks})
+def opt_licm_arg_rm(args: List<&2, U32>, +idx: U32, +rm: U32Map) -> U32Map:
+  match args:
+    case Nil{}: rm
+    case Con{a, t}: opt_licm_arg_rm(t, U32.add(idx, 1), um_set(rm, idx, U32.add(a, 1)))
+def opt_licm_emit_chain(chain: List<&2, IrOp>, st: LicmRm) -> LicmRm:
+  match chain st:
+    case Nil{} _: st
+    case Con{+op, t} LicmRm{rm, acc, +nr}:
+      +d = U32.sub(opt_op_dst1(op), 1)
+      +rm1 = um_set(rm, d, U32.add(nr, 1))
+      opt_licm_emit_chain(t, LicmRm{rm1, Con{opt_rm_op(True{}, RMLookup{rm1}, op), acc}, U32.add(nr, 1)})
+def opt_licm_call_ent(ent: LicmEnt, +args: List<&2, U32>, +acc: List<&2, IrOp>, +nr: U32) -> WwCallRw:
+  match ent:
+    case LicmHit{car, +root, chain}:
+      low_if(WwCallRw, U32.is_eq(b5k_u32_list_len(args), car),
+        _ => opt_un_lrm(WwCallRw, opt_licm_emit_chain(chain, LicmRm{opt_licm_arg_rm(args, 0, UM0{}), acc, nr}),
+          rm1 => acc1 => nr1 => WwCallRw{
+            b5k_list_app(U32, args, Con{U32.sub(um_get(rm1, root), 1), Nil{}}), acc1, UM0{}, nr1}),
+        _ => WwCallRw{args, acc, UM0{}, nr})
+    case LicmNo{}: WwCallRw{args, acc, UM0{}, nr}
+def opt_licm_call(+sfid: U32, +cfid: U32, +has: U32Map, +tr: RaVec<LicmEnt>, +args: List<&2, U32>,
+  +acc: List<&2, IrOp>, +nr: U32) -> WwCallRw:
+  low_if(WwCallRw, Bool.and(U32.is_ne(cfid, sfid), U32.is_ne(um_get(has, cfid), 0)),
+    _ => opt_licm_call_ent(ra_vec_get(LicmEnt, 6n, LicmNo{}, cfid, tr), args, acc, nr),
+    _ => WwCallRw{args, acc, UM0{}, nr})
+def opt_licm_caller_ops(+sfid: U32, +has: U32Map, +tr: RaVec<LicmEnt>, ops: List<&2, IrOp>, +acc: List<&2, IrOp>,
+  +nr: U32) -> WwOpsRes:
+  match ops:
+    case Nil{}: WwOpsRes{acc, nr}
+    case Con{ICallDirect{dst, +cfid, args}, t}:
+      opt_un_wwc(WwOpsRes, opt_licm_call(sfid, cfid, has, tr, args, acc, nr),
+        a2 => ac2 => _ => nr2 => opt_licm_caller_ops(sfid, has, tr, t, Con{ICallDirect{dst, cfid, a2}, ac2}, nr2))
+    case Con{op, t}: opt_licm_caller_ops(sfid, has, tr, t, Con{op, acc}, nr)
+def opt_licm_caller_blks(+sfid: U32, +has: U32Map, +tr: RaVec<LicmEnt>, blks: List<&2, IrBlock>,
+  st: CfBlksRes) -> CfBlksRes:
+  match blks st:
+    case Nil{} CfBlksRes{acc_b, nr}: CfBlksRes{b5k_list_rev(IrBlock, acc_b), nr}
+    case Con{IrBlock{id, ops, TTailCall{+cfid, args}}, t} CfBlksRes{acc_b, nr}:
+      opt_un_wwo(CfBlksRes, opt_licm_caller_ops(sfid, has, tr, ops, Nil{}, nr),
+        ac1 => nr1 => opt_un_wwc(CfBlksRes, opt_licm_call(sfid, cfid, has, tr, args, ac1, nr1),
+          a2 => ac2 => _ => nr2 => opt_licm_caller_blks(sfid, has, tr, t,
+            CfBlksRes{Con{IrBlock{id, b5k_list_rev(IrOp, ac2), TTailCall{cfid, a2}}, acc_b}, nr2})))
+    case Con{IrBlock{id, ops, tm}, t} CfBlksRes{acc_b, nr}:
+      opt_un_wwo(CfBlksRes, opt_licm_caller_ops(sfid, has, tr, ops, Nil{}, nr),
+        ac1 => nr1 => opt_licm_caller_blks(sfid, has, tr, t,
+          CfBlksRes{Con{IrBlock{id, b5k_list_rev(IrOp, ac1), tm}, acc_b}, nr1}))
+def opt_licm_rw_fns(+has: U32Map, +tr: RaVec<LicmEnt>, fns: List<&2, IrFn>) -> List<&2, IrFn>:
+  match fns:
+    case Nil{}: Nil{}
+    case Con{f, t}:
+      opt_un_fn(List<&2, IrFn>, opt_licm_rw_callee_fn(has, tr, f),
+        fid => nm => ar => nregs => esc => eff => is_m => blks => (+fi = fid; +ar1 = ar;
+          Con{cf_fn_fin(fi, nm, ar1, esc, eff, is_m,
+            opt_licm_caller_blks(fi, has, tr, blks, CfBlksRes{Nil{}, U32.max(nregs, ar1)})),
+            opt_licm_rw_fns(has, tr, t)}))
+def opt_licm_loop(fuel: Nat, +fns: List<&2, IrFn>) -> List<&2, IrFn>:
+  match fuel:
+    case 0n: fns
+    case 1n+p:
+      +p1 = p
+      +pl0 : LicmPlan = LicmPlan{UM0{}, RVEmpty{}, False{}}
+      opt_un_lpl(List<&2, IrFn>, opt_licm_build_plan(opt_ip_bad_fns(fns, UM0{}), fns, pl0),
+        has => tr => any => low_if(List<&2, IrFn>, any,
+          _ => opt_licm_loop(p1, opt_map_fns(FMMid{}, opt_licm_rw_fns(has, tr, fns))),
+          _ => fns))
 def b5k_opt_go(small: Bool, +fns: List<&2, IrFn>) -> List<&2, IrFn>:
   match small:
     case True{}:
@@ -4697,16 +5165,18 @@ def b5k_opt_go(small: Bool, +fns: List<&2, IrFn>) -> List<&2, IrFn>:
           opt_ho_beta_fns(ctab,
             opt_inl_r(False{}, False{}, 32, 4, 16,
               opt_inl_r(False{}, True{}, 224, 40, 64, opt_inl_beta(ctab, True{}, False{}, 512, 64, 48, fns3d))))))
-      +fns4a = opt_map_fns(FMCadt{}, opt_map_fns(FMMid{}, opt_map_fns(FMMsroa{}, opt_ww_loop(6n, fns3e))))
+      +fns4a = opt_map_fns(FMMid{},
+        opt_map_fns(FMEarlyExit{}, opt_map_fns(FMCadt{}, opt_map_fns(FMMid{}, opt_map_fns(FMMsroa{},
+          opt_ww_loop(6n, fns3e))))))
       +fns4b = opt_map_fns(FMMid{},
         opt_map_fns(FMInl{False{}, False{}, 4, opt_collect_self_tc(False{}, fns4a, InlBank{UM0{}, RVEmpty{}})}, fns4a))
       +fns4c = opt_map_fns(FMMid{},
         opt_map_fns(FMInl{True{}, False{}, 4, opt_collect_self_tc(False{}, fns4b, InlBank{UM0{}, RVEmpty{}})}, fns4b))
-      +fns4 = opt_map_fns(FMMid{},
+      +fns4 = opt_licm_loop(2n, opt_map_fns(FMMid{},
         opt_map_fns(FMMsroa{},
           opt_map_fns(FMMid{},
             opt_map_fns(FMInl{True{}, True{}, 4, opt_collect_self_tc(True{}, fns4c, InlBank{UM0{}, RVEmpty{}})},
-            fns4c))))
+            fns4c)))))
       +fns5 = opt_map_fns(FMIdArm{},
         opt_map_fns(FMSelMask{}, b5k_opt_fin(True{}, fns4, opt_collect_ip(True{}, fns4, ret0))))
       +ip6 = opt_collect_ip(True{}, fns5, ret0)

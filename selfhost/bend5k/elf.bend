@@ -78,7 +78,9 @@ def elf_inst_len(inst: X64Inst) -> U32:
     case XCallReg{reg}: Bool.pick(U32, U32.is_lt(reg, 8), 2, 3)
     case XRet{}: 1
     case XXmmRR{+op, dst, src}:
-      Bool.pick(U32, U32.is_ge(op, 256), Bool.pick(U32, U32.is_ge(U32.and(op, 15), 8), 6, 5),
+      +bo = U32.and(op, 15)
+      +vi = Bool.or(Bool.or(U32.is_eq(bo, 8), U32.is_eq(bo, 9)), Bool.or(U32.is_eq(bo, 12), U32.is_eq(bo, 13)))
+      Bool.pick(U32, U32.is_ge(op, 256), Bool.pick(U32, vi, 6, 5),
         Bool.pick(U32, U32.is_eq(op, 14), 3,
         U32.add(U32.add(3, Bool.pick(U32, U32.is_eq(op, 13), 1, 0)),
         U32.add(Bool.pick(U32, U32.is_lt(op, 5), 1, 0), Bool.pick(U32, elf_is_hi(dst, src), 1, 0)))))
@@ -459,11 +461,15 @@ def elf_emit_vex_rr(+op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2
   +bo = U32.and(op, 15)
   +is_bl = U32.is_eq(bo, 12)
   +is_cm = Bool.or(U32.is_eq(bo, 8), U32.is_eq(bo, 9))
-  elf_opt_b(Bool.or(is_bl, is_cm), Bool.pick(U32, is_bl, 16, Bool.pick(U32, U32.is_eq(bo, 8), 1, 2)),
+  +is_sh = U32.is_eq(bo, 13)
+  +opc = Bool.pick(U32, is_bl, 74,
+    Bool.pick(U32, is_cm, 194,
+    Bool.pick(U32, U32.is_eq(bo, 5), 95,
+    Bool.pick(U32, U32.is_eq(bo, 10), 20, Bool.pick(U32, U32.is_eq(bo, 11), 21, elf_xmm_rr_opc(bo))))))
+  elf_opt_b(Bool.or(is_bl, Bool.or(is_cm, is_sh)),
+    Bool.pick(U32, is_bl, 16, Bool.pick(U32, is_sh, 136, Bool.pick(U32, U32.is_eq(bo, 8), 1, 2))),
     e_b2(elf_emit_vex(Bool.pick(U32, is_bl, 3, 1), Bool.pick(U32, is_bl, 1, 0), U32.and(U32.shrn(op, 4n), 15), dst, src,
-      r),
-      Bool.pick(U32, is_bl, 74, Bool.pick(U32, is_cm, 194, Bool.pick(U32, U32.is_eq(bo, 5), 95, elf_xmm_rr_opc(bo)))),
-        elf_modrm(3, dst, src)))
+      r), opc, elf_modrm(3, dst, src)))
 def elf_emit_xmm_rr_s(is_v: Bool, +op: U32, +dst: U32, +src: U32, r: List<&2, U32>) -> List<&2, U32>:
   match is_v op:
     case True{} _: elf_emit_vex_rr(op, dst, src, r)
@@ -849,9 +855,158 @@ def elf_encode_fn_fin(name: String, is_glob: Bool, pad: U32, +start: U32, chunks
       +fn_len = U32.sub(end_off, start)
       TextRes{end_off, Con{elf_pack_chunk(pad, fn_len, fn_rev), chunks}, rels2,
         Con{ElfSym{name, 2, 1, start, fn_len}, ls}, gs, luts2}
+def elf_rev_app(xs: List<&2, X64Inst>, tl: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  match xs:
+    case Nil{}: tl
+    case Con{h, t}: elf_rev_app(t, Con{h, tl})
+def elf_peep_rbp_scan(fuel: Nat, +is_st: Bool, +r: U32, +disp: U32, xs: List<&2, X64Inst>, +acc: List<&2,
+  X64Inst>) -> List<&2, X64Inst>:
+  match fuel xs:
+    case 0n _: elf_rev_app(acc, xs)
+    case _ Nil{}: elf_rev_app(acc, Nil{})
+    case 1n+p Con{XStore{+b2, +d2, +r2}, +t}:
+      +is5 = U32.is_eq(b2, 5)
+      Bool.pick(List<&2, X64Inst>,
+        Bool.and(is5, Bool.and(Bool.not(is_st), Bool.and(U32.is_eq(d2, disp), U32.is_eq(r2, r)))),
+        elf_rev_app(acc, t),
+        Bool.pick(List<&2, X64Inst>, Bool.and(is5, U32.is_ne(d2, disp)),
+          elf_peep_rbp_scan(p, is_st, r, disp, t, Con{XStore{b2, d2, r2}, acc}),
+          elf_rev_app(acc, Con{XStore{b2, d2, r2}, t})))
+    case 1n+p Con{XLoad{+r2, +b2, +d2}, +t}:
+      +hit = Bool.and(U32.is_eq(b2, 5), U32.is_eq(d2, disp))
+      Bool.pick(List<&2, X64Inst>, hit,
+        Bool.pick(List<&2, X64Inst>, U32.is_eq(r2, r), elf_rev_app(acc, t),
+          Bool.pick(List<&2, X64Inst>, is_st, elf_rev_app(acc, Con{XMovRR{r2, r}, t}),
+            elf_rev_app(acc, Con{XLoad{r2, b2, d2}, t}))),
+        Bool.pick(List<&2, X64Inst>, Bool.and(U32.is_ne(r2, r), U32.is_ne(r2, 5)),
+          elf_peep_rbp_scan(p, is_st, r, disp, t, Con{XLoad{r2, b2, d2}, acc}),
+          elf_rev_app(acc, Con{XLoad{r2, b2, d2}, t})))
+    case 1n+p Con{+h, +t}:
+      Bool.pick(List<&2, X64Inst>, peep_no_alias(h, 5, disp, r),
+        elf_peep_rbp_scan(p, is_st, r, disp, t, Con{h, acc}), elf_rev_app(acc, Con{h, t}))
+def elf_peep_xmm2_scan(fuel: Nat, +a: U32, +b: U32, xs: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> Bool & List<&2,
+  X64Inst>:
+  match fuel xs:
+    case 0n _: (False{}, Nil{})
+    case _ Nil{}: (False{}, Nil{})
+    case 1n+p Con{XXmmRR{+op, +a2, +b2}, +t}:
+      +hit = Bool.and(Bool.and(U32.is_eq(op, 7), Bool.and(U32.is_eq(a2, a), U32.is_eq(b2, b))),
+        peep_scan_go(1, 10n, 0, b, t))
+      +h: X64Inst = XXmmRR{op, a2, b2}
+      Bool.pick(Bool & List<&2, X64Inst>, hit, (True{}, elf_rev_app(acc, t)),
+        Bool.pick(Bool & List<&2, X64Inst>,
+          Bool.and(U32.is_zero(peep_xmm_use(a, h)), U32.is_zero(peep_xmm_use(b, h))),
+          elf_peep_xmm2_scan(p, a, b, t, Con{h, acc}), (False{}, Nil{})))
+    case 1n+p Con{+h, +t}:
+      Bool.pick(Bool & List<&2, X64Inst>,
+        Bool.and(U32.is_zero(peep_xmm_use(a, h)), U32.is_zero(peep_xmm_use(b, h))),
+        elf_peep_xmm2_scan(p, a, b, t, Con{h, acc}), (False{}, Nil{}))
+def elf_peep_mov_dead(+b: U32, t: List<&2, X64Inst>) -> Bool:
+  Bool.and(Bool.and(U32.is_ne(b, 4), U32.is_ne(b, 5)), peep_dead_reg(10n, b, t))
+type ElfPeepSt is Data:
+  ElfPeepSt{xs: List<&2, X64Inst>, acc: List<&2, X64Inst>}
+def elf_peep_mov(+b: U32, +a: U32, t1: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> ElfPeepSt:
+  match t1:
+    case Con{XMovRR{+c, +b2}, +t}:
+      Bool.pick(ElfPeepSt, Bool.and(U32.is_eq(b2, b), elf_peep_mov_dead(b, t)),
+        Bool.pick(ElfPeepSt, U32.is_eq(c, a), ElfPeepSt{t, acc}, ElfPeepSt{Con{XMovRR{c, a}, t}, acc}),
+        Bool.pick(ElfPeepSt, Bool.and(U32.is_eq(c, b), U32.is_ne(b2, b)),
+          ElfPeepSt{Con{XMovRR{c, b2}, t}, acc}, ElfPeepSt{Con{XMovRR{c, b2}, t}, Con{XMovRR{b, a}, acc}}))
+    case Con{XStore{+base, +disp, +s2}, +t}:
+      Bool.pick(ElfPeepSt,
+        Bool.and(Bool.and(U32.is_eq(s2, b), U32.is_ne(b, base)), elf_peep_mov_dead(b, t)),
+        ElfPeepSt{Con{XStore{base, disp, a}, t}, acc},
+        ElfPeepSt{Con{XStore{base, disp, s2}, t}, Con{XMovRR{b, a}, acc}})
+    case Con{XAluRR{+op, +d2, +s2}, +t}:
+      Bool.pick(ElfPeepSt,
+        Bool.and(Bool.and(U32.is_eq(s2, b), U32.is_ne(d2, b)), elf_peep_mov_dead(b, t)),
+        ElfPeepSt{Con{XAluRR{op, d2, a}, t}, acc},
+        ElfPeepSt{Con{XAluRR{op, d2, s2}, t}, Con{XMovRR{b, a}, acc}})
+    case Con{XCmpRR{+l2, +r2}, +t}:
+      Bool.pick(ElfPeepSt,
+        Bool.and(Bool.or(U32.is_eq(l2, b), U32.is_eq(r2, b)), elf_peep_mov_dead(b, t)),
+        ElfPeepSt{Con{XCmpRR{Bool.pick(U32, U32.is_eq(l2, b), a, l2),
+          Bool.pick(U32, U32.is_eq(r2, b), a, r2)}, t}, acc},
+        ElfPeepSt{Con{XCmpRR{l2, r2}, t}, Con{XMovRR{b, a}, acc}})
+    case _: ElfPeepSt{t1, Con{XMovRR{b, a}, acc}}
+def elf_peep_imm(+b: U32, +imm: U32, t1: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> ElfPeepSt:
+  match t1:
+    case Con{XMovRR{+c, +b2}, +t}:
+      Bool.pick(ElfPeepSt, Bool.and(U32.is_eq(b2, b), elf_peep_mov_dead(b, t)),
+        ElfPeepSt{Con{XMovRI32{c, imm}, t}, acc}, ElfPeepSt{Con{XMovRR{c, b2}, t}, Con{XMovRI32{b, imm}, acc}})
+    case _: ElfPeepSt{t1, Con{XMovRI32{b, imm}, acc}}
+def elf_peep_ld(+r: U32, +base: U32, +disp: U32, +t1: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> ElfPeepSt:
+  match t1:
+    case Con{XMovRR{+c, +b2}, +t}:
+      Bool.pick(ElfPeepSt, Bool.and(U32.is_eq(b2, r), elf_peep_mov_dead(r, t)),
+        ElfPeepSt{Con{XLoad{c, base, disp}, t}, acc},
+        ElfPeepSt{Bool.pick(List<&2, X64Inst>,
+          Bool.and(Bool.and(U32.is_eq(base, 5), U32.is_ge(disp, 2147483648)),
+          Bool.and(U32.is_ne(r, 4), U32.is_ne(r, 5))),
+          elf_peep_rbp_scan(16n, False{}, r, disp, Con{XMovRR{c, b2}, t}, Nil{}), Con{XMovRR{c, b2}, t}),
+          Con{XLoad{r, base, disp}, acc}})
+    case _:
+      +ok = Bool.and(Bool.and(U32.is_eq(base, 5), U32.is_ge(disp, 2147483648)),
+        Bool.and(Bool.and(U32.is_ne(r, 4), U32.is_ne(r, 5)), U32.is_zero(elf_load_code(r, 5, disp, t1))))
+      ElfPeepSt{Bool.pick(List<&2, X64Inst>, ok, elf_peep_rbp_scan(16n, False{}, r, disp, t1, Nil{}), t1),
+        Con{XLoad{r, base, disp}, acc}}
+def elf_peep_xmm(+b: U32, +a: U32, t1: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> ElfPeepSt:
+  match t1:
+    case Con{XXmmStore{+base, +disp, +s2}, +t}:
+      +m_s = Bool.or(U32.is_eq(s2, b), U32.is_eq(s2, U32.add(b, 32)))
+      Bool.pick(ElfPeepSt, Bool.and(m_s, peep_scan_go(1, 10n, 0, b, t)),
+        ElfPeepSt{Con{XXmmStore{base, disp, Bool.pick(U32, U32.is_ge(s2, 32), U32.add(a, 32), a)}, t}, acc},
+        ElfPeepSt{Con{XXmmStore{base, disp, s2}, t}, Con{XXmmRR{7, b, a}, acc}})
+    case Con{XXmmRR{+op, +c, +s}, +t}:
+      +ok7 = Bool.and(Bool.and(U32.is_eq(op, 7), U32.is_eq(s, b)), peep_scan_go(1, 10n, 0, b, t))
+      +ok2 = Bool.and(Bool.and(U32.is_le(op, 3), U32.is_eq(c, b)),
+        Bool.and(U32.is_ne(s, a), U32.is_ne(s, b)))
+      Bool.pick(ElfPeepSt, ok7,
+        Bool.pick(ElfPeepSt, U32.is_eq(c, a), ElfPeepSt{t, acc}, ElfPeepSt{Con{XXmmRR{7, c, a}, t}, acc}),
+        Bool.pick(ElfPeepSt, ok2,
+          ra_un_pair(Bool, List<&2, X64Inst>, ElfPeepSt, elf_peep_xmm2_scan(4n, a, b, t, Nil{}),
+            hit => rest => Bool.pick(ElfPeepSt, hit, ElfPeepSt{rest, Con{XXmmRR{op, a, s}, acc}},
+              ElfPeepSt{Con{XXmmRR{op, c, s}, t}, Con{XXmmRR{7, b, a}, acc}})),
+          ElfPeepSt{Con{XXmmRR{op, c, s}, t}, Con{XXmmRR{7, b, a}, acc}}))
+    case _: ElfPeepSt{t1, Con{XXmmRR{7, b, a}, acc}}
+def elf_peep_xld(+b: U32, +base: U32, +disp: U32, t1: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> ElfPeepSt:
+  match t1:
+    case Con{XXmmRR{+op, +c, +b2}, +t}:
+      Bool.pick(ElfPeepSt,
+        Bool.and(Bool.and(U32.is_eq(op, 7), Bool.and(U32.is_lt(b, 16), U32.is_eq(b2, b))),
+          peep_scan_go(1, 10n, 0, b, t)),
+        ElfPeepSt{Con{XXmmLoad{c, base, disp}, t}, acc},
+        ElfPeepSt{Con{XXmmRR{op, c, b2}, t}, Con{XXmmLoad{b, base, disp}, acc}})
+    case _: ElfPeepSt{t1, Con{XXmmLoad{b, base, disp}, acc}}
+def elf_peep_step(h: X64Inst, +t: List<&2, X64Inst>, +acc: List<&2, X64Inst>) -> ElfPeepSt:
+  match h:
+    case XMovRR{+b, +a}:
+      Bool.pick(ElfPeepSt, U32.is_eq(b, a), ElfPeepSt{t, acc}, elf_peep_mov(b, a, t, acc))
+    case XMovRI32{b, imm}: elf_peep_imm(b, imm, t, acc)
+    case XLoad{r, base, disp}: elf_peep_ld(r, base, disp, t, acc)
+    case XStore{+base, +disp, +r}:
+      +ok = Bool.and(U32.is_eq(base, 5),
+        Bool.and(U32.is_ge(disp, 2147483648), Bool.and(U32.is_ne(r, 4), U32.is_ne(r, 5))))
+      ElfPeepSt{Bool.pick(List<&2, X64Inst>, ok, elf_peep_rbp_scan(6n, True{}, r, disp, t, Nil{}), t),
+        Con{XStore{base, disp, r}, acc}}
+    case XXmmRR{+op, +b, +a}:
+      Bool.pick(ElfPeepSt, U32.is_eq(op, 7),
+        Bool.pick(ElfPeepSt, U32.is_eq(b, a), ElfPeepSt{t, acc}, elf_peep_xmm(b, a, t, acc)),
+        ElfPeepSt{t, Con{XXmmRR{op, b, a}, acc}})
+    case XXmmLoad{b, base, disp}: elf_peep_xld(b, base, disp, t, acc)
+    case inst: ElfPeepSt{t, Con{inst, acc}}
+def elf_peep_go(fuel: Nat, st: ElfPeepSt) -> List<&2, X64Inst>:
+  match fuel st:
+    case 0n ElfPeepSt{xs, acc}: elf_rev_app(acc, xs)
+    case _ ElfPeepSt{Nil{}, acc}: b5k_list_rev(X64Inst, acc)
+    case 1n+p ElfPeepSt{Con{h, t}, acc}: elf_peep_go(p, elf_peep_step(h, t, acc))
+def elf_peep_insts(+insts: List<&2, X64Inst>) -> List<&2, X64Inst>:
+  +n = b5k_list_len(X64Inst, insts)
+  elf_peep_go(U32.to_nat(U32.add(n, 16)), ElfPeepSt{insts, Nil{}})
 def elf_encode_one_fn(+do_lut: Bool, xfn: X64Fn, tr: TextRes) -> TextRes:
-  X64Fn{name, is_glob, +insts} = xfn
+  X64Fn{name, is_glob, +insts0} = xfn
   TextRes{+off0, chunks0, rels0, ls, gs, luts0} = tr
+  +insts = Bool.pick(List<&2, X64Inst>, do_lut, elf_peep_insts(insts0), insts0)
   +pad = elf_pad16_len(off0)
   +start = U32.add(off0, pad)
   +n_insts = b5k_list_len(X64Inst, insts)

@@ -1,0 +1,303 @@
+#!/usr/bin/env bun
+// bend5_wasm/run_wasm.mjs — WebAssembly Validator & Host Runtime Runner for bend5_wasm
+import { readFileSync } from "node:fs";
+
+const argv = process.argv.slice(2);
+let showTime = false;
+let wasmPath = null;
+const progArgs = [];
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === "--time" && wasmPath === null) {
+    showTime = true;
+  } else if (argv[i] === "--") {
+    for (let j = i + 1; j < argv.length; j++) progArgs.push(argv[j]);
+    break;
+  } else if (wasmPath === null) {
+    wasmPath = argv[i];
+  } else {
+    progArgs.push(argv[i]);
+  }
+}
+
+if (!wasmPath) {
+  console.error("usage: bun run run_wasm.mjs [--time] <file.wasm> [-- args...]");
+  process.exit(2);
+}
+
+const bytes = readFileSync(wasmPath);
+
+if (!WebAssembly.validate(bytes)) {
+  console.error(`WASM VALIDATION FAILED: ${wasmPath}`);
+  process.exit(2);
+}
+
+class ExitSignal {
+  constructor(code) {
+    this.code = code;
+  }
+}
+
+let memory = null;
+let rtAlloc = null;
+const f32Buf = new ArrayBuffer(4);
+const f32View = new Float32Array(f32Buf);
+const u32View = new Uint32Array(f32Buf);
+
+function memU64() {
+  return new BigUint64Array(memory.buffer);
+}
+
+function u32ToF32(bits) {
+  u32View[0] = bits >>> 0;
+  return f32View[0];
+}
+
+function f32ToU32(val) {
+  f32View[0] = val;
+  return u32View[0];
+}
+
+function formatF32(f, forceDot = false) {
+  if (Number.isNaN(f)) return "NaN";
+  if (!Number.isFinite(f)) return f < 0 ? "-inf" : "inf";
+  if (Object.is(f, -0)) return forceDot ? "-0.0" : "-0";
+  if (f === 0) return forceDot ? "0.0" : "0";
+  let s = Number(f.toPrecision(6)).toString();
+  if (forceDot && !s.includes(".") && !s.includes("e") && !s.includes("E")) s += ".0";
+  return s;
+}
+
+function readBendString(val) {
+  const u64 = memU64();
+  const chars = [];
+  let cur = val;
+  for (let steps = 0; steps < 10_000_000; steps++) {
+    const tag = Number((cur >> 56n) & 0x7fn);
+    const cid = Number((cur >> 40n) & 0xffffn);
+    if (tag === 1 && cid === 0) break; // SNil
+    if (tag !== 2 || cid !== 1) break; // not SCon
+    const ptr = Number(cur & 0xffffffffn);
+    const ch = Number(u64[ptr] & 0xffffffffn);
+    chars.push(String.fromCodePoint(ch));
+    cur = u64[ptr + 1];
+  }
+  return chars.join("");
+}
+
+function allocBendString(str) {
+  // SNil = (0x01 << 56) | (0 << 40)
+  let cur = 0x0100000000000000n;
+  const cps = Array.from(str, (c) => c.codePointAt(0));
+  for (let i = cps.length - 1; i >= 0; i--) {
+    const ptr = rtAlloc(2);
+    const u64 = memU64();
+    u64[ptr] = BigInt(cps[i]);
+    u64[ptr + 1] = cur;
+    cur = 0x0200010000000000n | BigInt(ptr >>> 0);
+  }
+  return cur;
+}
+
+function escapeChar(cp, quote) {
+  if (cp === 10) return "\\n";
+  if (cp === 9) return "\\t";
+  if (cp === 13) return "\\r";
+  if (cp === 0) return "\\0";
+  if (cp === 92 || cp === quote) return "\\" + String.fromCodePoint(cp);
+  if (cp < 32 || cp === 127 || (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff) {
+    return `\\u{${cp.toString(16)}}`;
+  }
+  return String.fromCodePoint(cp);
+}
+
+function readNames(ptr, len) {
+  const bytesView = new Uint8Array(memory.buffer, ptr, len);
+  const dec = new TextDecoder("utf-8");
+  const names = [];
+  let start = 0;
+  for (let i = 0; i < len; i++) {
+    if (bytesView[i] === 0) {
+      names.push(dec.decode(bytesView.subarray(start, i)));
+      start = i + 1;
+    }
+  }
+  return names;
+}
+
+function isListDesc(desc, idx) {
+  if (desc[idx] !== 7 || desc[idx + 1] !== 1 || desc[idx + 2] !== 2) return false;
+  return desc[idx + 4] === 4 && desc[idx + 5] === 0 && desc[idx + 7] === 5 && desc[idx + 8] === 2;
+}
+
+function isTupleDesc(desc, idx) {
+  if (desc[idx] !== 7 || desc[idx + 1] !== 1 || desc[idx + 2] !== 1) return false;
+  return desc[idx + 4] === 6 && desc[idx + 5] === 2;
+}
+
+function showVal(val, desc, names, idx) {
+  const kind = desc[idx];
+  if (kind === 0) return String(val & 0xffffffffn);
+  if (kind === 1) return formatF32(u32ToF32(Number(val & 0xffffffffn)), true);
+  if (kind === 2) return `${val}n`;
+  if (kind === 3) return `'${escapeChar(Number(val & 0xffffffffn), 39)}'`;
+  if (kind === 4) {
+    const s = readBendString(val);
+    let out = '"';
+    for (const ch of s) out += escapeChar(ch.codePointAt(0), 34);
+    return out + '"';
+  }
+  if (kind === 5) return "=={}";
+  if (kind === 7) {
+    const u64 = memU64();
+    // Pretty-print List<T> as [a, b, c]
+    if (isListDesc(desc, idx)) {
+      const elemDesc = desc[idx + 10];
+      const items = [];
+      let curVal = val;
+      for (let steps = 0; steps < 10_000_000; steps++) {
+        const c = Number((curVal >> 40n) & 0xffffn);
+        if (c === 4) break; // Nil
+        if (c !== 5) break;
+        const p = Number(curVal & 0xffffffffn);
+        items.push(showVal(u64[p], desc, names, elemDesc));
+        curVal = u64[p + 1];
+      }
+      return `[${items.join(", ")}]`;
+    }
+    // Pretty-print right-nested Tuple as (a, b, c)
+    if (isTupleDesc(desc, idx)) {
+      const parts = [];
+      let curVal = val;
+      let curIdx = idx;
+      while (isTupleDesc(desc, curIdx)) {
+        const p = Number(curVal & 0xffffffffn);
+        const fstDesc = desc[curIdx + 7];
+        const sndDesc = desc[curIdx + 9];
+        parts.push(showVal(u64[p], desc, names, fstDesc));
+        curVal = u64[p + 1];
+        curIdx = sndDesc;
+      }
+      parts.push(showVal(curVal, desc, names, curIdx));
+      return `(${parts.join(", ")})`;
+    }
+    const isTagged = desc[idx + 1];
+    const nCtors = desc[idx + 2];
+    let cur = idx + 3;
+    const tag = Number((val >> 56n) & 0x7fn);
+    const cid = isTagged === 0 ? (val === 0n ? 18 : 14) : Number((val >> 40n) & 0xffffn);
+    const ptr = Number(val & 0xffffffffn);
+    for (let c = 0; c < nCtors; c++) {
+      const nameIdx = desc[cur];
+      const ctorCid = desc[cur + 1];
+      const arity = desc[cur + 2];
+      cur += 3;
+      if (ctorCid === cid) {
+        const cname = names[nameIdx] ?? `Ctor${cid}`;
+        if (arity === 0) return `${cname}{}`;
+        const parts = [];
+        for (let f = 0; f < arity; f++) {
+          const fidx = desc[cur + f * 2];
+          const fdesc = desc[cur + f * 2 + 1];
+          const fval = tag === 1 ? (val & 0xffffffffn) : u64[ptr + fidx];
+          parts.push(showVal(fval, desc, names, fdesc));
+        }
+        return `${cname}{${parts.join(", ")}}`;
+      }
+      cur += arity * 2;
+    }
+    return `<ctor:${cid}>`;
+  }
+  return String(val);
+}
+
+const env = {
+  print_str(val) {
+    process.stdout.write(readBendString(val) + "\n");
+  },
+  print_err(val) {
+    process.stderr.write(readBendString(val) + "\n");
+  },
+  print_result(val, descPtr, descLen, namesPtr, namesLen) {
+    const desc = new Uint32Array(memory.buffer, descPtr, descLen);
+    const names = readNames(namesPtr, namesLen);
+    process.stdout.write(showVal(val, desc, names, 0) + "\n");
+  },
+  fail(code) {
+    process.stderr.write(`bend5_wasm runtime fail: ${code}\n`);
+    throw new ExitSignal(1);
+  },
+  exit(code) {
+    throw new ExitSignal(code);
+  },
+  f32_op(op, a, b) {
+    switch (op) {
+      case 137: return Math.fround(Math.exp(a));
+      case 138: return Math.fround(Math.log(a));
+      case 139: return Math.fround(Math.log2(a));
+      case 140: return Math.fround(Math.log10(a));
+      case 141: return Math.fround(Math.sin(a));
+      case 142: return Math.fround(Math.cos(a));
+      case 143: return Math.fround(Math.tan(a));
+      case 144: return Math.fround(Math.asin(a));
+      case 145: return Math.fround(Math.acos(a));
+      case 146: return Math.fround(Math.atan(a));
+      case 147: return Math.fround(Math.sinh(a));
+      case 148: return Math.fround(Math.cosh(a));
+      case 149: return Math.fround(Math.tanh(a));
+      case 154: return Math.fround(Math.pow(a, b));
+      case 155: return Math.fround(Math.atan2(a, b));
+      case 156: return Math.fround(a % b);
+      default: return 0;
+    }
+  },
+  f32_show(a) {
+    return allocBendString(formatF32(a));
+  },
+  f32_read(strVal) {
+    const s = readBendString(strVal).trim();
+    const v = Number(s);
+    if (s.length === 0 || Number.isNaN(v)) {
+      return 0x0100080000000000n; // None{} (cid=8)
+    }
+    const ptr = rtAlloc(1);
+    memU64()[ptr] = BigInt(f32ToU32(Math.fround(v)));
+    return 0x0200090000000000n | BigInt(ptr >>> 0); // Some{v} (cid=9)
+  },
+  io_now() {
+    return BigInt(Date.now());
+  },
+  io_args() {
+    const all = [wasmPath, ...progArgs];
+    let cur = 0x0100040000000000n; // Nil{} (cid=4)
+    for (let i = all.length - 1; i >= 0; i--) {
+      const sv = allocBendString(all[i]);
+      const ptr = rtAlloc(2);
+      const u64 = memU64();
+      u64[ptr] = sv;
+      u64[ptr + 1] = cur;
+      cur = 0x0200050000000000n | BigInt(ptr >>> 0); // Con{s, cur} (cid=5)
+    }
+    return cur;
+  },
+};
+
+const t0 = performance.now();
+const { instance } = await WebAssembly.instantiate(bytes, { env });
+memory = instance.exports.memory;
+rtAlloc = instance.exports.rt_alloc;
+
+let exitCode = 0;
+try {
+  instance.exports.main();
+} catch (e) {
+  if (e instanceof ExitSignal) {
+    exitCode = e.code;
+  } else {
+    throw e;
+  }
+}
+const dt = performance.now() - t0;
+if (showTime) {
+  process.stderr.write(`[wasm] elapsed_ms=${dt.toFixed(3)}\n`);
+}
+process.exit(exitCode);

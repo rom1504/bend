@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // bend5_wasm/run_wasm.mjs — WebAssembly Validator & Host Runtime Runner for bend5_wasm
-import { readFileSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readFileSync, readSync, writeSync } from "node:fs";
 
 const argv = process.argv.slice(2);
 let showTime = false;
@@ -71,7 +71,7 @@ function readBendString(val) {
   const u64 = memU64();
   const chars = [];
   let cur = val;
-  for (let steps = 0; steps < 10_000_000; steps++) {
+  for (let steps = 0; steps < 50_000_000; steps++) {
     const tag = Number((cur >> 56n) & 0x7fn);
     const cid = Number((cur >> 40n) & 0xffffn);
     if (tag === 1 && cid === 0) break; // SNil
@@ -84,19 +84,61 @@ function readBendString(val) {
   return chars.join("");
 }
 
+function readByteList(val) {
+  const u64 = memU64();
+  const out = [];
+  let cur = val;
+  for (let steps = 0; steps < 50_000_000; steps++) {
+    const tag = Number((cur >> 56n) & 0x7fn);
+    const cid = Number((cur >> 40n) & 0xffffn);
+    if (tag === 1 && cid === 4) break; // Nil
+    if (tag !== 2 || cid !== 5) break; // not Con
+    const ptr = Number(cur & 0xffffffffn);
+    out.push(Number(u64[ptr] & 0xffn));
+    cur = u64[ptr + 1];
+  }
+  return Uint8Array.from(out);
+}
+
 function allocBendString(str) {
   // SNil = (0x01 << 56) | (0 << 40)
   let cur = 0x0100000000000000n;
   const cps = Array.from(str, (c) => c.codePointAt(0));
+  let u64 = memU64();
   for (let i = cps.length - 1; i >= 0; i--) {
     const ptr = rtAlloc(2);
-    const u64 = memU64();
+    if (u64.buffer !== memory.buffer) u64 = memU64();
     u64[ptr] = BigInt(cps[i]);
     u64[ptr + 1] = cur;
     cur = 0x0200010000000000n | BigInt(ptr >>> 0);
   }
   return cur;
 }
+
+function allocTuple(a, b) {
+  const ptr = rtAlloc(2);
+  const u64 = memU64();
+  u64[ptr] = a;
+  u64[ptr + 1] = b;
+  return 0x0200060000000000n | BigInt(ptr >>> 0);
+}
+
+function allocDone(v) {
+  const ptr = rtAlloc(1);
+  memU64()[ptr] = v;
+  return 0x02000b0000000000n | BigInt(ptr >>> 0);
+}
+
+function allocFail(errno, msg) {
+  const msgVal = allocBendString(String(msg));
+  const tup = allocTuple(BigInt(errno >>> 0), msgVal);
+  const ptr = rtAlloc(1);
+  memU64()[ptr] = tup;
+  return 0x02000a0000000000n | BigInt(ptr >>> 0);
+}
+
+const openFiles = new Map();
+let nextFileId = 1;
 
 function escapeChar(cp, quote) {
   if (cp === 10) return "\\n";
@@ -279,6 +321,86 @@ const env = {
     }
     return cur;
   },
+  file_open(pathVal, modeVal) {
+    const path = readBendString(pathVal);
+    const mode = readBendString(modeVal);
+    try {
+      const fd = openSync(path, mode);
+      const id = nextFileId++;
+      openFiles.set(id, fd);
+      return allocDone(BigInt(id));
+    } catch (e) {
+      return allocFail(e.errno ? Math.abs(e.errno) : 1, e.message || String(e));
+    }
+  },
+  file_read(fVal, nVal) {
+    const id = Number(fVal & 0xffffffffn);
+    const fd = openFiles.get(id);
+    if (fd === undefined) return allocTuple(fVal, allocFail(9, "bad file handle"));
+    const n = Number(nVal & 0xffffffffn);
+    try {
+      const buf = Buffer.alloc(n);
+      let off = 0;
+      while (off < n) {
+        const got = readSync(fd, buf, off, n - off, null);
+        if (got <= 0) break;
+        off += got;
+      }
+      const sv = allocBendString(buf.subarray(0, off).toString("utf8"));
+      return allocTuple(fVal, allocDone(sv));
+    } catch (e) {
+      return allocTuple(fVal, allocFail(e.errno ? Math.abs(e.errno) : 1, e.message || String(e)));
+    }
+  },
+  file_size(fVal) {
+    const id = Number(fVal & 0xffffffffn);
+    const fd = openFiles.get(id);
+    if (fd === undefined) return allocTuple(fVal, allocFail(9, "bad file handle"));
+    try {
+      const st = fstatSync(fd);
+      return allocTuple(fVal, allocDone(BigInt(st.size >>> 0)));
+    } catch (e) {
+      return allocTuple(fVal, allocFail(e.errno ? Math.abs(e.errno) : 1, e.message || String(e)));
+    }
+  },
+  file_write(fVal, sVal) {
+    const id = Number(fVal & 0xffffffffn);
+    const fd = openFiles.get(id);
+    if (fd === undefined) return allocTuple(fVal, allocFail(9, "bad file handle"));
+    try {
+      const data = Buffer.from(readBendString(sVal), "utf8");
+      writeSync(fd, data, 0, data.length);
+      return allocTuple(fVal, allocDone(0x0100070000000000n)); // Unit{}
+    } catch (e) {
+      return allocTuple(fVal, allocFail(e.errno ? Math.abs(e.errno) : 1, e.message || String(e)));
+    }
+  },
+  file_write_bytes(fVal, bsVal) {
+    const id = Number(fVal & 0xffffffffn);
+    const fd = openFiles.get(id);
+    if (fd === undefined) return allocTuple(fVal, allocFail(9, "bad file handle"));
+    try {
+      const data = readByteList(bsVal);
+      let off = 0;
+      while (off < data.length) {
+        const w = writeSync(fd, data, off, data.length - off);
+        if (w <= 0) break;
+        off += w;
+      }
+      return allocTuple(fVal, allocDone(0x0100070000000000n)); // Unit{}
+    } catch (e) {
+      return allocTuple(fVal, allocFail(e.errno ? Math.abs(e.errno) : 1, e.message || String(e)));
+    }
+  },
+  file_close(fVal) {
+    const id = Number(fVal & 0xffffffffn);
+    const fd = openFiles.get(id);
+    if (fd !== undefined) {
+      openFiles.delete(id);
+      try { closeSync(fd); } catch {}
+    }
+    return 0x0100070000000000n; // Unit{}
+  },
 };
 
 const t0 = performance.now();
@@ -298,6 +420,7 @@ try {
 }
 const dt = performance.now() - t0;
 if (showTime) {
-  process.stderr.write(`[wasm] elapsed_ms=${dt.toFixed(3)}\n`);
+  const peakMib = memory ? (memory.buffer.byteLength / (1024 * 1024)).toFixed(2) : "0.00";
+  process.stderr.write(`[wasm] elapsed_ms=${dt.toFixed(3)} peak_mib=${peakMib}\n`);
 }
 process.exit(exitCode);

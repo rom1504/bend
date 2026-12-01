@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Milestone 1 test & benchmark harness for selfhost/bend5_wasm."""
+"""Milestone 1 & Milestone 2 test, self-hosting & benchmark harness for selfhost/bend5_wasm."""
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -160,9 +161,66 @@ BENCHMARKS = [
     ("nbody_full", REPO / "bench/runtime/nbody/main.bend", None),
 ]
 
+FULL_BENCHMARKS = [
+    ("queens", REPO / "bench/runtime/queens/main.bend", REPO / "bench/runtime/queens/main.c"),
+    ("nbody", REPO / "bench/runtime/nbody/main.bend", REPO / "bench/runtime/nbody/main.c"),
+    ("editdist", REPO / "bench/runtime/editdist/main.bend", REPO / "bench/runtime/editdist/main.c"),
+    ("mandelbrot", REPO / "bench/runtime/mandelbrot/main.bend", REPO / "bench/runtime/mandelbrot/main.c"),
+    ("tree-bitonic", REPO / "bench/runtime/tree-bitonic/main.bend", REPO / "bench/runtime/tree-bitonic/main.c"),
+]
 
-def run_cmd(cmd, timeout=60):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+
+def run_cmd(cmd, timeout=60, env=None):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+
+
+def run_c_bench(csrc: Path, work_dir: Path, name: str, timeout: int = 120):
+    exe = work_dir / f"c_{name}.exe"
+    rc = run_cmd([CC, "-O2", str(csrc), "-lm", "-o", str(exe)], timeout=30)
+    if rc.returncode != 0:
+        rc = run_cmd([CC, "-O2", "-D__attribute__(x)=", str(csrc), "-lm", "-o", str(exe)], timeout=30)
+    if rc.returncode != 0:
+        return None, None, f"gcc compile err: {rc.stderr.strip()[:100]}"
+    t0 = time.perf_counter()
+    rr = run_cmd(["taskset", "-c", "0", str(exe)], timeout=timeout)
+    ms = (time.perf_counter() - t0) * 1000.0
+    if exe.exists():
+        exe.unlink()
+    return rr, ms, None
+
+
+def run_selfhost(b5w: Path, work_dir: Path) -> bool:
+    print("\n=== MILESTONE 2 TRUE SELF-HOSTING IN WASM (s1.wasm -> s2.wasm == s3.wasm) ===", flush=True)
+    s1 = work_dir / "s1.wasm"
+    s2 = work_dir / "s2.wasm"
+    s3 = work_dir / "s3.wasm"
+    t0 = time.perf_counter()
+    r1 = run_cmd(["taskset", "-c", "0", str(b5w), "-O2", "--manifest", str(MANIFEST), "-o", str(s1)], timeout=120)
+    if r1.returncode != 0 or not s1.exists():
+        print(f"FAIL  s1.wasm compile err: {r1.stderr.strip()[:160]}", flush=True)
+        return False
+    s1_ms = (time.perf_counter() - t0) * 1000.0
+    env = dict(os.environ, BUN_JSC_maxPerThreadStackUsage="16777216")
+    r2 = run_cmd(["taskset", "-c", "0", str(BUN), "run", str(RUN_WASM), "--time", str(s1), "--",
+                  "-O2", "--manifest", str(MANIFEST), "-o", str(s2)], timeout=180, env=env)
+    if r2.returncode != 0 or not s2.exists():
+        print(f"FAIL  s1->s2 err: {r2.stderr.strip()[:160]}", flush=True)
+        return False
+    r3 = run_cmd(["taskset", "-c", "0", str(BUN), "run", str(RUN_WASM), "--time", str(s2), "--",
+                  "-O2", "--manifest", str(MANIFEST), "-o", str(s3)], timeout=180, env=env)
+    if r3.returncode != 0 or not s3.exists():
+        print(f"FAIL  s2->s3 err: {r3.stderr.strip()[:160]}", flush=True)
+        return False
+    h1 = hashlib.sha256(s1.read_bytes()).hexdigest()
+    h2 = hashlib.sha256(s2.read_bytes()).hexdigest()
+    h3 = hashlib.sha256(s3.read_bytes()).hexdigest()
+    ok = (h1 == h2 == h3)
+    s2_info = next((ln for ln in r2.stderr.splitlines() if ln.startswith("[wasm]")), "")
+    s3_info = next((ln for ln in r3.stderr.splitlines() if ln.startswith("[wasm]")), "")
+    status = "PASS" if ok else "FAIL"
+    print(f"{status}  s1={s1.stat().st_size//1024}K ({s1_ms:.1f}ms)  s1->s2 {s2_info}  s2->s3 {s3_info}", flush=True)
+    print(f"      sha256(s1)={h1}\n      sha256(s2)={h2}\n      sha256(s3)={h3}", flush=True)
+    return ok
 
 
 def build_compiler(work_dir: Path) -> Path:
@@ -218,7 +276,7 @@ def run_wasm(b5w: Path, src: Path, work_dir: Path, name: str, opt: str = "O2", t
     for line in rr.stderr.splitlines():
         if line.startswith("[wasm] elapsed_ms="):
             try:
-                exec_ms = float(line.split("=", 1)[1])
+                exec_ms = float(line.split("=", 1)[1].split()[0])
             except ValueError:
                 pass
     if wasm.exists():
@@ -232,6 +290,8 @@ def main() -> int:
     ap.add_argument("--opt", choices=("O0", "O2"), default="O2")
     ap.add_argument("--skip-qual", action="store_true")
     ap.add_argument("--skip-bench", action="store_true")
+    ap.add_argument("--full-bench", action="store_true", help="Run full-size 5-benchmark suite vs bend5k_o2 & gcc -O2")
+    ap.add_argument("--selfhost", action="store_true", help="Verify s1.wasm -> s2.wasm == s3.wasm in Bun")
     args = ap.parse_args()
 
     work_dir = Path(tempfile.mkdtemp(prefix="agy_b5w_test_"))
@@ -327,7 +387,39 @@ def main() -> int:
                     print(f"FAIL[exec]    {cid:38s} {detail}", flush=True)
             print(f"Qual summary: {qual_pass}/{qual_total} PASS", flush=True)
 
-        all_ok = (unit_pass == len(UNIT_TESTS)) and (args.skip_bench or bench_pass == len(BENCHMARKS))
+        # 4. Optional full-size 5-benchmark suite
+        full_ok = True
+        if args.full_bench:
+            print(f"\n=== FULL-SIZE BENCHMARKS ({args.opt}, Wasm vs bend5k_o2 vs gcc -O2) ===", flush=True)
+            full_pass = 0
+            for name, src, csrc in FULL_BENCHMARKS:
+                rn, n_ms, n_err = run_native(src, work_dir, f"full_{name}", "O2", timeout=120)
+                rw, w_ms, w_sz, w_err = run_wasm(b5w, src, work_dir, f"full_{name}", args.opt, timeout=180)
+                rc, c_ms, c_err = run_c_bench(csrc, work_dir, f"full_{name}", timeout=120)
+                ok = n_err is None and w_err is None and rn.returncode == rw.returncode and rn.stdout == rw.stdout
+                if ok:
+                    full_pass += 1
+                    r_nat = w_ms / n_ms if n_ms > 0 else 0.0
+                    c_str = f"gcc_O2={c_ms:8.2f}ms ({w_ms/c_ms:5.2f}x)" if c_err is None and c_ms > 0 else "gcc=N/A"
+                    print(f"PASS  {name:14s}  wasm={w_ms:8.2f}ms ({w_sz//1024:3d}K)  native={n_ms:8.2f}ms ({r_nat:5.2f}x)  {c_str}  out={rw.stdout.strip()!r}", flush=True)
+                else:
+                    detail = n_err or w_err or f"rc=({rw.returncode},{rn.returncode}) got={rw.stdout!r} exp={rn.stdout!r}"
+                    print(f"FAIL  {name:14s}  {detail}", flush=True)
+            print(f"Full-bench summary: {full_pass}/{len(FULL_BENCHMARKS)} PASS", flush=True)
+            full_ok = (full_pass == len(FULL_BENCHMARKS))
+
+        # 5. Optional true self-hosting verification
+        sh_ok = True
+        if args.selfhost:
+            sh_ok = run_selfhost(b5w, work_dir)
+
+        all_ok = (
+            (unit_pass == len(UNIT_TESTS))
+            and (args.skip_bench or bench_pass == len(BENCHMARKS))
+            and (args.skip_qual or qual_pass == qual_total)
+            and full_ok
+            and sh_ok
+        )
         return 0 if all_ok else 1
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

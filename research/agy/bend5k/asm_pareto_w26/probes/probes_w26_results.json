@@ -1,0 +1,147 @@
+[
+  {
+    "id": "probe_1_hash_early_exit",
+    "bottleneck_rank": 1,
+    "target": "external_c_train_w25/s4_embench_sglib_hash",
+    "symbols": [
+      "$direct.run_rounds"
+    ],
+    "asm": "p1_hash_early_exit.S",
+    "mechanism": "Loop fixed-point early-exit (break on found/null vs 16-iter spin) + typed Array<U32> RC-check elision + 0-spill hoisted array bases",
+    "checksum": "3340057564",
+    "base_ms": 70.69,
+    "probe_ms": 8.25,
+    "c_o2_ms": 7.26,
+    "c_o3_ms": 7.36,
+    "speedup_vs_base": 8.568,
+    "base_vs_c_o2": 9.737,
+    "probe_vs_c_o2": 1.136,
+    "base_vs_c_o3": 9.605,
+    "probe_vs_c_o3": 1.121,
+    "raw_base_ms": [
+      79.49,
+      70.69,
+      70.88,
+      69.77,
+      69.87
+    ],
+    "raw_probe_ms": [
+      8.17,
+      8.19,
+      9.04,
+      8.25,
+      8.51
+    ],
+    "raw_c_o2_ms": [
+      7.42,
+      7.16,
+      7.24,
+      7.26,
+      7.35
+    ],
+    "raw_c_o3_ms": [
+      7.27,
+      7.23,
+      7.36,
+      7.53,
+      7.48
+    ]
+  },
+  {
+    "id": "probe_2_qsort_inline_hoist",
+    "bottleneck_rank": 4,
+    "target": "external_c_train_w25/s3_embench_sglib_qsort",
+    "symbols": [
+      "$direct.run_rounds"
+    ],
+    "asm": "p2_qsort_inline_hoist.S",
+    "mechanism": "Single-call-site recursive loop inlining (scan_l/scan_r into part_loop) + cross-loop Array header LICM + typed RC elision + immediate early-exit",
+    "checksum": "198743389",
+    "base_ms": 49.6,
+    "probe_ms": 16.8,
+    "c_o2_ms": 13.55,
+    "c_o3_ms": 12.93,
+    "speedup_vs_base": 2.952,
+    "base_vs_c_o2": 3.661,
+    "probe_vs_c_o2": 1.24,
+    "base_vs_c_o3": 3.836,
+    "probe_vs_c_o3": 1.299,
+    "raw_base_ms": [
+      50.26,
+      49.82,
+      49.45,
+      49.3,
+      49.6
+    ],
+    "raw_probe_ms": [
+      16.99,
+      16.74,
+      16.8,
+      16.96,
+      16.68
+    ],
+    "raw_c_o2_ms": [
+      13.28,
+      13.53,
+      13.62,
+      13.74,
+      13.55
+    ],
+    "raw_c_o3_ms": [
+      12.87,
+      12.93,
+      12.89,
+      13.08,
+      12.94
+    ]
+  },
+  {
+    "id": "probe_3_2mm_avx1",
+    "bottleneck_rank": 3,
+    "target": "external_c_train_w25/s2_polybench_2mm",
+    "symbols": [
+      "$direct.p1_j_loop",
+      "$direct.p2_j_loop"
+    ],
+    "asm": "p3_2mm_avx1.S",
+    "mechanism": "Loop interchange (i-j-k -> i-k-j) + AVX1 8-wide vmovups/vshufps/vmulps/vaddps directly on stride-8 Array<F32> slots + 0-spill bounds-mask elision",
+    "checksum": "19795531",
+    "base_ms": 17.01,
+    "probe_ms": 3.9,
+    "c_o2_ms": 10.31,
+    "c_o3_ms": 2.93,
+    "speedup_vs_base": 4.362,
+    "base_vs_c_o2": 1.65,
+    "probe_vs_c_o2": 0.378,
+    "base_vs_c_o3": 5.805,
+    "probe_vs_c_o3": 1.331,
+    "raw_base_ms": [
+      17.01,
+      16.9,
+      17.04,
+      17.11,
+      16.94
+    ],
+    "raw_probe_ms": [
+      3.95,
+      3.9,
+      3.84,
+      3.9,
+      3.76
+    ],
+    "raw_c_o2_ms": [
+      10.48,
+      10.31,
+      10.37,
+      10.22,
+      10.26
+    ],
+    "raw_c_o3_ms": [
+      2.93,
+      2.99,
+      2.96,
+      2.93,
+      2.84
+    ]
+  }
+]

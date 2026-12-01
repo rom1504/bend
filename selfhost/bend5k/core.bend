@@ -32,7 +32,8 @@ def b5k_list_rev_go(-A: Data, xs: List<&2, A>, acc: List<&2, A>) -> List<&2, A>:
     case Nil{}: acc
     case Con{h, t}: b5k_list_rev_go(A, t, Con{h, acc})
 def b5k_list_rev(-A: Data, xs: List<&2, A>) -> List<&2, A>: b5k_list_rev_go(A, xs, Nil{})
-def b5k_list_app(-A: Data, xs: List<&2, A>, ys: List<&2, A>) -> List<&2, A>: b5k_list_rev_go(A, b5k_list_rev_go(A, xs, Nil{}), ys)
+def b5k_list_app(-A: Data, xs: List<&2, A>, ys: List<&2, A>) -> List<&2, A>:
+  b5k_list_rev_go(A, b5k_list_rev_go(A, xs, Nil{}), ys)
 def b5k_u32_to_str_go(fuel: Nat, +n: U32, acc: String, z: Bool) -> String:
   match fuel z:
     case 1n+p False{}:
@@ -48,15 +49,28 @@ type RaVec<-A: Data> is Data:
 def ra_vec_set_q(-A: Data, d: Nat, +idx: U32, val: A, t: RaVec<A>, q: U32) -> RaVec<A>:
   match d t q:
     case 0n _ _: RVLeaf{val}
-    case 1n+p RVNode{c0, c1, c2, c3} 0: RVNode{ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c0, U32.and(U32.shrn(idx, 2n), 3)), c1, c2, c3}
-    case 1n+p RVNode{c0, c1, c2, c3} 1: RVNode{c0, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c1, U32.and(U32.shrn(idx, 2n), 3)), c2, c3}
-    case 1n+p RVNode{c0, c1, c2, c3} 2: RVNode{c0, c1, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c2, U32.and(U32.shrn(idx, 2n), 3)), c3}
-    case 1n+p RVNode{c0, c1, c2, c3} _: RVNode{c0, c1, c2, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c3, U32.and(U32.shrn(idx, 2n), 3))}
-    case 1n+p _ 0: RVNode{ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3)), RVEmpty{}, RVEmpty{}, RVEmpty{}}
-    case 1n+p _ 1: RVNode{RVEmpty{}, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3)), RVEmpty{}, RVEmpty{}}
-    case 1n+p _ 2: RVNode{RVEmpty{}, RVEmpty{}, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3)), RVEmpty{}}
-    case 1n+p _ _: RVNode{RVEmpty{}, RVEmpty{}, RVEmpty{}, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3))}
-def ra_vec_set(-A: Data, d: Nat, +idx: U32, val: A, t: RaVec<A>) -> RaVec<A>: ra_vec_set_q(A, d, idx, val, t, U32.and(idx, 3))
+    case 1n+p RVNode{c0, c1, c2, c3} 0:
+      RVNode{ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c0, U32.and(U32.shrn(idx, 2n), 3)), c1, c2, c3}
+    case 1n+p RVNode{c0, c1, c2, c3} 1:
+      RVNode{c0, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c1, U32.and(U32.shrn(idx, 2n), 3)), c2, c3}
+    case 1n+p RVNode{c0, c1, c2, c3} 2:
+      RVNode{c0, c1, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c2, U32.and(U32.shrn(idx, 2n), 3)), c3}
+    case 1n+p RVNode{c0, c1, c2, c3} _:
+      RVNode{c0, c1, c2, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, c3, U32.and(U32.shrn(idx, 2n), 3))}
+    case 1n+p _ 0:
+      RVNode{ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3)), RVEmpty{}, RVEmpty{},
+        RVEmpty{}}
+    case 1n+p _ 1:
+      RVNode{RVEmpty{}, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3)), RVEmpty{},
+        RVEmpty{}}
+    case 1n+p _ 2:
+      RVNode{RVEmpty{}, RVEmpty{}, ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3)),
+        RVEmpty{}}
+    case 1n+p _ _:
+      RVNode{RVEmpty{}, RVEmpty{}, RVEmpty{},
+        ra_vec_set_q(A, p, U32.shrn(idx, 2n), val, RVEmpty{}, U32.and(U32.shrn(idx, 2n), 3))}
+def ra_vec_set(-A: Data, d: Nat, +idx: U32, val: A, t: RaVec<A>) -> RaVec<A>:
+  ra_vec_set_q(A, d, idx, val, t, U32.and(idx, 3))
 def ra_vec_get_q(-A: Data, d: Nat, +idx: U32, defv: A, t: RaVec<A>, q: U32) -> A:
   match d t q:
     case _ RVEmpty{} _: defv
@@ -66,7 +80,8 @@ def ra_vec_get_q(-A: Data, d: Nat, +idx: U32, defv: A, t: RaVec<A>, q: U32) -> A
     case 1n+p RVNode{_, c1, _, _} 1: ra_vec_get_q(A, p, U32.shrn(idx, 2n), defv, c1, U32.and(U32.shrn(idx, 2n), 3))
     case 1n+p RVNode{_, _, c2, _} 2: ra_vec_get_q(A, p, U32.shrn(idx, 2n), defv, c2, U32.and(U32.shrn(idx, 2n), 3))
     case 1n+p RVNode{_, _, _, c3} _: ra_vec_get_q(A, p, U32.shrn(idx, 2n), defv, c3, U32.and(U32.shrn(idx, 2n), 3))
-def ra_vec_get(-A: Data, d: Nat, defv: A, +idx: U32, t: RaVec<A>) -> A: ra_vec_get_q(A, d, idx, defv, t, U32.and(idx, 3))
+def ra_vec_get(-A: Data, d: Nat, defv: A, +idx: U32, t: RaVec<A>) -> A:
+  ra_vec_get_q(A, d, idx, defv, t, U32.and(idx, 3))
 # Fast Hash-Bucketed String->U32 Map (14-bit DJB2 hash, depth 7 = 16,384 buckets)
 type StrEnt is Data:
   StrEnt{key: String, val: U32}
@@ -94,9 +109,12 @@ def symtab_new() -> SymTab: SymTab{0, RVEmpty{}, RVEmpty{}}
 def symtab_name(st: SymTab, +id: U32) -> String:
   SymTab{_, _, by_id} = st
   ra_vec_get(String, 8n, "", id, by_id)
-def symtab_intern_got(+next: U32, by_name: RaVec<List<&2, StrEnt>>, by_id: RaVec<String>, +name: String, found: U32) -> SymRes:
+def symtab_intern_got(+next: U32, by_name: RaVec<List<&2, StrEnt>>, by_id: RaVec<String>, +name: String,
+  found: U32) -> SymRes:
   match found:
-    case 0: SymRes{SymTab{U32.add(next, 1), strmap_set(by_name, name, U32.add(next, 1)), ra_vec_set(String, 8n, next, name, by_id)}, next}
+    case 0:
+      SymRes{SymTab{U32.add(next, 1), strmap_set(by_name, name, U32.add(next, 1)),
+        ra_vec_set(String, 8n, next, name, by_id)}, next}
     case f: SymRes{SymTab{next, by_name, by_id}, U32.sub(f, 1)}
 def symtab_intern(st: SymTab, +name: String) -> SymRes:
   SymTab{next, +by_name, by_id} = st
@@ -243,9 +261,11 @@ type IrBlock is Data:
 type IrCtor is Data:
   IrCtor{cid: U32, name: String, arity: U32, hot: Bool}
 type IrFn is Data:
-  IrFn{fid: U32, name: String, arity: U32, nregs: U32, is_escaping: Bool, is_effectful: Bool, is_main: Bool, blocks: List<&2, IrBlock>}
+  IrFn{fid: U32, name: String, arity: U32, nregs: U32, is_escaping: Bool, is_effectful: Bool, is_main: Bool,
+    blocks: List<&2, IrBlock>}
 type IrProg is Data:
-  IrProg{fns: List<&2, IrFn>, ctors: List<&2, IrCtor>, statics: List<&2, U32>, main_fid: U32, main_pure: Bool, effects: List<&2, String>, show_desc: List<&2, U32>, show_names: List<&2, String>}
+  IrProg{fns: List<&2, IrFn>, ctors: List<&2, IrCtor>, statics: List<&2, U32>, main_fid: U32, main_pure: Bool,
+    effects: List<&2, String>, show_desc: List<&2, U32>, show_names: List<&2, String>}
 # Frozen Typed x86-64 Machine Instruction & ELF Handoff ADTs
 # Reg = U32 (0..15 GPR: RAX=0 RCX=1 RDX=2 RBX=3 RSP=4 RBP=5 RSI=6 RDI=7 R8..R15; 0..15 XMM)
 type X64Inst is Data:

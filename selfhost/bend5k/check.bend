@@ -1394,21 +1394,17 @@ def b5k_chk_def_sig_over_k(ptys: List<&2, ChkTy>, pers: List<&2, Bool>, cs: Call
   CallSig{at2, ae2, r2} = cs
   CallSig{b5k_list_app(ChkTy, ptys, at2), b5k_list_app(Bool, pers, ae2), r2}
 def b5k_chk_def_sig_k(
-  k: U32, syms: SymTab, sym: U32, +nargs: U32, total_arity: U32,
+  is_sa: Bool, k: U32, +nargs: U32, total_arity: U32,
   ptys: List<&2, ChkTy>, ltys: List<&2, ChkTy>, +pers: List<&2, Bool>, rty: ChkTy
 ) -> CallSig:
-  match k nargs:
-    case 1 2:
-      chk_if(
-        CallSig, String.eq(symtab_name(syms, sym), "String.append"),
-        _ => b5k_chk_sig2("String", "String", "String"), _ => CallSig{ptys, pers, rty}
-      )
-    case 1 _: CallSig{ptys, pers, rty}
-    case 2 _: CallSig{ltys, Nil{}, rty}
-    case 3 _:
+  match is_sa k:
+    case True{} _: b5k_chk_sig2("String", "String", "String")
+    case False{} 1: CallSig{ptys, pers, rty}
+    case False{} 2: CallSig{ltys, Nil{}, rty}
+    case False{} 3:
       b5k_chk_def_sig_over_k(ptys, pers,
         b5k_chk_peel_tfun(U32.to_nat(U32.sub(nargs, total_arity)), rty, Nil{}, Nil{}))
-    case _ _:
+    case False{} _:
       Bool.pick(
         CallSig, Bool.and(U32.is_gt(nargs, 0), U32.is_lt(nargs, total_arity)),
         CallSig{Nil{}, pers, TFun{False{}, chk_nth(Bool, U32.to_nat(nargs), pers, False{}), TAny{}, TAny{}}},
@@ -1423,7 +1419,9 @@ def b5k_chk_def_sig(info: Maybe<&2, DefInfo>, syms: SymTab, sym: U32, +nargs: U3
         Bool.pick(U32, Bool.and(U32.is_eq(nargs, arity), U32.is_zero(nt)), 2,
           Bool.pick(U32, U32.is_gt(nargs, total_arity), 3, 0))
       )
-      b5k_chk_def_sig_k(k, syms, sym, nargs, total_arity, ptys, ltys, pers, rty)
+      b5k_chk_def_sig_k(
+        Bool.and(U32.is_eq(nargs, 2), String.eq(symtab_name(syms, sym), "String.append")),
+        k, nargs, total_arity, ptys, ltys, pers, rty)
 def b5k_chk_call_sig_lookup(lr: LookupRes, ctx: CheckCtx, +sym: U32, nargs: U32, nt: U32) -> CallSig:
   match lr ctx:
     case LNotFound{} CheckCtx{syms, _, _, defs, _, _, _}: b5k_chk_def_sig(ct_get(DefInfo, defs, sym), syms, sym,

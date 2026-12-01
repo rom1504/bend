@@ -163,12 +163,32 @@ def low_kind_specs() -> List<&2, CoreCtorSpec>:
     CoreCtorSpec{"WNil", 19}, CoreCtorSpec{"WCon", 20}, CoreCtorSpec{"Word", 21}]
 def low_is_scalar_type(+skind: U32Map, ty: Expr) -> Bool:
   +s1 = chk_expr_sym1(ty); Bool.and(U32.is_ne(s1, 0), U32.is_ge(um_get(skind, U32.sub(s1, 1)), 14))
+def low_is_u32_scalar_type(+skind: U32Map, ty: Expr) -> Bool:
+  +s1 = chk_expr_sym1(ty)
+  +k = Bool.pick(U32, U32.is_ne(s1, 0), um_get(skind, U32.sub(s1, 1)), 0)
+  Bool.or(U32.is_eq(k, 14), Bool.or(U32.is_eq(k, 17), U32.is_eq(k, 18)))
+def low_is_arr_scalar_type(+syms: SymTab, +skind: U32Map, ty: Expr) -> Bool:
+  match ty:
+    case EApp{f, Con{et, Nil{}}}:
+      +s1 = chk_expr_sym1(f)
+      Bool.and(U32.is_ne(s1, 0),
+        Bool.and(b5k_str_eq(symtab_name(syms, U32.sub(s1, 1)), "Array"), low_is_u32_scalar_type(skind, et)))
+    case _: False{}
 def low_maybe_sc_code(+skind: U32Map, mt: Maybe<&2, Expr>) -> U32:
   match mt:
     case None{}: 0
     case Some{EOp{5, a, b}}:
       U32.or(Bool.pick(U32, low_is_scalar_type(skind, a), 2, 0), Bool.pick(U32, low_is_scalar_type(skind, b), 4, 0))
     case Some{other}: Bool.to_u32(low_is_scalar_type(skind, other))
+def low_param_sc_code(+syms: SymTab, +skind: U32Map, mt: Maybe<&2, Expr>) -> U32:
+  match mt:
+    case Some{+other}:
+      Bool.pick(U32, low_is_arr_scalar_type(syms, skind, other), 8, low_maybe_sc_code(skind, Some{other}))
+    case None{}: 0
+def low_arr_elem_sc(nvm: U32Map, a: Expr) -> U32:
+  match a:
+    case EVar{s}: Bool.to_u32(U32.is_ne(U32.and(um_get(nvm, s), 8), 0))
+    case _: 0
 def low_param_mask_go(+is_e: Bool, +skind: U32Map, ps: List<&2, Param>, +idx: U32, acc: U32) -> U32:
   match ps:
     case Nil{}: acc
@@ -561,6 +581,11 @@ def low_emit_minmax(st: CfgSt, cop: U32, +va: U32, +vb: U32) -> CfgSt:
     cfg_res(st4)), cfg_res(st5))
 def low_emit_arr_get_pair(st: CfgSt, +va: U32, vb: U32) -> CfgSt:
   +st1 = low_emit_arr_one(st, 78, [va, vb]); low_emit_ctor(st1, 6, [va, cfg_res(st1)])
+def low_emit_arr_get_pair_sc(st: CfgSt, +va: U32, vb: U32) -> CfgSt:
+  +st1 = low_emit_arr_one(st, 78, [va, vb])
+  +st2 = low_emit_const(st1, 0)
+  +st3 = low_emit_bin_or_cmp(st2, False{}, 16, cfg_res(st1), cfg_res(st2))
+  low_emit_ctor(st3, 6, [va, cfg_res(st3)])
 def low_emit_u32_intr_go(st: CfgSt, +code: U32, vargs: List<&2, U32>) -> CfgSt:
   match code vargs:
     case 63 Con{va, Con{vb, Con{vc, Nil{}}}}: low_emit_arr_pair(st, 74, [va, vb, vc])
@@ -576,6 +601,7 @@ def low_emit_u32_intr_go(st: CfgSt, +code: U32, vargs: List<&2, U32>) -> CfgSt:
     case 54 Con{va, Con{vb, Nil{}}}: low_emit_io_eff(st, 37, [va], vb)
     case 60 Con{va, Con{vb, Nil{}}}: low_emit_arr_one(st, 71, [va, vb])
     case 61 Con{+va, Con{vb, Nil{}}}: low_emit_arr_get_pair(st, va, vb)
+    case 69 Con{+va, Con{vb, Nil{}}}: low_emit_arr_get_pair_sc(st, va, vb)
     case _ Con{+va, Con{+vb, Nil{}}}:
       +st0 = st
       +is_flt = U32.is_ge(code, 40)
@@ -608,9 +634,15 @@ def low_emit_u32_intr_go(st: CfgSt, +code: U32, vargs: List<&2, U32>) -> CfgSt:
             low_emit_bin_or_cmp(st1, is_z, op, va, cfg_res(st1)))))
     case _ _: low_emit_const(st, 0)
 def low_if(-A: Data, c: Bool, t: U32 -> A, f: U32 -> A) -> A: chk_if(A, c, t, f)
+def low_emit_f32_abs(st: CfgSt, va: U32) -> CfgSt:
+  +st1 = low_emit_const(st, 2147483647)
+  low_emit_bin_or_cmp(st1, False{}, B5K_OP_AND(), va, cfg_res(st1))
 def low_emit_u32_intr(+st: CfgSt, +code: U32, +vargs: List<&2, U32>) -> CfgSt:
-  low_if(CfgSt, U32.is_ge(code, 100), _ => low_emit_arr_one(st, code, vargs),
-    _ => low_emit_u32_intr_go(st, code, vargs))
+  match code vargs:
+    case 153 Con{va, Nil{}}: low_emit_f32_abs(st, va)
+    case _ _:
+      low_if(CfgSt, U32.is_ge(code, 100), _ => low_emit_arr_one(st, code, vargs),
+        _ => low_emit_u32_intr_go(st, code, vargs))
 # Sequential Pattern Matching & Lowering Helpers
 def low_alloc_regs_go(n: Nat, st: CfgSt, acc: List<&2, U32>) -> CfgSt:
   match n:
@@ -953,6 +985,11 @@ def low_emit_add_or_cat(+env: LowEnv, st: CfgSt, +va: U32, +vb: U32) -> CfgSt:
     ICopy{cfg_res(st8), cfg_res(s6)}), TJmp{cfg_res(st7)}), cfg_res(st6)), False{})
   cfg_set_res(cfg_start(cfg_seal(cfg_emit(cfg_emit(s8, IBin{cfg_res(s8), B5K_OP_ADD(), va, vb}),
     ICopy{cfg_res(st8), cfg_res(s8)}), TJmp{cfg_res(st7)}), cfg_res(st7)), cfg_res(st8))
+def low_is_scalar_pick(+env: LowEnv, s: U32, args: List<&2, Expr>) -> Bool:
+  match args:
+    case Con{ty, _}:
+      Bool.and(b5k_str_eq(symtab_name(env_syms(env), s), "Bool.pick"), low_is_scalar_type(env_map(env, 6), ty))
+    case _: False{}
 def low_is_num_expr(fuel: Nat, +env: LowEnv, +vm: U32Map, +nvm: U32Map, e: Expr) -> Bool:
   match fuel e:
     case 0n _: False{}
@@ -967,7 +1004,7 @@ def low_is_num_expr(fuel: Nat, +env: LowEnv, +vm: U32Map, +nvm: U32Map, e: Expr)
     case 1n+_ ECtr{sym, _}:
       +k = low_special_ctor_kind(env_map(env, 6), sym)
       Bool.and(U32.is_ge(k, 1), U32.is_le(k, 5))
-    case 1n+_ EApp{f, _}:
+    case 1n+_ EApp{f, args}:
       +s1 = chk_expr_sym1(f)
       +s = U32.sub(s1, 1)
       +ic = um_get(env_map(env, 5), s)
@@ -976,7 +1013,8 @@ def low_is_num_expr(fuel: Nat, +env: LowEnv, +vm: U32Map, +nvm: U32Map, e: Expr)
         Bool.or(U32.is_eq(ic, 67),
         Bool.or(Bool.and(U32.is_ge(ic, 137), U32.is_le(ic, 158)),
         Bool.or(U32.is_eq(ic, 186), Bool.or(Bool.and(U32.is_ge(ic, 162), U32.is_le(ic, 165)), U32.is_eq(ic, 167)))))))
-      Bool.and(U32.is_ne(s1, 0), Bool.and(U32.is_zero(um_get(vm, s)), is_ni))
+      Bool.and(U32.is_ne(s1, 0),
+        Bool.and(U32.is_zero(um_get(vm, s)), Bool.or(is_ni, low_is_scalar_pick(env, s, args))))
     case 1n++p EIf{_, t, f}: Bool.and(low_is_num_expr(p, env, vm, nvm, t), low_is_num_expr(p, env, vm, nvm, f))
     case 1n+_ _: False{}
 def low_is_nat_expr(fuel: Nat, +env: LowEnv, e: Expr) -> Bool:
@@ -1029,7 +1067,7 @@ def low_bind_params(+syms: SymTab, +skind: U32Map, ps: List<&2, Param>, +st: Cfg
     case Con{Param{+sym, +typ, +er, dup}, t}:
       +is_er = low_param_is_erased(syms, body, Param{sym, typ, er, dup})
       low_bind_params(syms, skind, t,
-        Bool.pick(CfgSt, is_er, st, low_bind_one(st, sym, idx, low_maybe_sc_code(skind, typ), body)),
+        Bool.pick(CfgSt, is_er, st, low_bind_one(st, sym, idx, low_param_sc_code(syms, skind, typ), body)),
         U32.add(idx, Bool.pick(U32, is_er, 0, 1)), body)
 def low_curry_lam(ps: List<&2, Param>, body: Expr) -> Expr:
   match ps:
@@ -1087,13 +1125,14 @@ type UnboxArr is Data:
 def low_unbox_app(+skind: U32Map, is_free: Bool, icode: U32, orig: Expr, args: List<&2, Expr>) -> UnboxArr:
   match is_free icode args:
     case True{} 61 Con{ty, Con{a, Con{i, Nil{}}}}: UArrGet{a, i, Bool.to_u32(low_is_scalar_type(skind, ty))}
-    case True{} 63 Con{_, Con{a, Con{i, Con{v, Nil{}}}}}: UArrOp2{74, [a, i, v], 0}
+    case True{} 63 Con{ty, Con{a, Con{i, Con{v, Nil{}}}}}:
+      UArrOp2{74, [a, i, v], Bool.to_u32(low_is_scalar_type(skind, ty))}
     case True{} 64 Con{_, Con{a, Nil{}}}: UArrOp2{75, [a], 1}
     case True{} 65 Con{_, Con{a, Nil{}}}: UArrOp2{76, [a], 0}
     case _ _ _: UArrNone{orig}
-def low_unbox_pair(+env: LowEnv, +vm: U32Map, val: Expr) -> UnboxArr:
+def low_unbox_pair(+env: LowEnv, +vm: U32Map, nvm: U32Map, val: Expr) -> UnboxArr:
   match val:
-    case EArrGet{a, i}: UArrGet{a, i, 0}
+    case EArrGet{+a, i}: UArrGet{a, i, low_arr_elem_sc(nvm, a)}
     case EPair{a, b}: UArrPair{a, b}
     case EApp{+f, +args}:
       +s1 = chk_expr_sym1(f)
@@ -1399,12 +1438,14 @@ def low_expr_lt32(fuel: Nat, +syms: SymTab, e: Expr) -> Bool:
         Bool.or(low_expr_lt32(p, syms, a), low_expr_lt32(p, syms, b))))
     case 1n++p EOp{5, a, b}: Bool.or(low_expr_lt32(p, syms, a), low_expr_lt32(p, syms, b))
     case 1n+_ _: False{}
-def low_shift_code(syms: SymTab, skind: U32Map, +icode: U32, args: List<&2, Expr>) -> U32:
+def low_shift_code(syms: SymTab, +skind: U32Map, +icode: U32, args: List<&2, Expr>) -> U32:
   match args:
     case Con{_, Con{eb, Nil{}}}:
       Bool.pick(U32, Bool.and(Bool.or(U32.is_eq(icode, 24), U32.is_eq(icode, 25)), low_expr_lt32(16n, syms, eb)),
         U32.add(icode, 4), icode)
-    case Con{ty, _}: Bool.pick(U32, Bool.and(U32.is_eq(icode, 62), low_is_scalar_type(skind, ty)), 68, icode)
+    case Con{+ty, _}:
+      Bool.pick(U32, Bool.and(U32.is_eq(icode, 62), low_is_scalar_type(skind, ty)), 68,
+        Bool.pick(U32, Bool.and(U32.is_eq(icode, 61), low_is_u32_scalar_type(skind, ty)), 69, icode))
     case _: icode
 def low_intr_is_bin(+ic: U32) -> Bool:
   Bool.or(Bool.and(U32.is_ge(ic, 1), U32.is_le(ic, 18)),
@@ -1750,12 +1791,13 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
         LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{}))
     case Succ{+p} LTExpr{ELet{PPair{pa, pb}, val, body}}:
       +st0 = st
-      low_go(p, env, st0, LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), val), body}, is_tail)
+      low_go(p, env, st0,
+        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val), body}, is_tail)
     case Succ{+p} LTExpr{ELet{PCtr{+sym, Con{+pa, Con{+pb, Nil{}}}}, +val, +body}}:
       +st0 = st
       low_go(p, env, st0,
         Bool.pick(LowTask, U32.is_eq(um_get(env_map(env, 6), sym), 13),
-        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), val), body},
+        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val), body},
         LTLetPat{PCtr{sym, [pa, pb]}, val, body}), is_tail)
     case Succ{+p} LTExpr{ELet{pat, val, body}}: low_go(p, env, st, LTLetPat{pat, val, body}, is_tail)
     case Succ{+p} LTExpr{EIf{cond, ENum{1}, ENum{0}}}: low_go(p, env, st, LTExpr{cond}, is_tail)
@@ -1796,7 +1838,8 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
       low_apply_chain(cfg_rlist(st2), st2, cfg_res(st1))
     case Succ{+p} LTExpr{EMat{Con{val, Nil{}}, Con{Case{Con{PPair{pa, pb}, Nil{}}, body}, Nil{}}}}:
       +st0 = st
-      low_go(p, env, st0, LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), val), body}, is_tail)
+      low_go(p, env, st0,
+        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val), body}, is_tail)
     case Succ{+p} LTExpr{EMat{Con{+s0, Nil{}}, +cs}}:
       +st0 = st
       +base_vm = cfg_map(st0, False{})
@@ -1840,18 +1883,21 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
           low_emit_arr_one(st2, 71, [cfg_res(st2), cfg_res(st1)])
         case Con{v, Con{len, Nil{}}}: low_go(p, env, st, LTExpr{EApp{EVar{env_sym(env, 1)}, [len, v]}}, is_tail)
         case _: low_emit_const(st, 0)
-    case Succ{+p} LTExpr{EArrGet{a, i}}:
-      +st1 = low_go(p, env, st, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{i}, False{})
-      low_emit_arr_get_pair(st2, cfg_res(st1), cfg_res(st2))
-    case Succ{+p} LTExpr{EArrSet{a, i, +v}}:
+    case Succ{+p} LTExpr{EArrGet{+a, i}}:
       +st0 = st
+      +is_sc = U32.is_eq(low_arr_elem_sc(cfg_map(st0, True{}), a), 1)
+      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
+      +st2 = low_go(p, env, st1, LTExpr{i}, False{})
+      Bool.pick(CfgSt, is_sc, low_emit_arr_get_pair_sc(st2, cfg_res(st1), cfg_res(st2)),
+        low_emit_arr_get_pair(st2, cfg_res(st1), cfg_res(st2)))
+    case Succ{+p} LTExpr{EArrSet{+a, i, +v}}:
+      +st0 = st
+      +is_sc = Bool.or(low_is_num_expr(16n, env, cfg_map(st0, False{}), cfg_map(st0, True{}), v),
+        U32.is_eq(low_arr_elem_sc(cfg_map(st0, True{}), a), 1))
       +st1 = low_go(p, env, st0, LTExpr{a}, False{})
       +st2 = low_go(p, env, st1, LTExpr{i}, False{})
       +st3 = low_go(p, env, st2, LTExpr{v}, False{})
-      low_emit_arr_one(st3,
-        Bool.pick(U32, low_is_num_expr(16n, env, cfg_map(st0, False{}), cfg_map(st0, True{}), v), 79, 73),
-        [cfg_res(st1), cfg_res(st2), cfg_res(st3)])
+      low_emit_arr_one(st3, Bool.pick(U32, is_sc, 79, 73), [cfg_res(st1), cfg_res(st2), cfg_res(st3)])
     case Succ{p} LTExpr{EDo{+ss}}:
       +e2 = low_env_for_do(env, ss)
       low_go(p, e2, st, LTExpr{low_desugar_do(e2, ss)}, is_tail)

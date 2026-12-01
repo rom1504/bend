@@ -34,36 +34,30 @@ def b5k_write_step(+path: String, got: File & Result<&1, &1, U32 & String, Unit>
   match got:
     case (f, Fail{(_, msg)}): b5k_close_res(Unit, f, B5kErr{"write failed: " ++ path ++ ": " ++ msg})
     case (f, Done{_}): k(f)
+def b5k_write_bs(+path: String, f: File, bs: List<&2, U32>, k: File -> IO(B5kIoRes<Unit>)) -> IO(B5kIoRes<Unit>):
+  IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>, File.write_bytes(f, bs),
+    r => b5k_write_step(path, r, k))
 def b5k_write_chunks(+path: String, chunks: List<&2, PChunk>, f: File,
   k: File -> IO(B5kIoRes<Unit>)) -> IO(B5kIoRes<Unit>):
   match chunks:
     case Nil{}: k(f)
-    case Con{c, t}:
-      IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>, File.write_bytes(f, elf_unpack_chunk(c)),
-        r => b5k_write_step(path, r, f2 => b5k_write_chunks(path, t, f2, k)))
+    case Con{c, t}: b5k_write_bs(path, f, elf_unpack_chunk(c), f2 => b5k_write_chunks(path, t, f2, k))
 def b5k_write_secs(+path: String, secs: List<&2, ElfSec>, f: File) -> IO(B5kIoRes<Unit>):
   match secs:
     case Nil{}: b5k_close_res(Unit, f, B5kOk{Unit{}})
     case Con{ElfSec{buf, pad}, t}:
-      IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>,
-        File.write_bytes(f, elf_prepend_bb(buf, elf_prepend_zeros(U32.to_nat(pad), Nil{}))),
-        r => b5k_write_step(path, r, f2 => b5k_write_secs(path, t, f2)))
+      b5k_write_bs(path, f, elf_prepend_bb(buf, elf_prepend_zeros(U32.to_nat(pad), Nil{})),
+        f2 => b5k_write_secs(path, t, f2))
 def b5k_write_pad_go(is_z: Bool, +path: String, pad: U32, secs: List<&2, ElfSec>, f: File) -> IO(B5kIoRes<Unit>):
   match is_z:
     case True{}: b5k_write_secs(path, secs, f)
     case False{}:
-      IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>,
-        File.write_bytes(f, elf_prepend_zeros(U32.to_nat(pad), Nil{})),
-        r => b5k_write_step(path, r, f2 => b5k_write_secs(path, secs, f2)))
-def b5k_write_pad(path: String, +pad: U32, secs: List<&2, ElfSec>, f: File) -> IO(B5kIoRes<Unit>):
-  b5k_write_pad_go(U32.is_zero(pad), path, pad, secs, f)
+      b5k_write_bs(path, f, elf_prepend_zeros(U32.to_nat(pad), Nil{}), f2 => b5k_write_secs(path, secs, f2))
 def b5k_write_elf(+path: String, out: ElfOut) -> IO(B5kIoRes<Unit>):
-  ElfOut{ehdr, chunks, tpad, secs} = out
+  ElfOut{ehdr, chunks, +tpad, secs} = out
   IO.bind(Result<&1, &1, U32 & String, File>, B5kIoRes<Unit>, File.open(path, "w"),
-    r => b5k_opened(Unit, path,
-    f => IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>, File.write_bytes(f, bb_to_bytes(ehdr)),
-    r1 => b5k_write_step(path, r1,
-    f1 => b5k_write_chunks(path, chunks, f1, f2 => b5k_write_pad(path, tpad, secs, f2)))), r))
+    r => b5k_opened(Unit, path, f => b5k_write_bs(path, f, bb_to_bytes(ehdr),
+    f1 => b5k_write_chunks(path, chunks, f1, f2 => b5k_write_pad_go(U32.is_zero(tpad), path, tpad, secs, f2))), r))
 type StemMap is Data:
   StemMap{al: String, st: String}
 def b5k_rw_sname_one(stems: List<&2, StemMap>, +s: String) -> String:
@@ -73,17 +67,12 @@ def b5k_rw_sname_one(stems: List<&2, StemMap>, +s: String) -> String:
       opt_if(String, String.starts_with(s, al),
         _ => st ++ String.drop(s, String.length(al)),
         _ => b5k_rw_sname_one(t, s))
-def b5k_rw_snames(+stems: List<&2, StemMap>, xs: List<&2, String>) -> List<&2, String>:
-  match xs:
-    case Nil{}: Nil{}
-    case Con{h, t}: Con{b5k_rw_sname_one(stems, h), b5k_rw_snames(stems, t)}
-def b5k_rw_prog_snames(stems: List<&2, StemMap>, prog: IrProg) -> IrProg:
-  IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, snames} = prog
-  IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, b5k_rw_snames(stems, snames)}
 def b5k_compile_lower(is_o2: Bool, stems: List<&2, StemMap>, lr: LowerRes) -> B5kIoRes<ElfOut>:
   match lr:
     case LowerRes{False{}, err, _}: B5kErr{err}
-    case LowerRes{True{}, _, prog0}: B5kOk{b5k_emit_elf_stream(is_o2, b5k_rw_prog_snames(stems, prog0))}
+    case LowerRes{True{}, _, IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, snames}}:
+      snames2 = opt_mapl(~String, ~List<&2, StemMap>, ~String, ~(st => s => b5k_rw_sname_one(st, s)), stems, snames)
+      B5kOk{b5k_emit_elf_stream(is_o2, IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, snames2})}
 def b5k_compile_check(is_o2: Bool, check_only: Bool, stems: List<&2, StemMap>, cr: CheckRes) -> B5kIoRes<ElfOut>:
   match check_only cr:
     case _ CheckRes{False{}, err, _}: B5kErr{err}
@@ -123,7 +112,7 @@ def b5k_take_word(s: String, stop: Bool, prev: Char, +acc: String) -> StrScan:
     case rest True{}: StrScan{String.reverse(acc), SCon{prev, rest}, True{}}
     case SNil{} False{}: StrScan{String.reverse(acc), SNil{}, True{}}
     case SCon{Chr{+u}, t} False{}:
-      +ws = Bool.or(Bool.or(U32.is_eq(u, 32), U32.is_eq(u, 9)), Bool.or(U32.is_eq(u, 10), U32.is_eq(u, 13)))
+      +ws = lex_is_sp(u)
       b5k_take_word(t, ws, Chr{u}, Bool.pick(String, ws, acc, SCon{Chr{u}, acc}))
 def b5k_skip_line(s: String) -> String:
   match s:
@@ -169,26 +158,29 @@ def b5k_rm_add_k(is_c: Bool, old: U32, rmap: RaVec<Maybe<&2, U32>>, crmap: RaVec
 def b5k_rm_add(is_c: Bool, rt: RemapTab, +alias: String, +old: U32) -> RemapTab:
   RemapTab{+syms, rmap, crmap} = rt
   b5k_rm_add_k(is_c, old, rmap, crmap, symtab_intern(syms, alias ++ "." ++ symtab_name(syms, old)))
-def b5k_rm_ctors(cs: List<&2, CtorDef>, +alias: String, rt: RemapTab) -> RemapTab:
-  match cs:
+def b5k_ctor_sym(c: CtorDef) -> U32:
+  CtorDef{s, _, _} = c
+  s
+def b5k_type_sym(t: TypeDef) -> U32:
+  TypeDef{s, _, _, _} = t
+  s
+def b5k_def_sym(d: Def) -> U32:
+  Def{s, _, _, _, _, _} = d
+  s
+def b5k_law_sym(l: LawDef) -> U32:
+  LawDef{s, _, _} = l
+  s
+def b5k_rm_fold(~A: Data, ~get_s: A -> U32, +is_c: Bool, xs: List<&2, A>, +alias: String, rt: RemapTab) -> RemapTab:
+  match xs:
     case Nil{}: rt
-    case Con{CtorDef{csym, _, _}, t}: b5k_rm_ctors(t, alias, b5k_rm_add(True{}, rt, alias, csym))
+    case Con{h, t}: b5k_rm_fold(~A, ~get_s, is_c, t, alias, b5k_rm_add(is_c, rt, alias, get_s(h)))
 def b5k_rm_types(ts: List<&2, TypeDef>, +alias: String, rt: RemapTab) -> RemapTab:
   match ts:
     case Nil{}: rt
     case Con{TypeDef{tsym, _, _, cs}, t}:
-      b5k_rm_types(t, alias, b5k_rm_ctors(cs, alias, b5k_rm_add(False{}, rt, alias, tsym)))
-def b5k_rm_defs(ds: List<&2, Def>, +alias: String, rt: RemapTab) -> RemapTab:
-  match ds:
-    case Nil{}: rt
-    case Con{Def{dsym, _, _, _, _, _}, t}: b5k_rm_defs(t, alias, b5k_rm_add(False{}, rt, alias, dsym))
-def b5k_rm_laws(ls: List<&2, LawDef>, +alias: String, rt: RemapTab) -> RemapTab:
-  match ls:
-    case Nil{}: rt
-    case Con{LawDef{lsym, _, _}, t}: b5k_rm_laws(t, alias, b5k_rm_add(False{}, rt, alias, lsym))
+      b5k_rm_types(t, alias, b5k_rm_fold(~CtorDef, ~b5k_ctor_sym, True{}, cs, alias,
+        b5k_rm_add(False{}, rt, alias, tsym)))
 def b5k_rm_sym(rmap: RaVec<Maybe<&2, U32>>, +s: U32) -> U32: Maybe.default(&2, U32, ct_get(U32, rmap, s), s)
-def b5k_rm_sym_ub(rmap: RaVec<Maybe<&2, U32>>, bnd: List<&2, U32>, +s: U32) -> U32:
-  Bool.pick(U32, b5k_chk_u32_mem(bnd, s), s, b5k_rm_sym(rmap, s))
 def b5k_cons_plist(h: Pat, p: Pat) -> Pat:
   match p:
     case PList{t}: PList{Con{h, t}}
@@ -241,83 +233,79 @@ def b5k_cons_do(s: Stmt, e: Expr) -> Expr:
   match e:
     case EDo{ss}: EDo{Con{s, ss}}
     case _: EDo{Con{s, Nil{}}}
-def b5k_rm_e(+fuel: Nat, +rmap: RaVec<Maybe<&2, U32>>, +crmap: RaVec<Maybe<&2, U32>>, +bnd: List<&2, U32>,
-  e: Expr) -> Expr:
+def b5k_rm_e(+fuel: Nat, +rm: RaVec<Maybe<&2, U32>>, +cm: RaVec<Maybe<&2, U32>>, +bd: List<&2, U32>, e: Expr) -> Expr:
   match fuel e:
     case 0n x: x
-    case 1n+_ EVar{s}: EVar{b5k_rm_sym_ub(rmap, bnd, s)}
-    case 1n+_ ERef{s}: ERef{b5k_rm_sym(crmap, s)}
-    case 1n++f EApp{fn, args}:
-      EApp{b5k_rm_e(f, rmap, crmap, bnd, fn), b5k_un_list(b5k_rm_e(f, rmap, crmap, bnd, EList{args}))}
-    case 1n++f ELam{Nil{}, body}: ELam{Nil{}, b5k_rm_e(f, rmap, crmap, bnd, body)}
+    case 1n+_ EVar{+s}: EVar{Bool.pick(U32, b5k_chk_u32_mem(bd, s), s, b5k_rm_sym(rm, s))}
+    case 1n+_ ERef{s}: ERef{b5k_rm_sym(cm, s)}
+    case 1n++f EApp{fn, args}: EApp{b5k_rm_e(f, rm, cm, bd, fn), b5k_un_list(b5k_rm_e(f, rm, cm, bd, EList{args}))}
+    case 1n++f ELam{Nil{}, body}: ELam{Nil{}, b5k_rm_e(f, rm, cm, bd, body)}
     case 1n++f ELam{Con{Param{+s, ty, er, dp}, ps}, body}:
-      b5k_cons_lam(Param{s,
-        opt_maybe(Expr, Maybe<&2, Expr>, ty, _ => None{}, x => Some{b5k_rm_e(f, rmap, crmap, bnd, x)}), er, dp},
-        b5k_rm_e(f, rmap, crmap, Con{s, bnd}, ELam{ps, body}))
+      b5k_cons_lam(Param{s, opt_maybe(Expr, Maybe<&2, Expr>, ty, _ => None{}, x => Some{b5k_rm_e(f, rm, cm, bd, x)}),
+        er, dp}, b5k_rm_e(f, rm, cm, Con{s, bd}, ELam{ps, body}))
     case 1n++f ELet{+pat, val, body}:
-      ELet{b5k_rm_pat(64n, crmap, pat), b5k_rm_e(f, rmap, crmap, bnd, val),
-        b5k_rm_e(f, rmap, crmap, b5k_pat_syms(32n, [pat], bnd), body)}
-    case 1n++f EMat{sc, Nil{}}: EMat{b5k_un_list(b5k_rm_e(f, rmap, crmap, bnd, EList{sc})), Nil{}}
+      ELet{b5k_rm_pat(64n, cm, pat), b5k_rm_e(f, rm, cm, bd, val),
+        b5k_rm_e(f, rm, cm, b5k_pat_syms(32n, [pat], bd), body)}
+    case 1n++f EMat{sc, Nil{}}: EMat{b5k_un_list(b5k_rm_e(f, rm, cm, bd, EList{sc})), Nil{}}
     case 1n++f EMat{sc, Con{Case{+pats, body}, cs}}:
-      b5k_cons_mat(Case{b5k_un_plist(b5k_rm_pat(64n, crmap, PList{pats})),
-        b5k_rm_e(f, rmap, crmap, b5k_pat_syms(32n, pats, bnd), body)}, b5k_rm_e(f, rmap, crmap, bnd, EMat{sc, cs}))
-    case 1n++f ECtr{s, fs}: ECtr{b5k_rm_sym(crmap, s), b5k_un_list(b5k_rm_e(f, rmap, crmap, bnd, EList{fs}))}
-    case 1n++f EAnn{v, ty}: EAnn{b5k_rm_e(f, rmap, crmap, bnd, v), b5k_rm_e(f, rmap, crmap, bnd, ty)}
+      b5k_cons_mat(Case{b5k_un_plist(b5k_rm_pat(64n, cm, PList{pats})),
+        b5k_rm_e(f, rm, cm, b5k_pat_syms(32n, pats, bd), body)}, b5k_rm_e(f, rm, cm, bd, EMat{sc, cs}))
+    case 1n++f ECtr{s, fs}: ECtr{b5k_rm_sym(cm, s), b5k_un_list(b5k_rm_e(f, rm, cm, bd, EList{fs}))}
+    case 1n++f EAnn{v, ty}: EAnn{b5k_rm_e(f, rm, cm, bd, v), b5k_rm_e(f, rm, cm, bd, ty)}
     case 1n++f EAll{Param{+s, ty, er, dp}, body}:
-      EAll{Param{s, opt_maybe(Expr, Maybe<&2, Expr>, ty, _ => None{}, x => Some{b5k_rm_e(f, rmap, crmap, bnd, x)}), er,
-        dp}, b5k_rm_e(f, rmap, crmap, Con{s, bnd}, body)}
-    case 1n++f EEq{a, b}: EEq{b5k_rm_e(f, rmap, crmap, bnd, a), b5k_rm_e(f, rmap, crmap, bnd, b)}
-    case 1n++f EArrNew{es}: EArrNew{b5k_un_list(b5k_rm_e(f, rmap, crmap, bnd, EList{es}))}
-    case 1n++f EArrGet{a, i}: EArrGet{b5k_rm_e(f, rmap, crmap, bnd, a), b5k_rm_e(f, rmap, crmap, bnd, i)}
+      EAll{Param{s, opt_maybe(Expr, Maybe<&2, Expr>, ty, _ => None{}, x => Some{b5k_rm_e(f, rm, cm, bd, x)}), er, dp},
+        b5k_rm_e(f, rm, cm, Con{s, bd}, body)}
+    case 1n++f EEq{a, b}: EEq{b5k_rm_e(f, rm, cm, bd, a), b5k_rm_e(f, rm, cm, bd, b)}
+    case 1n++f EArrNew{es}: EArrNew{b5k_un_list(b5k_rm_e(f, rm, cm, bd, EList{es}))}
+    case 1n++f EArrGet{a, i}: EArrGet{b5k_rm_e(f, rm, cm, bd, a), b5k_rm_e(f, rm, cm, bd, i)}
     case 1n++f EArrSet{a, i, v}:
-      EArrSet{b5k_rm_e(f, rmap, crmap, bnd, a), b5k_rm_e(f, rmap, crmap, bnd, i), b5k_rm_e(f, rmap, crmap, bnd, v)}
-    case 1n++f EOp{op, a, b}: EOp{op, b5k_rm_e(f, rmap, crmap, bnd, a), b5k_rm_e(f, rmap, crmap, bnd, b)}
-    case 1n++f EUnOp{op, a}: EUnOp{op, b5k_rm_e(f, rmap, crmap, bnd, a)}
-    case 1n++f EIf{c, t, el}:
-      EIf{b5k_rm_e(f, rmap, crmap, bnd, c), b5k_rm_e(f, rmap, crmap, bnd, t), b5k_rm_e(f, rmap, crmap, bnd, el)}
+      EArrSet{b5k_rm_e(f, rm, cm, bd, a), b5k_rm_e(f, rm, cm, bd, i), b5k_rm_e(f, rm, cm, bd, v)}
+    case 1n++f EOp{op, a, b}: EOp{op, b5k_rm_e(f, rm, cm, bd, a), b5k_rm_e(f, rm, cm, bd, b)}
+    case 1n++f EUnOp{op, a}: EUnOp{op, b5k_rm_e(f, rm, cm, bd, a)}
+    case 1n++f EIf{c, t, el}: EIf{b5k_rm_e(f, rm, cm, bd, c), b5k_rm_e(f, rm, cm, bd, t), b5k_rm_e(f, rm, cm, bd, el)}
     case 1n++f EDo{Con{StBind{+p, v}, ss}}:
-      b5k_cons_do(StBind{b5k_rm_pat(64n, crmap, p), b5k_rm_e(f, rmap, crmap, bnd, v)},
-        b5k_rm_e(f, rmap, crmap, b5k_pat_syms(32n, [p], bnd), EDo{ss}))
+      b5k_cons_do(StBind{b5k_rm_pat(64n, cm, p), b5k_rm_e(f, rm, cm, bd, v)},
+        b5k_rm_e(f, rm, cm, b5k_pat_syms(32n, [p], bd), EDo{ss}))
     case 1n++f EDo{Con{StLet{+p, v}, ss}}:
-      b5k_cons_do(StLet{b5k_rm_pat(64n, crmap, p), b5k_rm_e(f, rmap, crmap, bnd, v)},
-        b5k_rm_e(f, rmap, crmap, b5k_pat_syms(32n, [p], bnd), EDo{ss}))
+      b5k_cons_do(StLet{b5k_rm_pat(64n, cm, p), b5k_rm_e(f, rm, cm, bd, v)},
+        b5k_rm_e(f, rm, cm, b5k_pat_syms(32n, [p], bd), EDo{ss}))
     case 1n++f EDo{Con{StExpr{v}, ss}}:
-      b5k_cons_do(StExpr{b5k_rm_e(f, rmap, crmap, bnd, v)}, b5k_rm_e(f, rmap, crmap, bnd, EDo{ss}))
-    case 1n++f EDo{Con{StRet{v}, ss}}:
-      b5k_cons_do(StRet{b5k_rm_e(f, rmap, crmap, bnd, v)}, b5k_rm_e(f, rmap, crmap, bnd, EDo{ss}))
-    case 1n++f EPair{a, b}: EPair{b5k_rm_e(f, rmap, crmap, bnd, a), b5k_rm_e(f, rmap, crmap, bnd, b)}
-    case 1n++f EList{Con{h, t}}:
-      b5k_cons_list(b5k_rm_e(f, rmap, crmap, bnd, h), b5k_rm_e(f, rmap, crmap, bnd, EList{t}))
+      b5k_cons_do(StExpr{b5k_rm_e(f, rm, cm, bd, v)}, b5k_rm_e(f, rm, cm, bd, EDo{ss}))
+    case 1n++f EDo{Con{StRet{v}, ss}}: b5k_cons_do(StRet{b5k_rm_e(f, rm, cm, bd, v)}, b5k_rm_e(f, rm, cm, bd, EDo{ss}))
+    case 1n++f EPair{a, b}: EPair{b5k_rm_e(f, rm, cm, bd, a), b5k_rm_e(f, rm, cm, bd, b)}
+    case 1n++f EList{Con{h, t}}: b5k_cons_list(b5k_rm_e(f, rm, cm, bd, h), b5k_rm_e(f, rm, cm, bd, EList{t}))
     case 1n+_ x: x
+def b5k_rm_ps(rmap: RaVec<Maybe<&2, U32>>, crmap: RaVec<Maybe<&2, U32>>, bnd: List<&2, U32>,
+  ps: List<&2, Param>) -> List<&2, Param>:
+  b5k_un_lam(b5k_rm_e(128n, rmap, crmap, bnd, ELam{ps, EHole{}}))
 def b5k_rm_ctor_defs(+rmap: RaVec<Maybe<&2, U32>>, +crmap: RaVec<Maybe<&2, U32>>, +bnd: List<&2, U32>, cs: List<&2,
   CtorDef>) -> List<&2, CtorDef>:
   match cs:
     case Nil{}: Nil{}
     case Con{CtorDef{s, cid, fs}, t}:
-      Con{CtorDef{b5k_rm_sym(crmap, s), cid, b5k_un_lam(b5k_rm_e(128n, rmap, crmap, bnd, ELam{fs, EHole{}}))},
-        b5k_rm_ctor_defs(rmap, crmap, bnd, t)}
-def b5k_rm_type_defs(+rmap: RaVec<Maybe<&2, U32>>, +crmap: RaVec<Maybe<&2, U32>>, ts: List<&2,
+      Con{CtorDef{b5k_rm_sym(crmap, s), cid, b5k_rm_ps(rmap, crmap, bnd, fs)}, b5k_rm_ctor_defs(rmap, crmap, bnd, t)}
+def b5k_rm_type_defs(+rm: RaVec<Maybe<&2, U32>>, +crm: RaVec<Maybe<&2, U32>>, ts: List<&2,
   TypeDef>) -> List<&2, TypeDef>:
   match ts:
     case Nil{}: Nil{}
     case Con{TypeDef{s, +ps, is_d, cs}, t}:
-      Con{TypeDef{b5k_rm_sym(rmap, s), b5k_un_lam(b5k_rm_e(128n, rmap, crmap, Nil{}, ELam{ps, EHole{}})), is_d,
-        b5k_rm_ctor_defs(rmap, crmap, b5k_pm_syms(ps, Nil{}), cs)}, b5k_rm_type_defs(rmap, crmap, t)}
-def b5k_rm_def_list(+rmap: RaVec<Maybe<&2, U32>>, +crmap: RaVec<Maybe<&2, U32>>, ds: List<&2, Def>) -> List<&2, Def>:
+      Con{TypeDef{b5k_rm_sym(rm, s), b5k_rm_ps(rm, crm, Nil{}, ps), is_d,
+        b5k_rm_ctor_defs(rm, crm, b5k_pm_syms(ps, Nil{}), cs)}, b5k_rm_type_defs(rm, crm, t)}
+def b5k_rm_def_list(+rm: RaVec<Maybe<&2, U32>>, +crm: RaVec<Maybe<&2, U32>>, ds: List<&2, Def>) -> List<&2, Def>:
   match ds:
     case Nil{}: Nil{}
     case Con{Def{s, +ps, ret, body, is_i, ip}, t}:
       +bnd = b5k_pm_syms(ps, Nil{})
-      Con{Def{b5k_rm_sym(rmap, s), b5k_un_lam(b5k_rm_e(128n, rmap, crmap, Nil{}, ELam{ps, EHole{}})),
-        opt_maybe(Expr, Maybe<&2, Expr>, ret, _ => None{}, x => Some{b5k_rm_e(128n, rmap, crmap, bnd, x)}),
-        b5k_rm_e(U32.to_nat(512), rmap, crmap, bnd, body), is_i, ip}, b5k_rm_def_list(rmap, crmap, t)}
-def b5k_rm_law_list(+rmap: RaVec<Maybe<&2, U32>>, +crmap: RaVec<Maybe<&2, U32>>, ls: List<&2,
+      Con{Def{b5k_rm_sym(rm, s), b5k_rm_ps(rm, crm, Nil{}, ps),
+        opt_maybe(Expr, Maybe<&2, Expr>, ret, _ => None{}, x => Some{b5k_rm_e(128n, rm, crm, bnd, x)}),
+        b5k_rm_e(U32.to_nat(512), rm, crm, bnd, body), is_i, ip}, b5k_rm_def_list(rm, crm, t)}
+def b5k_rm_law_list(+rm: RaVec<Maybe<&2, U32>>, +crm: RaVec<Maybe<&2, U32>>, ls: List<&2,
   LawDef>) -> List<&2, LawDef>:
   match ls:
     case Nil{}: Nil{}
     case Con{LawDef{s, +ps, ret}, t}:
-      Con{LawDef{b5k_rm_sym(rmap, s), b5k_un_lam(b5k_rm_e(128n, rmap, crmap, Nil{}, ELam{ps, EHole{}})),
-        b5k_rm_e(128n, rmap, crmap, b5k_pm_syms(ps, Nil{}), ret)}, b5k_rm_law_list(rmap, crmap, t)}
+      Con{LawDef{b5k_rm_sym(rm, s), b5k_rm_ps(rm, crm, Nil{}, ps),
+        b5k_rm_e(128n, rm, crm, b5k_pm_syms(ps, Nil{}), ret)}, b5k_rm_law_list(rm, crm, t)}
 def b5k_merge_imp_k(its: List<&2, TypeDef>, ids: List<&2, Def>, ils: List<&2, LawDef>, mts: List<&2, TypeDef>,
   mds: List<&2, Def>, mls: List<&2, LawDef>, rt: RemapTab) -> Book:
   RemapTab{syms3, +rmap, +crmap} = rt
@@ -327,8 +315,9 @@ def b5k_merge_imp_k(its: List<&2, TypeDef>, ids: List<&2, Def>, ils: List<&2, La
 def b5k_merge_imp_book(+alias: String, imp_bk: Book, main_bk: Book) -> Book:
   Book{+its, +ids, +ils, syms2} = imp_bk
   Book{mts, mds, mls, _} = main_bk
-  b5k_merge_imp_k(its, ids, ils, mts, mds, mls,
-    b5k_rm_laws(ils, alias, b5k_rm_defs(ids, alias, b5k_rm_types(its, alias, RemapTab{syms2, RVEmpty{}, RVEmpty{}}))))
+  rt0 = b5k_rm_types(its, alias, RemapTab{syms2, RVEmpty{}, RVEmpty{}})
+  rt1 = b5k_rm_fold(~Def, ~b5k_def_sym, False{}, ids, alias, rt0)
+  b5k_merge_imp_k(its, ids, ils, mts, mds, mls, b5k_rm_fold(~LawDef, ~b5k_law_sym, False{}, ils, alias, rt1))
 def b5k_parse_bind(pr: ParseRes, k: Book -> IO(Unit)) -> IO(Unit):
   match pr:
     case ParseRes{False{}, err, _}: b5k_die(err)
@@ -336,30 +325,15 @@ def b5k_parse_bind(pr: ParseRes, k: Book -> IO(Unit)) -> IO(Unit):
 def b5k_book_syms(bk: Book) -> SymTab:
   Book{_, _, _, syms} = bk
   syms
-def b5k_alias_is_base(+alias: String) -> Bool:
-  b5k_chk_str_match(False{},
-    ["Base", "Empty", "Unit", "Bool", "Cmp", "Either", "Sigma", "Pair", "Nat", "Maybe", "Result", "Poll", "List",
-    "Word", "U32", "F32", "Char", "String", "Array", "Map", "IO", "File", "Equal"], alias)
-def b5k_types_has_pre(+syms: SymTab, ts: List<&2, TypeDef>, +pre: String) -> Bool:
-  match ts:
+def b5k_any_pre(~A: Data, ~get_s: A -> U32, +syms: SymTab, xs: List<&2, A>, +pre: String) -> Bool:
+  match xs:
     case Nil{}: False{}
-    case Con{TypeDef{s, _, _, _}, t}:
-      Bool.or(String.starts_with(symtab_name(syms, s), pre), b5k_types_has_pre(syms, t, pre))
-def b5k_defs_has_pre(+syms: SymTab, ds: List<&2, Def>, +pre: String) -> Bool:
-  match ds:
-    case Nil{}: False{}
-    case Con{Def{s, _, _, _, _, _}, t}:
-      Bool.or(String.starts_with(symtab_name(syms, s), pre), b5k_defs_has_pre(syms, t, pre))
-def b5k_laws_has_pre(+syms: SymTab, ls: List<&2, LawDef>, +pre: String) -> Bool:
-  match ls:
-    case Nil{}: False{}
-    case Con{LawDef{s, _, _}, t}: Bool.or(String.starts_with(symtab_name(syms, s), pre), b5k_laws_has_pre(syms, t, pre))
+    case Con{h, t}:
+      Bool.or(String.starts_with(symtab_name(syms, get_s(h)), pre), b5k_any_pre(~A, ~get_s, syms, t, pre))
 def b5k_bk_has_prefix(bk: Book, +pre: String) -> Bool:
   Book{ts, ds, ls, +syms} = bk
-  t_hit = b5k_types_has_pre(syms, ts, pre)
-  d_hit = b5k_defs_has_pre(syms, ds, pre)
-  l_hit = b5k_laws_has_pre(syms, ls, pre)
-  Bool.or(t_hit, Bool.or(d_hit, l_hit))
+  Bool.or(b5k_any_pre(~TypeDef, ~b5k_type_sym, syms, ts, pre),
+    Bool.or(b5k_any_pre(~Def, ~b5k_def_sym, syms, ds, pre), b5k_any_pre(~LawDef, ~b5k_law_sym, syms, ls, pre)))
 def b5k_imp_full(+dir: String, +rel: String) -> String:
   Bool.pick(String, String.starts_with(rel, "/"), rel, dir ++ rel)
 def b5k_check_top_imps(+has_base: Bool, reqs: List<&2, ImpReq>, +seen_al: List<&2, String>, +bk: Book) -> String:
@@ -373,20 +347,14 @@ def b5k_check_top_imps(+has_base: Bool, reqs: List<&2, ImpReq>, +seen_al: List<&
       Bool.pick(String, bad_dup, "import: duplicate alias: " ++ alias,
       Bool.pick(String, bad_col, "import: declaration collides with alias: " ++ alias,
         b5k_check_top_imps(has_base, rest, Con{alias, seen_al}, bk))))
-def b5k_is_res_fast(+no_nat: Bool, +no_u32: Bool, +nm: String) -> Bool:
-  match no_nat no_u32:
-    case False{} False{}: False{}
-    case True{} False{}: Bool.or(String.eq(nm, "Nat.add"), Bool.or(String.eq(nm, "Nat.sub"), String.eq(nm, "Nat.mul")))
-    case False{} True{}: String.eq(nm, "U32")
-    case True{} True{}:
-      Bool.or(String.eq(nm, "U32"),
-        Bool.or(String.eq(nm, "Nat.add"), Bool.or(String.eq(nm, "Nat.sub"), String.eq(nm, "Nat.mul"))))
 def b5k_check_base_shadow_defs(+syms: SymTab, +no_nat: Bool, +no_u32: Bool, ds: List<&2, Def>) -> String:
   match ds:
     case Nil{}: ""
     case Con{Def{s, _, _, _, _, _}, t}:
       +nm = symtab_name(syms, s)
-      opt_if(String, b5k_is_res_fast(no_nat, no_u32, nm), _ => "check: duplicate declaration: " ++ nm,
+      hit = Bool.or(Bool.and(no_u32, String.eq(nm, "U32")), Bool.and(no_nat,
+        Bool.or(String.eq(nm, "Nat.add"), Bool.or(String.eq(nm, "Nat.sub"), String.eq(nm, "Nat.mul")))))
+      opt_if(String, hit, _ => "check: duplicate declaration: " ++ nm,
         _ => b5k_check_base_shadow_defs(syms, no_nat, no_u32, t))
 def b5k_check_base_shadow(has_base: Bool, bk: Book) -> String:
   match has_base bk:
@@ -399,8 +367,7 @@ def b5k_check_alias_shadow_defs(+msyms: SymTab, +syms: SymTab, +ts: List<&2, Typ
     case Nil{}: ""
     case Con{Def{s, _, _, _, _, _}, t}:
       +nm = symtab_name(syms, s)
-      used = b5k_chk_is_some(U32, symtab_lookup(msyms, nm))
-      bad = Bool.and(used, b5k_chk_is_reserved_def(syms, ts, nm))
+      bad = Bool.and(b5k_chk_is_some(U32, symtab_lookup(msyms, nm)), b5k_chk_is_reserved_def(syms, ts, nm))
       Bool.pick(String, bad, "import: alias shadows Base declaration: " ++ nm,
         b5k_check_alias_shadow_defs(msyms, syms, ts, t))
 def b5k_check_alias_shadow(msyms: SymTab, bk: Book) -> String:
@@ -474,18 +441,13 @@ def b5k_run_man_k(is_o2: Bool, check_only: Bool, +man_path: String, out_path: St
   match paths:
     case Nil{}: b5k_die("manifest: no modules listed: " ++ man_path)
     case xs: b5k_load_man(is_o2, check_only, man_path, out_path, xs, SNil{})
-def b5k_run_man(is_o2: Bool, check_only: Bool, +man_path: String, out_path: String, mtxt: String) -> IO(Unit):
-  b5k_run_man_k(is_o2, check_only, man_path, out_path, b5k_scan_man(U32.to_nat(256), b5k_dir_of(man_path), mtxt, Nil{}))
-def b5k_run_driver(is_o2: Bool, check_only: Bool, is_man: Bool, +src_path: String, out_path: String) -> IO(Unit):
-  match is_man:
-    case True{}:
-      IO.bind(B5kIoRes<String>, Unit, b5k_read_file(src_path),
-        r => b5k_io_bind(String, r,
-        src => b5k_run_man(is_o2, check_only, src_path, out_path, String.reverse(String.reverse(src)))))
-    case False{}:
-      IO.bind(B5kIoRes<String>, Unit, b5k_read_file(src_path),
-        r => b5k_io_bind(String, r,
-        src => b5k_run_src(is_o2, check_only, src_path, out_path, String.reverse(String.reverse(src)))))
+def b5k_run_driver(+is_o2: Bool, +check_only: Bool, is_man: Bool, +src_path: String, +out_path: String) -> IO(Unit):
+  IO.bind(B5kIoRes<String>, Unit, b5k_read_file(src_path), r => b5k_io_bind(String, r, src =>
+    +s = String.reverse(String.reverse(src));
+    b5k_if_io(is_man,
+      _ => b5k_run_man_k(is_o2, check_only, src_path, out_path,
+        b5k_scan_man(U32.to_nat(256), b5k_dir_of(src_path), s, Nil{})),
+      _ => b5k_run_src(is_o2, check_only, src_path, out_path, s))))
 def b5k_dispatch_pos(is_o2: Bool, check_only: Bool, is_man: Bool, a1: String, rest: List<&2, String>) -> IO(Unit):
   match check_only rest:
     case True{} Nil{}: b5k_run_driver(is_o2, True{}, is_man, a1, "")
@@ -495,12 +457,13 @@ def b5k_dispatch_pos(is_o2: Bool, check_only: Bool, is_man: Bool, a1: String, re
 def b5k_parse_flags(fuel: Nat, +is_o2: Bool, +chk: Bool, +is_man: Bool, args: List<&2, String>) -> IO(Unit):
   match fuel args:
     case 1n++p Con{+s1, Con{+s2, +more}}:
-      b5k_if_io(b5k_str_eq(s1, "-O2"), _ => b5k_parse_flags(p, True{}, chk, is_man, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "-O0"), _ => b5k_parse_flags(p, False{}, chk, is_man, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "--check-only"), _ => b5k_parse_flags(p, is_o2, True{}, is_man, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "--manifest"), _ => b5k_parse_flags(p, is_o2, chk, True{}, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "--opt"), _ => b5k_parse_flags(p, b5k_str_eq(s2, "O2"), chk, is_man, more),
-      _ => b5k_dispatch_pos(is_o2, chk, is_man, s1, Con{s2, more}))))))
+      +tl: List<&2, String> = Con{s2, more}
+      b5k_if_io(String.eq(s1, "-O2"), _ => b5k_parse_flags(p, True{}, chk, is_man, tl),
+      _ => b5k_if_io(String.eq(s1, "-O0"), _ => b5k_parse_flags(p, False{}, chk, is_man, tl),
+      _ => b5k_if_io(String.eq(s1, "--check-only"), _ => b5k_parse_flags(p, is_o2, True{}, is_man, tl),
+      _ => b5k_if_io(String.eq(s1, "--manifest"), _ => b5k_parse_flags(p, is_o2, chk, True{}, tl),
+      _ => b5k_if_io(String.eq(s1, "--opt"), _ => b5k_parse_flags(p, String.eq(s2, "O2"), chk, is_man, more),
+      _ => b5k_dispatch_pos(is_o2, chk, is_man, s1, tl))))))
     case 1n+_ Con{a1, Nil{}}: b5k_dispatch_pos(is_o2, chk, is_man, a1, Nil{})
     case _ _: b5k_usage()
 def b5k_clone_args(xs: List<String>) -> List<&2, String>:

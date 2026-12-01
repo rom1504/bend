@@ -119,11 +119,10 @@ def symtab_intern_got(+next: U32, by_name: RaVec<List<&2, StrEnt>>, by_id: RaVec
 def symtab_intern(st: SymTab, +name: String) -> SymRes:
   SymTab{next, +by_name, by_id} = st
   symtab_intern_got(next, by_name, by_id, name, strmap_get(by_name, name))
-def symtab_lookup_got(+found: U32) -> Maybe<&2, U32>:
-  Bool.pick(Maybe<&2, U32>, U32.is_zero(found), None{}, Some{U32.sub(found, 1)})
 def symtab_lookup(st: SymTab, name: String) -> Maybe<&2, U32>:
   SymTab{_, by_name, _} = st
-  symtab_lookup_got(strmap_get(by_name, name))
+  +found = strmap_get(by_name, name)
+  Bool.pick(Maybe<&2, U32>, U32.is_zero(found), None{}, Some{U32.sub(found, 1)})
 # Growable Byte Buffer (ByteBuf)
 type ByteBuf is Data:
   ByteBuf{len: U32, rev: List<&2, U32>}

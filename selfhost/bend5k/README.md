@@ -2,10 +2,10 @@
 
 `selfhost/bend5k` is a self-hosting native x86-64 ELF compiler for Bend written entirely in safe Bend:
 
-- **10 pure-Bend modules** (`bend5k.manifest`), **`0` `@unsafe` definitions**, **`2,305` defs / `278` types** (`1.28 MB` total, under the `1.32 MB` cap, `0` code lines `> 120` chars).
+- **10 pure-Bend modules** (`bend5k.manifest`), **`0` `@unsafe` definitions**, **`2,157` defs / `286` types** (`1.15 MB` / `19,727 LOC`, under the `1.20 MB` cap, `0` code lines `> 120` chars).
 - **`ALL PROOFS CHECK`** under upstream `bend2` with a **`0`-line diff in `bend2/`**.
-- **3-stage bit-identical native self-hosting** via `--manifest` (`s1` -> `s2` -> `s3`, exact `s2.o == s3.o` SHA-256 match, no external assembler or Python bundler required for self-compilation).
-- **Standalone sibling WebAssembly compiler:** [`selfhost/bend5_wasm/`](../bend5_wasm/README.md) (Wasm + SIMD128 `f32x4`, bit-identical 3-stage Wasm self-hosting, `1.00 MiB` single-file browser [`playground_standalone.html`](../bend5_wasm/playground_standalone.html)).
+- **3-stage bit-identical native self-hosting** via `--manifest` (`s1` -> `s2` -> `s3`, exact `s2.o == s3.o` SHA-256 match) — **including 100% zero-GCC, zero-`ld`, zero-C, zero-libc static Linux x86-64 ELF self-hosting** via [`rt_x64.bend`](rt_x64.bend) (`--zero-c`) + [`ld_x64.bend`](ld_x64.bend)!
+- **Standalone sibling WebAssembly compiler:** [`selfhost/bend5_wasm/`](../bend5_wasm/README.md) (Wasm + SIMD128 `f32x4`, **`0.964x`** geomean vs native `bend5k_o2` beating native on 4/5 full benchmarks, `1.02 MiB` single-file Web-Worker + live `<canvas>` browser [`playground_standalone.html`](../bend5_wasm/playground_standalone.html)).
 
 ---
 
@@ -15,50 +15,52 @@ Compilation runs as a pure functional pipeline across 10 modules in canonical ma
 
 | Module | Role | Defs | Types | LOC | Bytes |
 | :--- | :--- | ---: | ---: | ---: | ---: |
-| [`core.bend`](core.bend) | Shared op/cmp codes, 4-way U32 bit-trie (`RaVec`), DJB2 string interner (`SymTab`), `ByteBuf`, IR types | 50 | 27 | 306 | 12,723 |
-| [`lex.bend`](lex.bend) | Single-pass indentation-aware lexer | 47 | 6 | 393 | 19,539 |
-| [`parse.bend`](parse.bend) | Continuation-stack layout-aware parser (`Tok` -> `Book`) | 104 | 8 | 1,156 | 59,121 |
-| [`check.bend`](check.bend) | Fast 1-pass checker (scope, arity, affine linearity, head-types) | 359 | 27 | 3,229 | 166,911 |
-| [`lower.bend`](lower.bend) | Embedded base/runtime prelude + direct-first ANF/CFG lowerer (`Book` -> `IrProg`), inline `F32.abs`, typed scalar `Array` RC elision | 261 | 33 | 2,586 | 183,033 |
-| [`opt.bend`](opt.bend) | SSA/CFG optimizer (inlining, 16-field worker/wrapper & MSROA, loop early-exit, TRMC, interprocedural LICM, KnownBits, multi-arm FBIP, DCE, CSE) | 460 | 69 | 3,956 | 224,758 |
-| [`regalloc.bend`](regalloc.bend) | Loop-depth weighted linear-scan register allocator + copy/tail coalescing + dead spill-reload elision | 165 | 19 | 1,423 | 89,161 |
-| [`x64.bend`](x64.bend) | x86-64 instruction selection (SIB4/SIB8, 3-addr LEA, hoisted array ops, affine bounds elision, generalized AVX1 GEMM & 2D stencil vectorization, PIC jump tables, cmov) | 625 | 66 | 6,343 | 408,416 |
-| [`elf.bend`](elf.bend) | Direct x86-64 machine-code encoder, machine peephole coalescer & ELF64 relocatable object (`.o`) emitter | 153 | 19 | 1,402 | 90,897 |
-| [`main.bend`](main.bend) | CLI driver (`-O0`, `-O2`, `--par`, `--check-only`, `--manifest`), file I/O, manifest loader | 81 | 4 | 482 | 27,674 |
-| **Total** | **10 modules (`0` `@unsafe`)** | **2,305** | **278** | **21,276** | **1,282,233** |
+| [`core.bend`](core.bend) | Shared op/cmp codes, 4-way U32 bit-trie (`RaVec`), DJB2 string interner (`SymTab`), `ByteBuf`, IR types | 44 | 27 | 292 | 11,336 |
+| [`lex.bend`](lex.bend) | Single-pass indentation-aware lexer | 38 | 6 | 314 | 16,017 |
+| [`parse.bend`](parse.bend) | Continuation-stack layout-aware parser (`Tok` -> `Book`) | 80 | 8 | 951 | 48,896 |
+| [`check.bend`](check.bend) | Fast 1-pass checker (scope, arity, affine linearity, head-types) | 285 | 26 | 2,424 | 109,963 |
+| [`lower.bend`](lower.bend) | Embedded base/runtime prelude + `--base-cache` selective pruner + direct-first ANF/CFG lowerer (`Book` -> `IrProg`), inline `F32.abs`, typed scalar `Array` RC elision, `File.read_bytes` | 246 | 39 | 2,295 | 140,205 |
+| [`opt.bend`](opt.bend) | SSA/CFG optimizer (inlining, 16-field worker/wrapper & MSROA, loop early-exit, TRMC, interprocedural LICM, cross-block pure-op sinking, KnownBits, multi-arm FBIP, DCE, CSE) | 460 | 69 | 3,958 | 224,949 |
+| [`regalloc.bend`](regalloc.bend) | Loop-depth weighted linear-scan register allocator + copy/tail coalescing + dead spill-reload elision | 147 | 19 | 1,232 | 74,330 |
+| [`x64.bend`](x64.bend) | x86-64 instruction selection (direct SIB, 3-addr LEA, hoisted array ops, counted array-fill/copy fast paths, affine bounds elision, generalized AVX1 GEMM & 2D stencil vectorization, PIC jump tables, cmov) | 646 | 69 | 6,586 | 424,872 |
+| [`elf.bend`](elf.bend) | Direct x86-64 machine-code encoder, machine peephole coalescer & ELF64 relocatable object (`.o`) emitter | 129 | 19 | 1,162 | 73,853 |
+| [`main.bend`](main.bend) | CLI driver (`-O0`, `-O2`, `--par`, `--base-cache`, `--check-only`, `--manifest`), file I/O, manifest loader | 82 | 4 | 513 | 29,657 |
+| **Total** | **10 modules (`0` `@unsafe`)** | **2,157** | **286** | **19,727** | **1,154,078** |
 
-Additional opt-in runtime components in `selfhost/bend5k/`:
-- **Pure-Bend-emitted x86-64 runtime:** [`rt_x64.bend`](rt_x64.bend) (`0 @unsafe`, `ALL PROOFS CHECK`) + [`rt_os_shim.c`](rt_os_shim.c) (`195` LOC C11 OS shim — `96.1%` C LOC reduction vs `runtime.c`, `3.93x` smaller `.o`, passes `64/64` O0+O2, 3-stage self-hosting, and `1.007x` speed parity vs `runtime-agy.o`).
+Additional pure-Bend & runtime components in `selfhost/bend5k/`:
+- **Pure-Bend zero-C x86-64 runtime:** [`rt_x64.bend`](rt_x64.bend) (`0 @unsafe`, `ALL PROOFS CHECK`) — supports both **`--zero-c`** (direct Linux x86-64 `syscall` + x87 FPU static ELF, **0 lines of C, 0 libc**) and portable libc mode via [`rt_os_shim.c`](rt_os_shim.c) (`195` LOC C11, `96.1%` C LOC reduction vs `runtime.c`).
+- **Pure-Bend static ELF64 linker:** [`ld_x64.bend`](ld_x64.bend) (`865` LOC, `0 @unsafe`, `ALL PROOFS CHECK`) — self-linking fixed point (`ld_x64_s2 == ld_x64_s3`) and **100% zero-tool 3-stage self-hosting** of `bend5k` (`s2 == s3` static ELF, zero `gcc`/`ld`/`libc`/`C`).
 - **Multi-core `pthreads` work-stealing runtime:** [`runtime_par.c`](runtime_par.c) (`388` LOC, `-Wall -Wextra -Werror` clean) + `--par` CLI flag (`test_par.py`).
 
 ---
 
-## Verified Proven-30 Metrics
+## Verified Proven-31 Metrics
 
 ### Self-Host Compile Time & Peak RSS (`selfhost/bend5k/bend5k.manifest`)
 
 | Mode | Compile Time | Peak RSS | Notes |
 | :--- | ---: | ---: | :--- |
-| `--check-only` | **2.93 s** | **52.1 MiB** | 1-pass check of all 10 modules |
-| `-O2` | **9.34 s** | **215.4 MiB** | Full optimizing native `.o` (`s2.o == s3.o`) |
-| Upstream `bend2 --check-only` | **44.9 s** | — | `ALL PROOFS CHECK` on full assembled compiler |
+| `--check-only` | **3.37 s** | **49.9 MiB** | 1-pass check of all 10 modules |
+| `-O2` | **10.03 s** | **221.4 MiB** | Full optimizing native `.o` (`s2.o == s3.o`) |
+| Single-file `-O2 --base-cache` (`hello`) | **0.11 s** | — | **`19.5x` faster** than uncached, `.o` **`-94.3%`** (`19.0 KB`) |
+| Upstream `bend2 --check-only` | **44.7 s** | — | `ALL PROOFS CHECK` on full assembled compiler |
 
 ### Soundness & Conformance Gates
 
 - **Upstream `bend2` typecheck:** `ALL PROOFS CHECK` (`0` `@unsafe`, `0`-line diff in `bend2/`)
 - **Upstream `tests/**` `--check-only` & exec:** **`1,213 / 1,213` (`100.0%`)** positive non-foreign + **`548 / 548` (`100.0%`, `0` FA)** negative check-only + **`100%`** closed-main runnable `tests/**` at `-O0` & `-O2`
 - **4-way differential C fuzzer (`c2bend_miner_w27`):** **`520 / 520` (`100.0%`)** bit-identical (`gcc -O2 == gcc -O3-nat == bend5k -O0 == bend5k -O2`)
-- **Conformance suite:** **`200 / 200`** PASS (`0` invalid `.o`, `6.51 ms` median check)
+- **Conformance suite:** **`200 / 200`** PASS (`0` invalid `.o`, `6.56 ms` median check)
 - **Oracle Audit Group A:** **`185 / 185`** PASS (`22/22` metamorphic)
 - **Soundness regression suite (`reg_w22_sound`):** **`32 / 32`** PASS
-- **Qualification suite (`run_qual_b5k`):** **`64 / 64`** at `-O0` + **`64 / 64`** at `-O2`
+- **Qualification suite (`run_qual_b5k`):** **`64 / 64`** at `-O0` + **`64 / 64`** at `-O2` (also **`64/64` O0+O2** zero-C static via `rt_x64.bend --zero-c` + `ld_x64.bend`)
 - **Optimizer law & codegen-matrix gate (`law_gate`):** **`22 / 22`** strict PASS + **`13 / 13`** `[GEN-MATRIX]` GREEN
 
 ### Runtime Performance (vs GCC on x86-64)
 
 - **7-family runtime benchmark suite:** **`0.91x`** of C `-O2` (geometric mean; faster than GCC `-O2`)
-- **20 strictly sealed external C programs (`external_c_oracle_w24`):** **`2.17x`** of C `-O2` (**`p50 = 1.96x`**) / **`2.57x`** of C `-O3 -march=native` (**`p50 = 2.49x`**) — down from `2.86x` (P23) -> `2.59x` (P24) -> `2.41x` (P26) -> `2.20x` (P28) -> `2.17x` (P30) (`s2_polybench_gemm` `1.15x` O2 / `3.66x` O3, `s2_polybench_bicg` `1.00x` O2/O3, `s4_clbg_binary_trees` `1.07x` O2)
-- **20 disjoint external C training programs (`external_c_train_w25`):** **`1.55x`** of C `-O2` (**`p50 = 1.58x`**) / **`1.90x`** of C `-O3 -march=native` (**`p50 = 1.67x`**) (`2mm` `0.41x` O2, `trmm` `0.65x` O2 & O3, `mvt` `0.76x` O2, `md5` `0.97x` O2, `arcfour` `0.99x` O2)
+- **20 strictly sealed external C programs (`external_c_oracle_w24`):** **`2.10x`** of C `-O2` (**`p50 = 1.98x`**) / **`2.52x`** of C `-O3 -march=native` (**`p50 = 2.42x`**) — down monotonically from `2.86x` (P23) -> `2.59x` (P24) -> `2.41x` (P26) -> `2.20x` (P28) -> `2.16x` (P29) -> **`2.10x` (P31)** (`s2_polybench_bicg` **`0.87x`** O2/O3, `s1_embench_crc32` **`0.98x`** O2, `s4_clbg_binary_trees` `1.10x` O2/O3)
+- **20 disjoint external C training programs (`external_c_train_w25`):** **`1.44x`** of C `-O2` (**`p50 = 1.46x`**) / **`1.77x`** of C `-O3 -march=native` (**`p50 = 1.57x`**) (`2mm` **`0.29x`** O2, `trmm` **`0.35x`** O2 / **`0.46x`** O3, `mvt` `0.75x` O2, `md5` `0.83x` O2, `arcfour` **`0.95x`** O2 / **`0.98x`** O3)
 
 ---
 

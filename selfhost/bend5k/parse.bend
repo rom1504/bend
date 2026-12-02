@@ -228,7 +228,7 @@ def pbb(toks: List<&2,Tok>,done: Bool,hit: Bool,+target: U32,+d: U32) -> Bool:
     case Con{Tok{TkSym{+c},_},t} False{}:
       +z = U32.is_zero(d)
       +eq = Bool.and(z,U32.is_eq(c,target))
-      pbb(t,Bool.or(eq,Bool.and(z,pba(c))),eq,target,laj(c,d))
+      pbb(t,Bool.or(eq,Bool.and(z,pba(c))),eq,target,lxaj(c,d))
     case Con{_,t} False{}: pbb(t,False{},False{},target,d)
 def pbc(toks: List<&2,Tok>,target: U32) -> Bool:
   match toks:
@@ -296,7 +296,7 @@ def pbg(toks: List<&2,Tok>,done: Bool,hit: Bool,+d: U32,+pd: U32) -> Bool:
       +is2 = Bool.and(z,U32.is_eq(d,2))
       ok = Bool.pick(Bool,is2,pbf(t),Bool.and(is1,pbf(Con{Tok{TkSym{62},l},t})))
       pbg(t,Bool.or(is1,is2),ok,Bool.pick(U32,z,U32.sub(d,2),d),pd)
-    case Con{Tok{TkSym{c},_},t} False{}: pbg(t,False{},False{},d,laj(c,pd))
+    case Con{Tok{TkSym{c},_},t} False{}: pbg(t,False{},False{},d,lxaj(c,pd))
     case Con{_,t} False{}: pbg(t,False{},False{},d,pd)
 def pbh(c: U32) -> U32:
   match c:
@@ -405,7 +405,7 @@ def pbq_nl(st: PState,ks: List<&2,PKont>) -> PStep:
     case other: SApply{VExpr{EHole{}},pab(other,"expected nat literal"),ks}
 def pbq_up(st: PState) -> Bool:
   match st:
-    case PState{Con{Tok{TkIdent{id},_},_},syms,_,_}: laa(laf(symtab_name(syms,id)),65,90)
+    case PState{Con{Tok{TkIdent{id},_},_},syms,_,_}: lxaa(lxaf(symtab_name(syms,id)),65,90)
     case _: False{}
 def pbq(+st: PState,+ks: List<&2,PKont>,k: TokKind) -> PStep:
   match k:
@@ -948,4 +948,4 @@ def pch(lr: LexRes) -> ParseRes:
       pcg(U32.to_nat(4096),SEval{GTop{PBook{Nil{},Nil{},Nil{}}},PState{toks,syms1,0,""},Nil{}})
     case LexRes{_,syms1,lerr}: ParseRes{False{},lerr,Book{Nil{},Nil{},Nil{},syms1}}
 def b5k_parse(src: String,syms: SymTab) -> ParseRes:
-  pch(lbb(U32.to_nat(4096),LNext{src,True{},True{},Con{0,Nil{}},0,1,Nil{},syms}))
+  pch(lxbb(U32.to_nat(4096),LNext{src,True{},True{},Con{0,Nil{}},0,1,Nil{},syms}))

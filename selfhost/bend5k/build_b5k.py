@@ -32,7 +32,7 @@ def load_manifest(manifest: Path = MANIFEST_FILE) -> list[str]:
 
 
 MODULES = load_manifest()
-MAX_BYTES = 1_320_000
+MAX_BYTES = 1_200_000
 
 LOCKED_BUN = ROOT / "research/agy/locked_bun.sh"
 N9_O2 = ROOT / "selfhost/build/agy/wave18-native-mod/n9_o2"

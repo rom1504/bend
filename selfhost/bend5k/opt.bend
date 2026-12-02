@@ -1727,13 +1727,14 @@ def zh(+aaw: U32Map,+ar: U32,+ab3: Bool,+pd: U32Map,op: IrOp) -> U32:
   match op:
     case IBin{+d,+bop,a,b}:
       Bool.pick(U32,Bool.and(U32.is_ne(bop,3),Bool.and(U32.is_ne(bop,4),Bool.and(U32.is_ge(d,ar),
-        Bool.and(U32.is_eq(um_get(aaw,d),1),Bool.and(ai(aaw,ar,a),ai(aaw,ar,b)))))),
+        Bool.and(U32.is_eq(um_get(aaw,d),1),Bool.and(U32.is_zero(um_get(pd,a)),U32.is_zero(um_get(pd,b))))))),
         U32.or(U32.shln(U32.add(d,1),3n),Bool.pick(U32,U32.is_eq(bop,2),4,1)),0)
     case IUn{+d,_,s}:
-      Bool.pick(U32,Bool.and(U32.is_ge(d,ar),Bool.and(U32.is_eq(um_get(aaw,d),1),ai(aaw,ar,s))),
+      Bool.pick(U32,Bool.and(U32.is_ge(d,ar),Bool.and(U32.is_eq(um_get(aaw,d),1),U32.is_zero(um_get(pd,s)))),
         U32.or(U32.shln(U32.add(d,1),3n),1),0)
     case ICmp{+d,_,a,b}:
-      Bool.pick(U32,Bool.and(U32.is_ge(d,ar),Bool.and(U32.is_eq(um_get(aaw,d),1),Bool.and(ai(aaw,ar,a),ai(aaw,ar,b)))),
+      Bool.pick(U32,Bool.and(U32.is_ge(d,ar),Bool.and(U32.is_eq(um_get(aaw,d),1),
+        Bool.and(U32.is_zero(um_get(pd,a)),U32.is_zero(um_get(pd,b))))),
         U32.or(U32.shln(U32.add(d,1),3n),1),0)
     case IConst{+d,_}:
       Bool.pick(U32,Bool.and(U32.is_ge(d,ar),U32.is_eq(um_get(aaw,d),1)),U32.or(U32.shln(U32.add(d,1),3n),1),0)
@@ -2749,7 +2750,7 @@ def n5(+aaw: U32Map,+uses: U32Map,+ar: U32,+preds: U32Map,+bmap: RaVec<Maybe<&2,
       r1 = low_if(CE,Bool.or(okt,okf),_ => (+ut0 = Bool.pick(U32Map,okt,qn(ak(bmap,tb)),UM0{});
           +uf0 = Bool.pick(U32Map,okf,qn(ak(bmap,fb)),UM0{});
           aaj(CE,j6(aaw,uses,ar,okt,okf,b5k_list_rev(IrOp,ops),True{},UM0{},CX{ut0,uf0,Nil{},Nil{},Nil{},0,0}),
-            keep => st => sf => ct => cf => yo(U32.is_ge(ct,4),U32.is_ge(cf,4),id,ops,c,tb,fb,
+            keep => st => sf => ct => cf => yo(U32.is_ge(ct,1),U32.is_ge(cf,1),id,ops,c,tb,fb,
               aaw,uses,ar,ut0,uf0,keep,st,sf,acc,abb))),_ => CE{Con{IrBlock{id,ops,TBr{c,tb,fb}},acc},abb})
       n5(aaw,uses,ar,preds,bmap,t,r1)
     case Con{b,t} CE{acc,abb}: n5(aaw,uses,ar,preds,bmap,t,CE{Con{b,acc},abb})
@@ -3854,7 +3855,8 @@ def opt_map_fn_step(k: B8,f: IrFn) -> IrFn:
             m9(ar,bq(blks),gh,gv,opt_index_blks(blks,RVEmpty{}),blks,blks,False{},
               Nil{}),blks1 => chg => low_if(List<&2,IrBlock>,chg,_ => j5(qr(2n,d4(blks1))),_ => blks)));
         +b1 = uq(ar,uq(ar,b0));
-        +b2 = uj(l9(bq(b1),b1,CE{Nil{},RVEmpty{}}));
+        +b2a = uj(l9(bq(b1),b1,CE{Nil{},RVEmpty{}}));
+        +b2 = uj(n5(ay(b2a,UM0{}),dd(b2a,UM0{}),ar,bq(b2a),opt_index_blks(b2a,RVEmpty{}),b2a,CE{Nil{},RVEmpty{}}));
         g4(fid,nm,ar,esc,eff,is_m,o7(f8(True{},UM0{},UM0{},fid,ar,b2),
           bq(b2),opt_index_blks(b2,RVEmpty{}),b2,B9{Nil{},nr}))))
       f3 = opt_un_fn(IrFn,f2,fid => nm => ar => nr => esc => eff => is_m => +blks =>

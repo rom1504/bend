@@ -10,18 +10,32 @@ Start with a task directory containing a frozen contract, an independent referen
 
 | Proposed command | Evidence it produces |
 |---|---|
+| `execbench compose TASK MANIFEST` | Selects the implementation for each callable piece, checks declared interface requirements, and invokes the target linker. Records the selected objects, resolved entry points, and final artifact hash so another run can reproduce the composition. |
 | `execbench check TASK CANDIDATE` | Compares outputs and observed memory effects with the reference on fixed and generated inputs. Saves a reproducible counterexample when it finds one. A pass records finite test coverage. |
 | `execbench compare TASK BASELINE CANDIDATE` | Runs the check first. Substitutes each implementation into the same caller and measures both the routine and the full workload. Records linked artifact hashes, toolchain, hardware, inputs, run order, and timing samples. |
+| `execbench analyze TASK COMPOSITION` | Uses the linked code, profile, and comparison results to report costs for each routine, work at the boundaries between routines, and measured effects on the caller. Labels modeled costs and hypotheses separately from observations. |
 | `execbench verify TASK CANDIDATE` | Invokes an existing proof checker on a pinned specification and machine semantics. Records the theorem, assumptions, and how its instruction bytes are matched to the code loaded at the entry point, including relocations where applicable. A candidate earns verified status only for the recorded claim. |
 
 Build the comparison command and its correctness check first. Use existing assemblers, disassemblers, profilers, and proof checkers. Hardware modeling can begin as a recipe for a profiled loop. Keep predictions separate from measured runtime. If the workbench grows into a project of its own, ExecLib can host it and Bend can remain a client.
+
+## Composing and analyzing assembly routines
+
+Start with ordinary callable functions and a small manifest. For each piece, record its calling convention, inputs and outputs, registers it may overwrite, memory it may read or write, and observable effects. Mark each claim as author-declared, tested on specified cases, or proved under stated assumptions. At each call, check that the caller can supply the callee's requirements. For example, a SIMD scanner that requires 15 readable padding bytes is ineligible for a caller that promises exactly `n` readable bytes. Matching symbols and signatures alone would miss this incompatibility. Delegate symbol resolution and relocations to the existing linker. [LLVM linker](https://lld.llvm.org/)
+
+| Scope of analysis | Question to answer |
+|---|---|
+| Routine | Which registers and memory does the hot path use? How does the measured cost change with input length, alignment, or an early match? |
+| Boundary | Which costs arise between the two routines? Look for saved registers, intermediate buffers, repeated checks, or a second traversal of the same input. Test the suspected cost by changing one boundary while keeping the caller and workload fixed. |
+| Whole caller | Does replacing one routine or fusing several improve the tokenizer? Report paired timings by input class alongside isolated routine timings. A disagreement between their rankings is a result worth preserving. |
+
+Use the scan-and-hash case below for the first boundary report. A fused implementation can satisfy the outer contract directly. Internal call boundaries are useful for measurement and reasoning even when the winning executable eliminates them.
 
 ## First experiment: scan and hash a token
 
 Given a readable byte slice and a delimiter, return the offset of its first occurrence, or the slice length if absent. Also return a specified 32-bit hash of the preceding bytes, excluding the delimiter. Freeze the hash seed and update rule before comparing candidates. The input is read-only and the contract permits zero-length slices.
 
 1. Establish a two-pass reference which finds the delimiter and then hashes the prefix. Compare a scalar scanner and a SIMD scanner in the same tokenizer. Include empty inputs, missing delimiters, first and last matches, repeated delimiters, and buffers ending at a page boundary.
-2. Admit a fused implementation under the same contract. Measure short and long tokens separately and record input distributions. A faster isolated scanner may have little impact if the second traversal dominates the caller.
+2. Compare scalar scan + scalar hash, SIMD scan + the same scalar hash, SIMD scan + unrolled hash, and a fused scan-and-hash. Hold the tokenizer and inputs fixed. For each configuration, record whole-tokenizer time next to timings for its callable pieces, split by token length and delimiter position. Check whether a second traversal disappeared and whether the fastest isolated scanner also wins inside the tokenizer.
 3. Prove one implementation and use a deliberately incorrect candidate to exercise the verification workflow. For example, hashing the delimiter must give a different result on a suitable witness. A code hash identifies the candidate; the proof supplies the semantic argument.
 4. Freeze a different scan-and-reduce task. Give matched runs the same tools and budget, with and without the first task's reusable prefix invariant. Compare time and compute to the next verified, competitive implementation, including the cost of discovering the invariant. This tests whether the library helps subsequent research.
 

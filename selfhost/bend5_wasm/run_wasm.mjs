@@ -57,19 +57,62 @@ function f32ToU32(val) {
   return u32View[0];
 }
 
+function f32Round(s) {
+  const d = Number(s);
+  if (Number.isNaN(d)) return NaN;
+  const a = Math.abs(d);
+  const f = Math.fround(a);
+  const g = 2 * a - Math.min(f, 2 ** 128);
+  if (g === f || Math.fround(g) !== g || g === Infinity) {
+    return Math.sign(d) * f;
+  }
+  let k = 0;
+  while ((a * 2 ** k) % 1 !== 0) k += 1;
+  const m = /(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i.exec(s);
+  if (!m) return Math.sign(d) * f;
+  const [, i, r, e] = m;
+  const n = Number(e ?? 0) - r.length;
+  const x = BigInt(i + r) * 2n ** BigInt(k) * 10n ** BigInt(Math.max(n, 0));
+  const y = BigInt(a * 2 ** k) * 10n ** BigInt(Math.max(-n, 0));
+  return Math.sign(d) * (x === y || (x > y) !== (g > f) ? f : g);
+}
+
+const F32_READ_RE = /^[\t\n\v\f\r ]*[+-]?((\d+(?:\.\d*)?|\.\d+)(e[+-]?\d+)?|inf(inity)?|nan)$/i;
+
 function formatF32(f, forceDot = false) {
-  if (Number.isNaN(f)) return "NaN";
+  if (Number.isNaN(f)) return "nan";
   if (!Number.isFinite(f)) return f < 0 ? "-inf" : "inf";
   if (Object.is(f, -0)) return forceDot ? "-0.0" : "-0";
   if (f === 0) return forceDot ? "0.0" : "0";
-  let s = Number(f.toPrecision(6)).toString();
+  let s = "nan";
+  for (let p = 1; p <= 9 && f32Round(s) !== f; p += 1) {
+    s = String(Number(f.toExponential(p - 1)));
+  }
+  s = s.replace("Infinity", "inf");
   if (forceDot && !s.includes(".") && !s.includes("e") && !s.includes("E")) s += ".0";
   return s;
 }
 
-function readBendString(val) {
+const POSIX_ERR_MSG = {
+  ENOENT: "No such file or directory",
+  EACCES: "Permission denied",
+  EEXIST: "File exists",
+  EISDIR: "Is a directory",
+  ENOTDIR: "Not a directory",
+  EINVAL: "Invalid argument",
+  EBADF: "Bad file descriptor",
+  EPERM: "Operation not permitted",
+  EMFILE: "Too many open files",
+  ENOSPC: "No space left on device",
+};
+
+function posixErrMsg(e) {
+  return (e && e.code && POSIX_ERR_MSG[e.code]) || (e && e.message) || String(e);
+}
+
+function readBendCodePoints(val) {
   const u64 = memU64();
-  const chars = [];
+  const cps = [];
   let cur = val;
   for (let steps = 0; steps < 50_000_000; steps++) {
     const tag = Number((cur >> 56n) & 0x7fn);
@@ -77,9 +120,19 @@ function readBendString(val) {
     if (tag === 1 && cid === 0) break; // SNil
     if (tag !== 2 || cid !== 1) break; // not SCon
     const ptr = Number(cur & 0xffffffffn);
-    const ch = Number(u64[ptr] & 0xffffffffn);
-    chars.push(String.fromCodePoint(ch));
+    cps.push(Number(u64[ptr] & 0xffffffffn));
     cur = u64[ptr + 1];
+  }
+  return cps;
+}
+
+function readBendString(val) {
+  const cps = readBendCodePoints(val);
+  const chars = [];
+  for (let i = 0; i < cps.length; i++) {
+    const ch = cps[i];
+    if ((ch >= 0xd800 && ch <= 0xdfff) || ch > 0x10ffff) chars.push("\uFFFD");
+    else chars.push(String.fromCodePoint(ch));
   }
   return chars.join("");
 }
@@ -183,12 +236,35 @@ function showVal(val, desc, names, idx) {
   if (kind === 2) return `${val}n`;
   if (kind === 3) return `'${escapeChar(Number(val & 0xffffffffn), 39)}'`;
   if (kind === 4) {
-    const s = readBendString(val);
+    const cps = readBendCodePoints(val);
     let out = '"';
-    for (const ch of s) out += escapeChar(ch.codePointAt(0), 34);
+    for (let i = 0; i < cps.length; i++) out += escapeChar(cps[i], 34);
     return out + '"';
   }
-  if (kind === 5) return "=={}";
+  if (kind === 5) return "{==}";
+  if (kind === 6) {
+    const u64 = memU64();
+    const elemDesc = desc[idx + 1];
+    const tag = Number((val >> 56n) & 0x7fn);
+    const items = [];
+    if (tag === 6) {
+      const d = Number((val >> 40n) & 31n);
+      const len = 1 << d;
+      const ptr = Number(val & 0xffffffffn);
+      for (let i = 0; i < len; i++) items.push(showVal(u64[ptr + i], desc, names, elemDesc));
+    } else {
+      let curVal = val;
+      for (let steps = 0; steps < 10_000_000; steps++) {
+        const c = Number((curVal >> 40n) & 0xffffn);
+        if (c === 4) break;
+        if (c !== 5) break;
+        const p = Number(curVal & 0xffffffffn);
+        items.push(showVal(u64[p], desc, names, elemDesc));
+        curVal = u64[p + 1];
+      }
+    }
+    return `[${items.join(", ")}]`;
+  }
   if (kind === 7) {
     const u64 = memU64();
     // Pretty-print List<T> as [a, b, c]
@@ -265,7 +341,8 @@ const env = {
     process.stdout.write(showVal(val, desc, names, 0) + "\n");
   },
   fail(code) {
-    process.stderr.write(`bend5_wasm runtime fail: ${code}\n`);
+    if (code === 7) process.stderr.write("bend: a Nat past the largest immediate 2^48-1\n");
+    else process.stderr.write(`bend5_wasm runtime fail: ${code}\n`);
     throw new ExitSignal(1);
   },
   exit(code) {
@@ -286,7 +363,7 @@ const env = {
       case 147: return Math.fround(Math.sinh(a));
       case 148: return Math.fround(Math.cosh(a));
       case 149: return Math.fround(Math.tanh(a));
-      case 154: return Math.fround(Math.pow(a, b));
+      case 154: return a === 1 || b === 0 || (a === -1 && !Number.isFinite(b) && !Number.isNaN(b)) ? 1 : Math.fround(Math.pow(a, b));
       case 155: return Math.fround(Math.atan2(a, b));
       case 156: return Math.fround(a % b);
       default: return 0;
@@ -296,13 +373,13 @@ const env = {
     return allocBendString(formatF32(a));
   },
   f32_read(strVal) {
-    const s = readBendString(strVal).trim();
-    const v = Number(s);
-    if (s.length === 0 || Number.isNaN(v)) {
+    const s = readBendString(strVal);
+    if (!F32_READ_RE.test(s)) {
       return 0x0100080000000000n; // None{} (cid=8)
     }
+    const v = f32Round(s.replace(/inf\w*/i, "Infinity"));
     const ptr = rtAlloc(1);
-    memU64()[ptr] = BigInt(f32ToU32(Math.fround(v)));
+    memU64()[ptr] = BigInt(f32ToU32(v));
     return 0x0200090000000000n | BigInt(ptr >>> 0); // Some{v} (cid=9)
   },
   io_now() {
@@ -330,7 +407,7 @@ const env = {
       openFiles.set(id, fd);
       return allocDone(BigInt(id));
     } catch (e) {
-      return allocFail(e.errno ? Math.abs(e.errno) : 1, e.message || String(e));
+      return allocFail(e.errno ? Math.abs(e.errno) : 1, posixErrMsg(e));
     }
   },
   file_read(fVal, nVal) {

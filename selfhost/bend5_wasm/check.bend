@@ -283,13 +283,18 @@ def chk_map_go(~A: Data, ~B: Data, ~C: Data, ~f: C -> A -> B, +c: C, xs: List<&2
     case Con{+h, t}: chk_map_go(~A, ~B, ~C, ~f, c, t, Con{f(c, h), acc})
 def chk_map(~A: Data, ~B: Data, ~C: Data, ~f: C -> A -> B, +c: C, xs: List<&2, A>) -> List<&2, B>:
   chk_map_go(~A, ~B, ~C, ~f, c, xs, Nil{})
+def chk_map2_go(
+  ~A: Data, ~B: Data, ~C1: Data, ~C2: Data, ~f: C1 -> C2 -> A -> B,
+  +c1: C1, +c2: C2, xs: List<&2, A>, acc: List<&2, B>
+) -> List<&2, B>:
+  match xs:
+    case Nil{}: b5k_list_rev(B, acc)
+    case Con{+h, t}: chk_map2_go(~A, ~B, ~C1, ~C2, ~f, c1, c2, t, Con{f(c1, c2, h), acc})
 def chk_map2(
   ~A: Data, ~B: Data, ~C1: Data, ~C2: Data, ~f: C1 -> C2 -> A -> B,
   +c1: C1, +c2: C2, xs: List<&2, A>
 ) -> List<&2, B>:
-  match xs:
-    case Nil{}: Nil{}
-    case Con{+h, t}: Con{f(c1, c2, h), chk_map2(~A, ~B, ~C1, ~C2, ~f, c1, c2, t)}
+  chk_map2_go(~A, ~B, ~C1, ~C2, ~f, c1, c2, xs, Nil{})
 def chk_fold(~A: Data, ~S: Data, ~C: Data, ~f: C -> A -> S -> S, +c: C, xs: List<&2, A>, +st: S) -> S:
   match xs:
     case Nil{}: st

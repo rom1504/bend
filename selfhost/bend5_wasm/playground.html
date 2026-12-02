@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bend5 WebAssembly Playground — Self-Hosting Wasm Compiler</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3;
+    --muted: #8b949e; --accent: #58a6ff; --ok: #3fb950; --err: #f85149; --simd: #d2a8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header .sub { font-size: 12px; color: var(--muted); }
+  .toolbar {
+    padding: 10px 20px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap;
+    align-items: center; gap: 10px; background: #11161d;
+  }
+  select, button, label.btn {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  button.primary { background: #238636; border-color: #2ea043; font-weight: 600; }
+  button.primary:hover { background: #2ea043; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .pill { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .pill.ok { color: var(--ok); border-color: #238636; }
+  .pill.err { color: var(--err); border-color: #da3633; }
+  .pill.simd { color: var(--simd); border-color: #8957e5; }
+  main { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: 1px; background: var(--border); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--bg); display: flex; flex-direction: column; min-height: 460px; }
+  .pane-hdr {
+    padding: 8px 14px; font-size: 12px; color: var(--muted); background: var(--panel);
+    border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;
+  }
+  textarea {
+    flex: 1; width: 100%; border: 0; outline: 0; resize: none; padding: 14px;
+    background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px; line-height: 1.5; tab-size: 2;
+  }
+  pre {
+    flex: 1; margin: 0; padding: 14px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45;
+  }
+  .stats {
+    padding: 10px 14px; border-top: 1px solid var(--border); background: var(--panel);
+    display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted);
+  }
+  .stats strong { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Bend5 WebAssembly Playground</h1>
+    <div class="sub">Pure-Bend self-hosting compiler (<code>bend5_wasm.wasm</code>) running 100% in-browser with Wasm SIMD128</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="compilerStatus" class="pill">Loading bend5_wasm.wasm...</span>
+    <label class="btn" title="Load a local bend5_wasm.wasm file">
+      Load .wasm<input id="wasmFileInput" type="file" accept=".wasm" style="display:none">
+    </label>
+  </div>
+</header>
+
+<div class="toolbar">
+  <label style="font-size:13px;color:var(--muted);">Example:</label>
+  <select id="exampleSelect"></select>
+  <select id="optSelect" title="Optimization level">
+    <option value="-O2" selected>-O2 (Optimize + SIMD128)</option>
+    <option value="-O0">-O0 (Fast compile)</option>
+  </select>
+  <button id="runBtn" class="primary" disabled>Compile &amp; Run in WebAssembly</button>
+  <button id="dlBtn" disabled>Download .wasm</button>
+  <span id="validBadge" class="pill" style="display:none"></span>
+  <span id="simdBadge" class="pill simd" style="display:none">SIMD128 f32x4</span>
+</div>
+
+<main>
+  <section>
+    <div class="pane-hdr"><span>Bend Source (<code>/main.bend</code>)</span><span id="lineCount"></span></div>
+    <textarea id="editor" spellcheck="false"></textarea>
+  </section>
+  <section>
+    <div class="pane-hdr"><span>Output</span><span id="exitBadge"></span></div>
+    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser and execute it live.</pre>
+    <div class="stats">
+      <span>Compile: <strong id="statCompile">—</strong></span>
+      <span>Run: <strong id="statRun">—</strong></span>
+      <span>Wasm size: <strong id="statSize">—</strong></span>
+      <span>Peak mem: <strong id="statMem">—</strong></span>
+    </div>
+  </section>
+</main>
+
+<script id="bend5-runtime-core">
+// --- Preset Bend Examples ---
+const BEND5_EXAMPLES = {
+  "Hello World": `import Base
+def main() -> IO(Unit):
+  +msg = "Hello from Bend5 WebAssembly!"
+  IO.print(msg ++ " (len=" ++ Nat.show(String.length(msg)) ++ ")")
+`,
+  "Fibonacci": `import Base
+def fib(n: Nat, a: U32, +b: U32) -> U32:
+  match n:
+    case 0n: a
+    case 1n+p: fib(p, b, U32.add(a, b))
+
+def main() -> IO(Unit):
+  IO.print("fib(35) = " ++ U32.show(fib(35n, 0, 1)))
+`,
+  "Queens": `import Base
+def queens_go(fuel: Nat, +row: U32, +all: U32, +cols: U32, +d1: U32, +d2: U32, +avail: U32, +acc: U32) -> U32:
+  match fuel row avail:
+    case 0n _ _: acc
+    case _ 0 _: 1
+    case _ _ 0: acc
+    case 1n++f +r +a:
+      +bit = U32.and(a, U32.sub(0, a))
+      +nc = U32.or(cols, bit)
+      +nd1 = U32.shln(U32.or(d1, bit), 1n)
+      +nd2 = U32.shrn(U32.or(d2, bit), 1n)
+      +nav = U32.and(all, U32.not(U32.or(nc, U32.or(nd1, nd2))))
+      sub = queens_go(f, U32.sub(r, 1), all, nc, nd1, nd2, nav, 0)
+      queens_go(f, r, all, cols, d1, d2, U32.xor(a, bit), U32.add(acc, sub))
+
+def main() -> IO(Unit):
+  IO.print("8-Queens solutions = " ++ U32.show(queens_go(U32.to_nat(65536), 8, 255, 0, 0, 0, 255, 0)))
+`,
+  "N-Body": `import Base
+def prng(+x: U32) -> U32:
+  +b = U32.xor(x, U32.shln(x, 13n))
+  +d = U32.xor(b, U32.shrn(b, 17n))
+  U32.xor(d, U32.shln(d, 5n))
+
+def fl(n: U32, d: U32) -> F32:
+  F32.div(U32.to_f32(n), U32.to_f32(d))
+
+def loop3(s: Nat, +x0: F32, +y0: F32, +z0: F32, +x1: F32, +y1: F32, +z1: F32,
+          +x2: F32, +y2: F32, +z2: F32, +vx0: F32, +vy0: F32, +vz0: F32,
+          +vx1: F32, +vy1: F32, +vz1: F32, +vx2: F32, +vy2: F32, +vz2: F32,
+          +m0: F32, +m1: F32, +m2: F32) -> U32:
+  match s:
+    case 0n:
+      F32.to_u32(F32.mul(F32.add(F32.add(x0, x1), F32.add(x2, U32.to_f32(8))), U32.to_f32(1000)))
+    case 1n+p:
+      +ax = F32.sub(x1, x0)
+      +ay = F32.sub(y1, y0)
+      +az = F32.sub(z1, z0)
+      da = F32.add(F32.add(F32.mul(ax, ax), F32.add(F32.mul(ay, ay), F32.mul(az, az))), fl(5, 100))
+      +ia = F32.div(U32.to_f32(1), F32.sqrt(da))
+      +i3a = F32.mul(F32.mul(ia, ia), ia)
+      +qax = F32.mul(ax, i3a)
+      +qay = F32.mul(ay, i3a)
+      +qaz = F32.mul(az, i3a)
+      +bx = F32.sub(x2, x0)
+      +by = F32.sub(y2, y0)
+      +bz = F32.sub(z2, z0)
+      db = F32.add(F32.add(F32.mul(bx, bx), F32.add(F32.mul(by, by), F32.mul(bz, bz))), fl(5, 100))
+      +ib = F32.div(U32.to_f32(1), F32.sqrt(db))
+      +i3b = F32.mul(F32.mul(ib, ib), ib)
+      +qbx = F32.mul(bx, i3b)
+      +qby = F32.mul(by, i3b)
+      +qbz = F32.mul(bz, i3b)
+      +cx = F32.sub(x2, x1)
+      +cy = F32.sub(y2, y1)
+      +cz = F32.sub(z2, z1)
+      dc = F32.add(F32.add(F32.mul(cx, cx), F32.add(F32.mul(cy, cy), F32.mul(cz, cz))), fl(5, 100))
+      +ic = F32.div(U32.to_f32(1), F32.sqrt(dc))
+      +i3c = F32.mul(F32.mul(ic, ic), ic)
+      +qcx = F32.mul(cx, i3c)
+      +qcy = F32.mul(cy, i3c)
+      +qcz = F32.mul(cz, i3c)
+      +nvx0 = F32.add(vx0, F32.mul(F32.add(F32.mul(qax, m1), F32.mul(qbx, m2)), fl(1, 1000)))
+      +nvy0 = F32.add(vy0, F32.mul(F32.add(F32.mul(qay, m1), F32.mul(qby, m2)), fl(1, 1000)))
+      +nvz0 = F32.add(vz0, F32.mul(F32.add(F32.mul(qaz, m1), F32.mul(qbz, m2)), fl(1, 1000)))
+      +nvx1 = F32.add(vx1, F32.mul(F32.sub(F32.mul(qcx, m2), F32.mul(qax, m0)), fl(1, 1000)))
+      +nvy1 = F32.add(vy1, F32.mul(F32.sub(F32.mul(qcy, m2), F32.mul(qay, m0)), fl(1, 1000)))
+      +nvz1 = F32.add(vz1, F32.mul(F32.sub(F32.mul(qcz, m2), F32.mul(qaz, m0)), fl(1, 1000)))
+      +nvx2 = F32.sub(vx2, F32.mul(F32.add(F32.mul(qbx, m0), F32.mul(qcx, m1)), fl(1, 1000)))
+      +nvy2 = F32.sub(vy2, F32.mul(F32.add(F32.mul(qby, m0), F32.mul(qcy, m1)), fl(1, 1000)))
+      +nvz2 = F32.sub(vz2, F32.mul(F32.add(F32.mul(qbz, m0), F32.mul(qcz, m1)), fl(1, 1000)))
+      loop3(p,
+        F32.add(x0, F32.mul(nvx0, fl(1, 1000))), F32.add(y0, F32.mul(nvy0, fl(1, 1000))), F32.add(z0, F32.mul(nvz0, fl(1, 1000))),
+        F32.add(x1, F32.mul(nvx1, fl(1, 1000))), F32.add(y1, F32.mul(nvy1, fl(1, 1000))), F32.add(z1, F32.mul(nvz1, fl(1, 1000))),
+        F32.add(x2, F32.mul(nvx2, fl(1, 1000))), F32.add(y2, F32.mul(nvy2, fl(1, 1000))), F32.add(z2, F32.mul(nvz2, fl(1, 1000))),
+        nvx0, nvy0, nvz0, nvx1, nvy1, nvz1, nvx2, nvy2, nvz2, m0, m1, m2)
+
+def sim(+sd: U32, st: Nat) -> U32:
+  a1 = prng(U32.mul(U32.add(U32.mul(sd, 12), 1), 2654435761))
+  a2 = prng(U32.mul(U32.add(U32.mul(sd, 12), 2), 2654435761))
+  a3 = prng(U32.mul(U32.add(U32.mul(sd, 12), 3), 2654435761))
+  b1 = prng(U32.mul(U32.add(U32.mul(sd, 12), 5), 2654435761))
+  b2 = prng(U32.mul(U32.add(U32.mul(sd, 12), 6), 2654435761))
+  b3 = prng(U32.mul(U32.add(U32.mul(sd, 12), 7), 2654435761))
+  c1 = prng(U32.mul(U32.add(U32.mul(sd, 12), 9), 2654435761))
+  c2 = prng(U32.mul(U32.add(U32.mul(sd, 12), 10), 2654435761))
+  c3 = prng(U32.mul(U32.add(U32.mul(sd, 12), 11), 2654435761))
+  +x0 = F32.sub(F32.div(U32.to_f32(U32.and(a1, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  +y0 = F32.sub(F32.div(U32.to_f32(U32.and(a2, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  z0 = F32.sub(F32.div(U32.to_f32(U32.and(a3, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  +x1 = F32.sub(F32.div(U32.to_f32(U32.and(b1, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  +y1 = F32.sub(F32.div(U32.to_f32(U32.and(b2, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  z1 = F32.sub(F32.div(U32.to_f32(U32.and(b3, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  +x2 = F32.sub(F32.div(U32.to_f32(U32.and(c1, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  +y2 = F32.sub(F32.div(U32.to_f32(U32.and(c2, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  z2 = F32.sub(F32.div(U32.to_f32(U32.and(c3, 65535)), U32.to_f32(32768)), U32.to_f32(1))
+  loop3(st, x0, y0, z0, x1, y1, z1, x2, y2, z2,
+    F32.mul(y0, fl(1, 10)), F32.sub(0.0, F32.mul(x0, fl(1, 10))), 0.0,
+    F32.mul(y1, fl(1, 10)), F32.sub(0.0, F32.mul(x1, fl(1, 10))), 0.0,
+    F32.mul(y2, fl(1, 10)), F32.sub(0.0, F32.mul(x2, fl(1, 10))), 0.0, 1.0, 1.0, 1.0)
+
+def chunk(j: Nat, +st: Nat, acc: U32) -> U32:
+  match j:
+    case 0n: acc
+    case 1n++p: chunk(p, st, U32.add(acc, sim(U32.from_nat(p), st)))
+
+def main() -> IO(Unit):
+  IO.print("N-Body (16 systems x 300 steps, SIMD128) = " ++ U32.show(chunk(16n, 300n, 0)))
+`,
+  "Mandelbrot": `import Base
+def mand_iter(n: Nat, esc: Bool, +cr: F32, +ci: F32, +zr: F32, +zi: F32) -> U32:
+  match n esc:
+    case _ True{}: 0
+    case 0n False{}: 1
+    case 1n+p False{}:
+      +zr2 = F32.mul(zr, zr)
+      +zi2 = F32.mul(zi, zi)
+      mand_iter(p, F32.is_gt(F32.add(zr2, zi2), 4.0), cr, ci,
+        F32.add(F32.sub(zr2, zi2), cr), F32.add(F32.mul(F32.mul(2.0, zr), zi), ci))
+
+def mand_row(nx: Nat, +x: U32, +ci: F32, acc: String) -> String:
+  match nx:
+    case 0n: String.reverse(acc)
+    case 1n+p:
+      cr = F32.sub(F32.div(F32.mul(U32.to_f32(x), 3.0), 40.0), 2.1)
+      ch = Bool.pick(Char, U32.is_eq(mand_iter(32n, False{}, cr, ci, 0.0, 0.0), 1), '#', '.')
+      mand_row(p, U32.add(x, 1), ci, SCon{ch, acc})
+
+def mand_rows(ny: Nat, +y: U32) -> IO(Unit):
+  match ny:
+    case 0n: IO.pure(Unit, Unit{})
+    case 1n+p:
+      ci = F32.sub(F32.div(F32.mul(U32.to_f32(y), 2.4), 16.0), 1.2)
+      IO.bind(Unit, Unit, IO.print(mand_row(40n, 0, ci, "")), _ => mand_rows(p, U32.add(y, 1)))
+
+def main() -> IO(Unit):
+  mand_rows(16n, 0)
+`,
+};
+
+// --- Virtual-FS WebAssembly Host Runtime (Zero Dependencies, Browser & Bun Compatible) ---
+class Bend5ExitSignal {
+  constructor(code) { this.code = code; }
+}
+
+async function runBend5Wasm(wasmBytes, progArgs = [], vfs = new Map()) {
+  if (!WebAssembly.validate(wasmBytes)) {
+    throw new Error("WebAssembly.validate() returned false");
+  }
+  const enc = new TextEncoder();
+  const dec = new TextDecoder("utf-8");
+  const f32Buf = new ArrayBuffer(4);
+  const f32View = new Float32Array(f32Buf);
+  const u32View = new Uint32Array(f32Buf);
+  let memory = null;
+  let rtAlloc = null;
+  const stdoutChunks = [];
+  const stderrChunks = [];
+  const openFiles = new Map();
+  let nextFileId = 1;
+
+  const memU64 = () => new BigUint64Array(memory.buffer);
+  const u32ToF32 = (bits) => { u32View[0] = bits >>> 0; return f32View[0]; };
+  const f32ToU32 = (val) => { f32View[0] = val; return u32View[0]; };
+
+  function formatF32(f, forceDot = false) {
+    if (Number.isNaN(f)) return "NaN";
+    if (!Number.isFinite(f)) return f < 0 ? "-inf" : "inf";
+    if (Object.is(f, -0)) return forceDot ? "-0.0" : "-0";
+    if (f === 0) return forceDot ? "0.0" : "0";
+    let s = Number(f.toPrecision(6)).toString();
+    if (forceDot && !s.includes(".") && !s.includes("e") && !s.includes("E")) s += ".0";
+    return s;
+  }
+
+  function readBendString(val) {
+    const u64 = memU64();
+    const chars = [];
+    let cur = val;
+    for (let steps = 0; steps < 50_000_000; steps++) {
+      const tag = Number((cur >> 56n) & 0x7fn);
+      const cid = Number((cur >> 40n) & 0xffffn);
+      if (tag === 1 && cid === 0) break;
+      if (tag !== 2 || cid !== 1) break;
+      const ptr = Number(cur & 0xffffffffn);
+      chars.push(String.fromCodePoint(Number(u64[ptr] & 0xffffffffn)));
+      cur = u64[ptr + 1];
+    }
+    return chars.join("");
+  }
+
+  function readByteList(val) {
+    const u64 = memU64();
+    const out = [];
+    let cur = val;
+    for (let steps = 0; steps < 50_000_000; steps++) {
+      const tag = Number((cur >> 56n) & 0x7fn);
+      const cid = Number((cur >> 40n) & 0xffffn);
+      if (tag === 1 && cid === 4) break;
+      if (tag !== 2 || cid !== 5) break;
+      const ptr = Number(cur & 0xffffffffn);
+      out.push(Number(u64[ptr] & 0xffn));
+      cur = u64[ptr + 1];
+    }
+    return Uint8Array.from(out);
+  }
+
+  function allocBendString(str) {
+    let cur = 0x0100000000000000n;
+    const cps = Array.from(str, (c) => c.codePointAt(0));
+    let u64 = memU64();
+    for (let i = cps.length - 1; i >= 0; i--) {
+      const ptr = rtAlloc(2);
+      if (u64.buffer !== memory.buffer) u64 = memU64();
+      u64[ptr] = BigInt(cps[i]);
+      u64[ptr + 1] = cur;
+      cur = 0x0200010000000000n | BigInt(ptr >>> 0);
+    }
+    return cur;
+  }
+
+  function allocTuple(a, b) {
+    const ptr = rtAlloc(2);
+    const u64 = memU64();
+    u64[ptr] = a;
+    u64[ptr + 1] = b;
+    return 0x0200060000000000n | BigInt(ptr >>> 0);
+  }
+
+  function allocDone(v) {
+    const ptr = rtAlloc(1);
+    memU64()[ptr] = v;
+    return 0x02000b0000000000n | BigInt(ptr >>> 0);
+  }
+
+  function allocFail(errno, msg) {
+    const msgVal = allocBendString(String(msg));
+    const tup = allocTuple(BigInt(errno >>> 0), msgVal);
+    const ptr = rtAlloc(1);
+    memU64()[ptr] = tup;
+    return 0x02000a0000000000n | BigInt(ptr >>> 0);
+  }
+
+  function escapeChar(cp, quote) {
+    if (cp === 10) return "\\n";
+    if (cp === 9) return "\\t";
+    if (cp === 13) return "\\r";
+    if (cp === 0) return "\\0";
+    if (cp === 92 || cp === quote) return "\\" + String.fromCodePoint(cp);
+    if (cp < 32 || cp === 127 || (cp >= 0xd800 && cp <= 0xdfff) || cp > 0x10ffff) {
+      return `\\u{${cp.toString(16)}}`;
+    }
+    return String.fromCodePoint(cp);
+  }
+
+  function readNames(ptr, len) {
+    const view = new Uint8Array(memory.buffer, ptr, len);
+    const names = [];
+    let start = 0;
+    for (let i = 0; i < len; i++) {
+      if (view[i] === 0) { names.push(dec.decode(view.subarray(start, i))); start = i + 1; }
+    }
+    return names;
+  }
+
+  function isListDesc(desc, idx) {
+    return desc[idx] === 7 && desc[idx + 1] === 1 && desc[idx + 2] === 2
+      && desc[idx + 4] === 4 && desc[idx + 5] === 0 && desc[idx + 7] === 5 && desc[idx + 8] === 2;
+  }
+
+  function isTupleDesc(desc, idx) {
+    return desc[idx] === 7 && desc[idx + 1] === 1 && desc[idx + 2] === 1
+      && desc[idx + 4] === 6 && desc[idx + 5] === 2;
+  }
+
+  function showVal(val, desc, names, idx) {
+    const kind = desc[idx];
+    if (kind === 0) return String(val & 0xffffffffn);
+    if (kind === 1) return formatF32(u32ToF32(Number(val & 0xffffffffn)), true);
+    if (kind === 2) return `${val}n`;
+    if (kind === 3) return `'${escapeChar(Number(val & 0xffffffffn), 39)}'`;
+    if (kind === 4) {
+      let out = '"';
+      for (const ch of readBendString(val)) out += escapeChar(ch.codePointAt(0), 34);
+      return out + '"';
+    }
+    if (kind === 5) return "=={}";
+    if (kind === 7) {
+      const u64 = memU64();
+      if (isListDesc(desc, idx)) {
+        const elemDesc = desc[idx + 10], items = [];
+        let curVal = val;
+        for (let steps = 0; steps < 10_000_000; steps++) {
+          const c = Number((curVal >> 40n) & 0xffffn);
+          if (c === 4 || c !== 5) break;
+          const p = Number(curVal & 0xffffffffn);
+          items.push(showVal(u64[p], desc, names, elemDesc));
+          curVal = u64[p + 1];
+        }
+        return `[${items.join(", ")}]`;
+      }
+      if (isTupleDesc(desc, idx)) {
+        const parts = [];
+        let curVal = val, curIdx = idx;
+        while (isTupleDesc(desc, curIdx)) {
+          const p = Number(curVal & 0xffffffffn);
+          parts.push(showVal(u64[p], desc, names, desc[curIdx + 7]));
+          curVal = u64[p + 1];
+          curIdx = desc[curIdx + 9];
+        }
+        parts.push(showVal(curVal, desc, names, curIdx));
+        return `(${parts.join(", ")})`;
+      }
+      const isTagged = desc[idx + 1], nCtors = desc[idx + 2];
+      let cur = idx + 3;
+      const tag = Number((val >> 56n) & 0x7fn);
+      const cid = isTagged === 0 ? (val === 0n ? 18 : 14) : Number((val >> 40n) & 0xffffn);
+      const ptr = Number(val & 0xffffffffn);
+      for (let c = 0; c < nCtors; c++) {
+        const nameIdx = desc[cur], ctorCid = desc[cur + 1], arity = desc[cur + 2];
+        cur += 3;
+        if (ctorCid === cid) {
+          const cname = names[nameIdx] ?? `Ctor${cid}`;
+          if (arity === 0) return `${cname}{}`;
+          const parts = [];
+          for (let f = 0; f < arity; f++) {
+            const fval = tag === 1 ? (val & 0xffffffffn) : u64[ptr + desc[cur + f * 2]];
+            parts.push(showVal(fval, desc, names, desc[cur + f * 2 + 1]));
+          }
+          return `${cname}{${parts.join(", ")}}`;
+        }
+        cur += arity * 2;
+      }
+      return `<ctor:${cid}>`;
+    }
+    return String(val);
+  }
+
+  const env = {
+    print_str(val) { stdoutChunks.push(readBendString(val) + "\n"); },
+    print_err(val) { stderrChunks.push(readBendString(val) + "\n"); },
+    print_result(val, descPtr, descLen, namesPtr, namesLen) {
+      const desc = new Uint32Array(memory.buffer, descPtr, descLen);
+      const names = readNames(namesPtr, namesLen);
+      stdoutChunks.push(showVal(val, desc, names, 0) + "\n");
+    },
+    fail(code) { stderrChunks.push(`bend5_wasm runtime fail: ${code}\n`); throw new Bend5ExitSignal(1); },
+    exit(code) { throw new Bend5ExitSignal(code); },
+    f32_op(op, a, b) {
+      switch (op) {
+        case 137: return Math.fround(Math.exp(a));
+        case 138: return Math.fround(Math.log(a));
+        case 139: return Math.fround(Math.log2(a));
+        case 140: return Math.fround(Math.log10(a));
+        case 141: return Math.fround(Math.sin(a));
+        case 142: return Math.fround(Math.cos(a));
+        case 143: return Math.fround(Math.tan(a));
+        case 144: return Math.fround(Math.asin(a));
+        case 145: return Math.fround(Math.acos(a));
+        case 146: return Math.fround(Math.atan(a));
+        case 147: return Math.fround(Math.sinh(a));
+        case 148: return Math.fround(Math.cosh(a));
+        case 149: return Math.fround(Math.tanh(a));
+        case 154: return Math.fround(Math.pow(a, b));
+        case 155: return Math.fround(Math.atan2(a, b));
+        case 156: return Math.fround(a % b);
+        default: return 0;
+      }
+    },
+    f32_show(a) { return allocBendString(formatF32(a)); },
+    f32_read(strVal) {
+      const s = readBendString(strVal).trim();
+      const v = Number(s);
+      if (s.length === 0 || Number.isNaN(v)) return 0x0100080000000000n;
+      const ptr = rtAlloc(1);
+      memU64()[ptr] = BigInt(f32ToU32(Math.fround(v)));
+      return 0x0200090000000000n | BigInt(ptr >>> 0);
+    },
+    io_now() { return BigInt(Date.now()); },
+    io_args() {
+      let cur = 0x0100040000000000n;
+      for (let i = progArgs.length - 1; i >= 0; i--) {
+        const sv = allocBendString(progArgs[i]);
+        const ptr = rtAlloc(2);
+        const u64 = memU64();
+        u64[ptr] = sv;
+        u64[ptr + 1] = cur;
+        cur = 0x0200050000000000n | BigInt(ptr >>> 0);
+      }
+      return cur;
+    },
+    file_open(pathVal, modeVal) {
+      const path = readBendString(pathVal);
+      const mode = readBendString(modeVal);
+      if (mode.startsWith("r")) {
+        const data = vfs.get(path);
+        if (!data) return allocFail(2, `ENOENT: ${path}`);
+        const id = nextFileId++;
+        openFiles.set(id, { path, mode, data, pos: 0 });
+        return allocDone(BigInt(id));
+      }
+      const id = nextFileId++;
+      openFiles.set(id, { path, mode, chunks: [] });
+      vfs.set(path, new Uint8Array(0));
+      return allocDone(BigInt(id));
+    },
+    file_read(fVal, nVal) {
+      const f = openFiles.get(Number(fVal & 0xffffffffn));
+      if (!f || !f.data) return allocTuple(fVal, allocFail(9, "bad file handle"));
+      const n = Number(nVal & 0xffffffffn);
+      const slice = f.data.subarray(f.pos, Math.min(f.data.length, f.pos + n));
+      f.pos += slice.length;
+      return allocTuple(fVal, allocDone(allocBendString(dec.decode(slice))));
+    },
+    file_size(fVal) {
+      const f = openFiles.get(Number(fVal & 0xffffffffn));
+      if (!f || !f.data) return allocTuple(fVal, allocFail(9, "bad file handle"));
+      return allocTuple(fVal, allocDone(BigInt(f.data.length >>> 0)));
+    },
+    file_write(fVal, sVal) {
+      const f = openFiles.get(Number(fVal & 0xffffffffn));
+      if (!f || !f.chunks) return allocTuple(fVal, allocFail(9, "bad file handle"));
+      f.chunks.push(enc.encode(readBendString(sVal)));
+      return allocTuple(fVal, allocDone(0x0100070000000000n));
+    },
+    file_write_bytes(fVal, bsVal) {
+      const f = openFiles.get(Number(fVal & 0xffffffffn));
+      if (!f || !f.chunks) return allocTuple(fVal, allocFail(9, "bad file handle"));
+      f.chunks.push(readByteList(bsVal));
+      return allocTuple(fVal, allocDone(0x0100070000000000n));
+    },
+    file_close(fVal) {
+      const id = Number(fVal & 0xffffffffn);
+      const f = openFiles.get(id);
+      if (f) {
+        if (f.chunks) {
+          let total = 0;
+          for (const c of f.chunks) total += c.length;
+          const out = new Uint8Array(total);
+          let off = 0;
+          for (const c of f.chunks) { out.set(c, off); off += c.length; }
+          vfs.set(f.path, out);
+        }
+        openFiles.delete(id);
+      }
+      return 0x0100070000000000n;
+    },
+  };
+
+  const t0 = performance.now();
+  const { instance } = await WebAssembly.instantiate(wasmBytes, { env });
+  memory = instance.exports.memory;
+  rtAlloc = instance.exports.rt_alloc;
+  let exitCode = 0;
+  try {
+    instance.exports.main();
+  } catch (e) {
+    if (e instanceof Bend5ExitSignal) exitCode = e.code;
+    else throw e;
+  }
+  const elapsedMs = performance.now() - t0;
+  const peakMib = memory ? memory.buffer.byteLength / (1024 * 1024) : 0;
+  return { exitCode, stdout: stdoutChunks.join(""), stderr: stderrChunks.join(""), elapsedMs, peakMib };
+}
+
+function hasWasmSimd128(bytes) {
+  for (let i = 0; i < bytes.length - 2; i++) {
+    if (bytes[i] === 0xfd && bytes[i + 2] === 0x01 && bytes[i + 1] >= 0xe3 && bytes[i + 1] <= 0xe7) return true;
+  }
+  return false;
+}
+
+async function compileAndRunBend(compilerWasmBytes, sourceText, optFlag = "-O2") {
+  const vfs = new Map();
+  vfs.set("/main.bend", new TextEncoder().encode(sourceText));
+  const comp = await runBend5Wasm(
+    compilerWasmBytes,
+    ["bend5_wasm.wasm", optFlag, "/main.bend", "-o", "/out.wasm"],
+    vfs
+  );
+  if (comp.exitCode !== 0) {
+    return { ok: false, stage: "compile", compileMs: comp.elapsedMs, stdout: comp.stdout, stderr: comp.stderr };
+  }
+  const outWasm = vfs.get("/out.wasm");
+  if (!outWasm || outWasm.length === 0) {
+    return { ok: false, stage: "compile", compileMs: comp.elapsedMs, stdout: comp.stdout, stderr: "no /out.wasm emitted" };
+  }
+  const valid = WebAssembly.validate(outWasm);
+  if (!valid) {
+    return { ok: false, stage: "validate", compileMs: comp.elapsedMs, wasmBytes: outWasm, stderr: "WebAssembly.validate() failed" };
+  }
+  const run = await runBend5Wasm(outWasm, ["/out.wasm"], new Map());
+  return {
+    ok: run.exitCode === 0,
+    stage: "run",
+    exitCode: run.exitCode,
+    stdout: run.stdout,
+    stderr: run.stderr,
+    compileMs: comp.elapsedMs,
+    runMs: run.elapsedMs,
+    wasmBytes: outWasm,
+    valid,
+    simd128: hasWasmSimd128(outWasm),
+    peakMib: run.peakMib,
+  };
+}
+</script>
+
+<script>
+// --- Browser UI Controller ---
+if (typeof document !== "undefined") {
+  const editor = document.getElementById("editor");
+  const output = document.getElementById("output");
+  const exampleSelect = document.getElementById("exampleSelect");
+  const optSelect = document.getElementById("optSelect");
+  const runBtn = document.getElementById("runBtn");
+  const dlBtn = document.getElementById("dlBtn");
+  const statusEl = document.getElementById("compilerStatus");
+  const validBadge = document.getElementById("validBadge");
+  const simdBadge = document.getElementById("simdBadge");
+  const exitBadge = document.getElementById("exitBadge");
+  const lineCount = document.getElementById("lineCount");
+  const statCompile = document.getElementById("statCompile");
+  const statRun = document.getElementById("statRun");
+  const statSize = document.getElementById("statSize");
+  const statMem = document.getElementById("statMem");
+
+  let compilerBytes = null;
+  let lastWasm = null;
+
+  for (const name of Object.keys(BEND5_EXAMPLES)) {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name;
+    exampleSelect.appendChild(opt);
+  }
+  function updateLines() {
+    lineCount.textContent = `${editor.value.split("\n").length} lines`;
+  }
+  editor.value = BEND5_EXAMPLES["Hello World"];
+  updateLines();
+  editor.addEventListener("input", updateLines);
+  exampleSelect.addEventListener("change", () => {
+    editor.value = BEND5_EXAMPLES[exampleSelect.value];
+    updateLines();
+  });
+
+  function setCompilerReady(bytes, label) {
+    if (!WebAssembly.validate(bytes)) {
+      statusEl.textContent = "Invalid bend5_wasm.wasm";
+      statusEl.className = "pill err";
+      return;
+    }
+    compilerBytes = bytes;
+    statusEl.textContent = `${label} (${(bytes.length / 1024).toFixed(0)} KiB)`;
+    statusEl.className = "pill ok";
+    runBtn.disabled = false;
+  }
+
+  document.getElementById("wasmFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCompilerReady(new Uint8Array(await file.arrayBuffer()), file.name);
+  });
+
+  (async () => {
+    try {
+      const resp = await fetch("./bend5_wasm.wasm");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      setCompilerReady(new Uint8Array(await resp.arrayBuffer()), "bend5_wasm.wasm ready");
+    } catch {
+      statusEl.textContent = "Load bend5_wasm.wasm (or serve via HTTP)";
+      statusEl.className = "pill";
+    }
+  })();
+
+  runBtn.addEventListener("click", async () => {
+    if (!compilerBytes) return;
+    runBtn.disabled = true;
+    dlBtn.disabled = true;
+    validBadge.style.display = "none";
+    simdBadge.style.display = "none";
+    exitBadge.textContent = "Compiling...";
+    output.textContent = "Compiling Bend -> WebAssembly in-browser...";
+    await new Promise((r) => setTimeout(r, 10));
+    try {
+      const res = await compileAndRunBend(compilerBytes, editor.value, optSelect.value);
+      statCompile.textContent = `${res.compileMs.toFixed(1)} ms`;
+      if (!res.ok) {
+        output.textContent = `[${res.stage} error]\n${res.stderr || res.stdout}`;
+        exitBadge.textContent = `FAILED (${res.stage})`;
+        statRun.textContent = "—";
+        statSize.textContent = res.wasmBytes ? `${res.wasmBytes.length} B` : "—";
+      } else {
+        lastWasm = res.wasmBytes;
+        dlBtn.disabled = false;
+        output.textContent = res.stdout + (res.stderr ? `\n[stderr]\n${res.stderr}` : "");
+        exitBadge.textContent = `exit ${res.exitCode}`;
+        statRun.textContent = `${res.runMs.toFixed(2)} ms`;
+        statSize.textContent = `${res.wasmBytes.length.toLocaleString()} B (${(res.wasmBytes.length / 1024).toFixed(1)} KiB)`;
+        statMem.textContent = `${res.peakMib.toFixed(2)} MiB`;
+        validBadge.textContent = "WebAssembly.validate PASS";
+        validBadge.className = "pill ok";
+        validBadge.style.display = "inline-block";
+        if (res.simd128) simdBadge.style.display = "inline-block";
+      }
+    } catch (e) {
+      output.textContent = `Runtime exception: ${e.message || e}`;
+      exitBadge.textContent = "EXCEPTION";
+    } finally {
+      runBtn.disabled = false;
+    }
+  });
+
+  dlBtn.addEventListener("click", () => {
+    if (!lastWasm) return;
+    const blob = new Blob([lastWasm], { type: "application/wasm" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "program.wasm";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Memory-safe serialized wrapper for heavy native self-hosted compiler runs (`n2`).
-# Serializes heavy `n2` builds (~1.5 GiB) on `/tmp/agy_native_build.lock`.
+# Memory-safe serialized + RAM-capped wrapper for native self-hosted compiler runs.
+# Serializes heavy native builds on `/tmp/agy_native_build.lock` and caps virtual
+# memory (`ulimit -v`, default 2 GiB) + wall time (`timeout`, default 120s) so
+# runaway allocations fail fast with ENOMEM instead of triggering host OOM.
 set -euo pipefail
-exec flock /tmp/agy_native_build.lock "$@"
+VMEM_KB="${AGY_NATIVE_VMEM_KB:-2097152}"
+TIMEOUT_S="${AGY_NATIVE_TIMEOUT:-120}"
+ulimit -v "${VMEM_KB}"
+exec flock /tmp/agy_native_build.lock timeout "${TIMEOUT_S}" "$@"

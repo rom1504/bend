@@ -749,6 +749,25 @@ def wasm_emit_ops(+ctx: WasmFnCtx, ops: List<&2, IrOp>, b: ByteBuf) -> ByteBuf:
     case Nil{}: b
     case Con{op, t}: wasm_emit_ops(ctx, t, wasm_emit_op(ctx, op, b))
 
+def wasm_emit_last_ret(+ctx: WasmFnCtx, op: IrOp, +rv: U32, b: ByteBuf) -> ByteBuf:
+  WasmFnCtx{_, _, _, _, _, _, _, fn_map, _, _, _, _, _, _, _, _} = ctx
+  match op:
+    case ICallDirect{+dst, +fid, +args}:
+      w_if(U32.is_eq(dst, rv), b,
+        x => wi_op1(wasm_emit_lgets(ctx, args, x), 18, wasm_fn_idx(fn_map, fid)),
+        x => wi_u8(w_get_i64(ctx, rv, wasm_emit_op(ctx, ICallDirect{dst, fid, args}, x)), 15))
+    case IApply{+dst, +clo, +arg}:
+      w_if(U32.is_eq(dst, rv), b,
+        x => wi_op1(w_get_i64(ctx, arg, w_get_i64(ctx, clo, x)), 18, wasm_fn_idx(fn_map, 0)),
+        x => wi_u8(w_get_i64(ctx, rv, wasm_emit_op(ctx, IApply{dst, clo, arg}, x)), 15))
+    case other: wi_u8(w_get_i64(ctx, rv, wasm_emit_op(ctx, other, b)), 15)
+
+def wasm_emit_ops_ret(+ctx: WasmFnCtx, ops: List<&2, IrOp>, +rv: U32, b: ByteBuf) -> ByteBuf:
+  match ops:
+    case Nil{}: wi_u8(w_get_i64(ctx, rv, b), 15)
+    case Con{op, Nil{}}: wasm_emit_last_ret(ctx, op, rv, b)
+    case Con{op, t}: wasm_emit_ops_ret(ctx, t, rv, wasm_emit_op(ctx, op, b))
+
 # --- IrTerm Emission (Fallback br_table Dispatcher) ---
 
 def wasm_emit_sw_arms(+ctx: WasmFnCtx, arms: List<&2, IrSwitchArm>, +blk_map: RaVec<U32>, +pc: U32, +scrut: U32,
@@ -897,13 +916,19 @@ def wasm_emit_open_blks(n: Nat, b: ByteBuf) -> ByteBuf:
     case 0n: b
     case 1n+p: wasm_emit_open_blks(p, wi_block(b))
 
+def wasm_emit_sf_blk(+ctx: WasmFnCtx, +k: U32, +lh: U32, +in_loop: Bool, ops: List<&2, IrOp>, term: IrTerm,
+  b: ByteBuf) -> ByteBuf:
+  match term:
+    case TRet{rv}: wasm_emit_ops_ret(ctx, ops, rv, b)
+    case other: wasm_emit_sf_term(ctx, k, lh, in_loop, other, wasm_emit_ops(ctx, ops, b))
+
 def wasm_emit_sf_blks(+ctx: WasmFnCtx, blks: List<&2, IrBlock>, +k: U32, +stop: U32, +lh: U32, +in_loop: Bool,
   +close_last: Bool, b: ByteBuf) -> ByteBuf:
   match blks:
     case Nil{}: b
     case Con{IrBlock{_, ops, term}, t}:
       w_if(U32.is_ge(k, stop), b, x => x,
-        x => b1 = wasm_emit_sf_term(ctx, k, lh, in_loop, term, wasm_emit_ops(ctx, ops, x));
+        x => b1 = wasm_emit_sf_blk(ctx, k, lh, in_loop, ops, term, x);
           +need_end = Bool.or(U32.is_lt(U32.add(k, 1), stop), close_last);
           b2 = w_if(need_end, b1, y => wi_end(y), y => y);
           wasm_emit_sf_blks(ctx, t, U32.add(k, 1), stop, lh, in_loop, close_last, b2))
@@ -1231,12 +1256,17 @@ def wasm_emit_br_tbl_idx(n: Nat, +i: U32, b: ByteBuf) -> ByteBuf:
     case 0n: b
     case 1n+p: wasm_emit_br_tbl_idx(p, U32.add(i, 1), wasm_uleb(b, i))
 
+def wasm_emit_fb_blk(+ctx: WasmFnCtx, +br_d: U32, ops: List<&2, IrOp>, term: IrTerm, b: ByteBuf) -> ByteBuf:
+  match term:
+    case TRet{rv}: wasm_emit_ops_ret(ctx, ops, rv, b)
+    case other: wasm_emit_term(ctx, br_d, other, wasm_emit_ops(ctx, ops, b))
+
 def wasm_emit_blk_bodies(blks: List<&2, IrBlock>, +ctx: WasmFnCtx, +k: U32, +n_blks: U32, b: ByteBuf) -> ByteBuf:
   match blks:
     case Nil{}: b
     case Con{IrBlock{_, ops, term}, t}:
       +br_d = U32.sub(U32.sub(n_blks, 1), k)
-      b1 = wasm_emit_term(ctx, br_d, term, wasm_emit_ops(ctx, ops, wi_end(b)))
+      b1 = wasm_emit_fb_blk(ctx, br_d, ops, term, wi_end(b))
       wasm_emit_blk_bodies(t, ctx, U32.add(k, 1), n_blks, b1)
 
 def wasm_emit_locals_hdr(+c64: U32, +c32: U32, +cf32: U32, +cv128: U32) -> ByteBuf:

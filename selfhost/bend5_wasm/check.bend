@@ -262,18 +262,27 @@ def chk_rep(-A: Data, n: Nat, +x: A) -> List<&2, A>:
   match n:
     case 0n: Nil{}
     case 1n+p: Con{x, chk_rep(A, p, x)}
+def chk_any_go(~A: Data, ~C: Data, ~f: C -> A -> Bool, +c: C, xs: List<&2, A>, hit: Bool) -> Bool:
+  match xs hit:
+    case _ True{}: True{}
+    case Nil{} False{}: False{}
+    case Con{+h, t} False{}: chk_any_go(~A, ~C, ~f, c, t, f(c, h))
 def chk_any(~A: Data, ~C: Data, ~f: C -> A -> Bool, +c: C, xs: List<&2, A>) -> Bool:
-  match xs:
-    case Nil{}: False{}
-    case Con{+h, t}: Bool.or(f(c, h), chk_any(~A, ~C, ~f, c, t))
+  chk_any_go(~A, ~C, ~f, c, xs, False{})
+def chk_all_go(~A: Data, ~C: Data, ~f: C -> A -> Bool, +c: C, xs: List<&2, A>, ok: Bool) -> Bool:
+  match xs ok:
+    case _ False{}: False{}
+    case Nil{} True{}: True{}
+    case Con{+h, t} True{}: chk_all_go(~A, ~C, ~f, c, t, f(c, h))
 def chk_all(~A: Data, ~C: Data, ~f: C -> A -> Bool, +c: C, xs: List<&2, A>) -> Bool:
+  chk_all_go(~A, ~C, ~f, c, xs, True{})
+def chk_map_go(~A: Data, ~B: Data, ~C: Data, ~f: C -> A -> B, +c: C, xs: List<&2, A>,
+  acc: List<&2, B>) -> List<&2, B>:
   match xs:
-    case Nil{}: True{}
-    case Con{+h, t}: Bool.and(f(c, h), chk_all(~A, ~C, ~f, c, t))
+    case Nil{}: b5k_list_rev(B, acc)
+    case Con{+h, t}: chk_map_go(~A, ~B, ~C, ~f, c, t, Con{f(c, h), acc})
 def chk_map(~A: Data, ~B: Data, ~C: Data, ~f: C -> A -> B, +c: C, xs: List<&2, A>) -> List<&2, B>:
-  match xs:
-    case Nil{}: Nil{}
-    case Con{+h, t}: Con{f(c, h), chk_map(~A, ~B, ~C, ~f, c, t)}
+  chk_map_go(~A, ~B, ~C, ~f, c, xs, Nil{})
 def chk_map2(
   ~A: Data, ~B: Data, ~C1: Data, ~C2: Data, ~f: C1 -> C2 -> A -> B,
   +c1: C1, +c2: C2, xs: List<&2, A>

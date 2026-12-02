@@ -38,6 +38,7 @@ LOCKED_NATIVE = Path("/home/ai/bend2_agy/research/agy/locked_native.sh")
 BEND5K_O2 = Path("/home/ai/bend2_agy/selfhost/build/agy/bend5k/bend5k_o2")
 RT_OBJ = Path("/home/ai/bend2_agy/selfhost/build/agy/unified/runtime-agy.o")
 BUN = Path("/home/ai/bend2_agy/selfhost/.assets/bin/bun")
+NODE = Path("/home/ai/.nvm/versions/node/v24.22.1/bin/node")
 CC = "/usr/bin/x86_64-linux-gnu-gcc-10"
 CPU_PIN = "3"
 
@@ -268,8 +269,8 @@ process.exit(pass === checks.length && shOk ? 0 : 1);
             encoding="utf-8",
         )
 
-        bun_env = dict(os.environ, BUN_JSC_maxPerThreadStackUsage="16777216")
-        cmd = [
+        bun_env = {k: v for k, v in os.environ.items() if k != "BUN_JSC_maxPerThreadStackUsage"}
+        bun_cmd = [
             "flock",
             "/tmp/agy_bun_build.lock",
             "timeout",
@@ -281,12 +282,39 @@ process.exit(pass === checks.length && shOk ? 0 : 1);
             "run",
             str(harness),
         ]
-        res = _run(cmd, env=bun_env, timeout=135, stack_16m=True)
-        if res.stdout:
-            print(res.stdout, end="", flush=True)
-        if res.stderr:
-            print(res.stderr, end="", file=sys.stderr, flush=True)
-        return res.returncode == 0
+        print("[verify] === Runtime 1/2: Bun (default stack) ===", flush=True)
+        res_bun = _run(bun_cmd, env=bun_env, timeout=135, stack_16m=False)
+        if res_bun.stdout:
+            print(res_bun.stdout, end="", flush=True)
+        if res_bun.stderr:
+            print(res_bun.stderr, end="", file=sys.stderr, flush=True)
+        if res_bun.returncode != 0:
+            return False
+
+        node_bin = str(NODE) if NODE.exists() else (shutil.which("node") or "")
+        if not node_bin:
+            print("FAIL  node binary not found for Chrome/V8 --stack-size=512 verification", file=sys.stderr)
+            return False
+        node_cmd = [
+            "flock",
+            "/tmp/agy_node_emit.lock",
+            "timeout",
+            "120",
+            "taskset",
+            "-c",
+            cpu_pin,
+            node_bin,
+            "--max-old-space-size=1536",
+            "--stack-size=512",
+            str(harness),
+        ]
+        print("[verify] === Runtime 2/2: Node V8 (--stack-size=512, Chrome safety margin) ===", flush=True)
+        res_node = _run(node_cmd, env=os.environ.copy(), timeout=135, stack_16m=False)
+        if res_node.stdout:
+            print(res_node.stdout, end="", flush=True)
+        if res_node.stderr:
+            print(res_node.stderr, end="", file=sys.stderr, flush=True)
+        return res_node.returncode == 0
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 

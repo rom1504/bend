@@ -20,13 +20,13 @@
     </header>
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-heading"><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> AN INDEPENDENT COMPILER · A PUBLIC EXPERIMENT</p><h1 id="hero-title">Bend, built by Bend.<br><span>Now emitting x86.</span></h1></div>
-        <div class="hero-description"><p>The compiler and its command line are written in Bend.</p><p>The Linux AMD64 target writes machine code directly into an ELF object. The latest research compiler can rebuild its own executable byte for byte.</p><a class="button" href="#progress">See the progress <span aria-hidden="true">↓</span></a></div>
+        <div class="hero-heading"><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> AN INDEPENDENT COMPILER · A PUBLIC EXPERIMENT</p><h1 id="hero-title">Bend, built by Bend.<br><span>Native and in the browser.</span></h1></div>
+        <div class="hero-description"><p>The compiler and its command line are written in Bend.</p><p>Follow the original native compiler, AGY’s compact Bend5k compiler and a WebAssembly compiler that can rebuild itself in your browser.</p><a class="button" href="#progress">See the progress <span aria-hidden="true">↓</span></a></div>
       </section>
       <div class="report-strip"><span><span class="live-dot" aria-hidden="true"></span> Evidence through <strong>${report_phase}</strong></span><span>Collected <time datetime="${collected_iso}">${collected_date}</time></span><a href="${pr_url}">The original motivation · PR #1207 ↗</a></div>
       <section class="stage-guide target-overview" aria-labelledby="stage-guide-title">
-        <div class="stage-guide-heading"><p class="eyebrow">DIRECT X86 · LINUX AMD64</p><h2 id="stage-guide-title">How close is x86 to Bend’s C backend?</h2></div>
-        <div class="target-scores overview-scores"><a href="#execution"><strong>${x86_geometric}×</strong>C time across 44 timed cases<small>Geometric mean · Phase 200</small></a><a href="#execution"><strong>${x86_fixed}×</strong>C time for the fixed batch<small>Original workload weights · Phase 200</small></a><a href="#second-stage"><strong>${self_seconds} s</strong>to rebuild the x86 compiler<small>Byte-identical executable · Phase 203</small></a></div>
+        <div class="stage-guide-heading"><p class="eyebrow">THREE COMPILER TRACKS</p><h2 id="stage-guide-title">Program speed depends on the workload.</h2></div>
+        <div class="target-scores overview-scores"><a href="#execution"><b>Original direct x86</b><strong>${x86_geometric}×</strong>mature Bend C time · original 45<small>${x86_fixed}× for the original workload · Phase 205</small></a><a href="#bend5k"><b>AGY Bend5k native</b><strong>1.11×</strong>handwritten C time · original suite (P19)<small>2.17× on the tougher sealed external suite (P30) · GCC -O2</small></a><a href="#bend-wasm"><b>AGY Bend Wasm</b><strong>1.4×</strong>GCC -O2 time · five full programs<small>Measured in Bun · browser playground available</small></a></div>
       </section>
       <section id="progress" class="section progress-section" aria-labelledby="progress-title">
         <div class="section-heading"><div><p class="eyebrow">01 / THE NUMBERS</p><h2 id="progress-title">Five metrics. Measured progress.</h2></div><p>JavaScript, C, QBE and direct x86.<br>Each chart names its reference and compiler revision.</p></div>

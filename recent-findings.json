@@ -1,7 +1,110 @@
 {
   "schema_version": 1,
-  "source_commit": "2dec06c6138c2597e1843f5c14a5c4c614bf9924",
+  "source_commit": "abf6d7170ccbcbee2bc166ea847c5e8264e52588",
   "findings": [
+    {
+      "id": "runtime-transfer",
+      "title": "One runtime change transferred across branches.",
+      "phase": "Phase 205 × AGY",
+      "metrics": [
+        "execution"
+      ],
+      "paragraphs": [
+        "The team linked the same 45 Phase 205 objects against the original and AGY runtimes. In six balanced run orders the original fixed workload fell from 16.29 to 15.46 seconds. The C reference took 10.48 seconds in this session.",
+        "A second experimental change reduced binary forks. Ray tracing and Mandelbrot ran 3.06× and 1.83× faster than with the runtime port alone on their primary inputs. Those focused timings have their own scope."
+      ],
+      "flow": [
+        "Keep all 45 objects",
+        "Relink the runtime",
+        "Replay original workloads"
+      ],
+      "stats": [
+        {
+          "value": "1.475×",
+          "label": "mature Bend C time with AGY runtime"
+        },
+        {
+          "value": "0.825 s",
+          "label": "saved per fixed batch"
+        }
+      ],
+      "note": "Experimental build. The parent measured 1.554× C in this session.",
+      "sources": [
+        {
+          "title": "Measured evidence",
+          "url": "https://github.com/rom1504/bend/blob/abf6d7170ccbcbee2bc166ea847c5e8264e52588/research/phase205/agy-runtime/README.md"
+        }
+      ]
+    },
+    {
+      "id": "unicode-lexer-work",
+      "title": "Five changed programs explain the fixed-batch gain.",
+      "phase": "Phase 205",
+      "metrics": [
+        "execution"
+      ],
+      "paragraphs": [
+        "The compiler unfolds a known string spine in the lexer and moves repeated Unicode mapping inside the positive-repeat branch. The guard avoids unnecessary work when the repeat count is zero.",
+        "All five timed cases with changed machine code improved. They saved 0.543 seconds of the 0.608 seconds observed across the whole batch."
+      ],
+      "flow": [
+        "Recognize known input",
+        "Remove repeat traversal",
+        "Measure whole programs"
+      ],
+      "stats": [
+        {
+          "value": "0.941×",
+          "label": "geometric time vs mature Bend C"
+        },
+        {
+          "value": "15.67 s",
+          "label": "time for original workload"
+        }
+      ],
+      "note": "Three lexer cases and two Unicode cases changed code. The other 39 timed cases retained their machine code.",
+      "sources": [
+        {
+          "title": "Measured evidence",
+          "url": "https://github.com/rom1504/bend/blob/abf6d7170ccbcbee2bc166ea847c5e8264e52588/implementation/phase205/README.md"
+        }
+      ]
+    },
+    {
+      "id": "wasm-simd",
+      "title": "Four floating-point lanes speed up N-body in Wasm.",
+      "phase": "AGY · Wasm milestone 3",
+      "metrics": [
+        "execution",
+        "second-stage"
+      ],
+      "paragraphs": [
+        "The Wasm backend recognizes eligible scalar loops and emits four-wide floating-point instructions. N-body fell from 11.66 seconds to 2.98 seconds on the recorded Bun run.",
+        "The same report includes Queens, Mandelbrot, bitonic trees and edit distance. Edit distance still took 4.02× GCC time. The browser playground lets readers compile a preset and inspect its output and timing on their own machine."
+      ],
+      "flow": [
+        "Recognize independent work",
+        "Emit f32x4 instructions",
+        "Check the full result"
+      ],
+      "stats": [
+        {
+          "value": "2.98 s",
+          "label": "N-body after vectorization"
+        },
+        {
+          "value": "5 / 5",
+          "label": "full benchmark outputs matched"
+        }
+      ],
+      "note": "Browser measurements depend on the device and engine. The published run used Bun.",
+      "sources": [
+        {
+          "title": "Measured evidence",
+          "url": "https://github.com/rom1504/bend/blob/a9dba9d3f4f7cfeefa368ca377795c58e067c7ac/selfhost/bend5_wasm/README.md"
+        }
+      ]
+    },
     {
       "id": "four-lane-scan",
       "phase": "Phases 186–200",

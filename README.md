@@ -1,8 +1,8 @@
 # Bend compiler progress
 
-The static report follows program runtime, second-stage and first-stage compilation, conformance and maintained source size. Its November 21 snapshot covers [Phase 203](https://github.com/rom1504/bend/blob/2dec06c6138c2597e1843f5c14a5c4c614bf9924/implementation/phase203/README.md).
+The static report follows program runtime, second-stage and first-stage compilation, conformance and maintained source size. The December 2 snapshot covers [Phase 205](https://github.com/rom1504/bend/blob/abf6d717/implementation/phase205/README.md) and [AGY Proven-30](https://github.com/rom1504/bend/blob/a9dba9d3/selfhost/bend5k/README.md).
 
-The upstream version changed to Bend 2.0.40 in Phase 182. JS and C upstream timings keep their historical pins. The x86 target compares generated programs with mature self-hosted C. Full cold builds include linking, and each trial names its source and producer. Phase 200 supplies the latest complete x86 runtime suite. Phase 203 supplies the latest measured x86 self-build. Finite qualification and research observations are identified separately.
+The upstream version changed to Bend 2.0.40 in Phase 182. JS and C upstream timings keep their historical pins. The x86 target compares generated programs with mature self-hosted C. Full cold builds include linking, and each trial names its source and producer. Phase 205 supplies the latest complete original x86 runtime suite. Phase 204 supplies its latest measured self-build. Bend5k’s historical original-catalog timings, sealed external C measurements and five-program Wasm suite each retain their own reference. The standalone playground is vendored from the pinned AGY revision. Finite qualification and research observations are identified separately.
 
 ## Update and preview
 

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Build and verify the self-contained single-file Bend5 WebAssembly playground HTML.
 
-Embeds gzip(level=9) + base64-encoded `bend5_wasm.wasm` (`s1.wasm`) directly into
-`playground_standalone.html` so it opens on `file://` with zero server, zero CORS,
-and Compile & Run immediately enabled.
+Embeds:
+1. gzip(level=9) + base64-encoded `bend5_wasm.wasm` (`s1.wasm`)
+2. gzip(level=9) + base64-encoded JSON bundle of `bend5_wasm.manifest` + all `*.bend` compiler sources
+
+so `playground_standalone.html` opens on `file://` with zero server, zero CORS,
+fast Base-cached interactive compiles, and live 1-click in-browser self-hosting (`s1 == s2`).
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -27,18 +31,43 @@ REPO_ROOT = HERE.parent.parent
 MANIFEST = HERE / "bend5_wasm.manifest"
 DEFAULT_TEMPLATE = HERE / "playground.html"
 DEFAULT_OUT = HERE / "playground_standalone.html"
-SLOT_MARKER = "<!-- EMBEDDED_BEND5_WASM_SLOT -->"
+WASM_SLOT_MARKER = "<!-- EMBEDDED_BEND5_WASM_SLOT -->"
+SOURCES_SLOT_MARKER = "<!-- EMBEDDED_BEND5_SOURCES_SLOT -->"
 
 LOCKED_NATIVE = Path("/home/ai/bend2_agy/research/agy/locked_native.sh")
 BEND5K_O2 = Path("/home/ai/bend2_agy/selfhost/build/agy/bend5k/bend5k_o2")
 RT_OBJ = Path("/home/ai/bend2_agy/selfhost/build/agy/unified/runtime-agy.o")
 BUN = Path("/home/ai/bend2_agy/selfhost/.assets/bin/bun")
 CC = "/usr/bin/x86_64-linux-gnu-gcc-10"
-CPU_PIN = "2"
+CPU_PIN = "3"
 
 
-def _run(cmd: list[str], *, env: dict[str, str] | None = None, timeout: int = 120) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout)
+def _set_stack_limit() -> None:
+    try:
+        soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+        want = 16 * 1024 * 1024
+        if soft < want:
+            target = want if hard == resource.RLIM_INFINITY else min(want, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (target, hard))
+    except (OSError, ValueError):
+        pass
+
+
+def _run(
+    cmd: list[str],
+    *,
+    env: dict[str, str] | None = None,
+    timeout: int = 120,
+    stack_16m: bool = False,
+) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=timeout,
+        preexec_fn=_set_stack_limit if stack_16m else None,
+    )
 
 
 def build_s1_wasm(work_dir: Path, cpu_pin: str = CPU_PIN) -> Path:
@@ -73,10 +102,22 @@ def build_s1_wasm(work_dir: Path, cpu_pin: str = CPU_PIN) -> Path:
     return s1
 
 
+def load_compiler_sources_bundle() -> tuple[bytes, int]:
+    manifest_text = MANIFEST.read_text(encoding="utf-8")
+    mods = [l.strip() for l in manifest_text.splitlines() if l.strip() and not l.strip().startswith("#")]
+    bundle: dict[str, str] = {"bend5_wasm.manifest": manifest_text}
+    for m in mods:
+        bundle[m] = (HERE / m).read_text(encoding="utf-8")
+    raw_json = json.dumps(bundle, separators=(",", ":"), sort_keys=False).encode("utf-8")
+    return raw_json, len(bundle)
+
+
 def build_standalone_html(template_path: Path, wasm_path: Path, out_path: Path) -> dict[str, int | str]:
     template = template_path.read_text(encoding="utf-8")
-    if SLOT_MARKER not in template:
-        raise RuntimeError(f"Template {template_path} is missing slot marker {SLOT_MARKER!r}")
+    if WASM_SLOT_MARKER not in template:
+        raise RuntimeError(f"Template {template_path} is missing slot marker {WASM_SLOT_MARKER!r}")
+    if SOURCES_SLOT_MARKER not in template:
+        raise RuntimeError(f"Template {template_path} is missing slot marker {SOURCES_SLOT_MARKER!r}")
 
     raw_bytes = wasm_path.read_bytes()
     if len(raw_bytes) < 8 or raw_bytes[:4] != b"\x00asm":
@@ -86,20 +127,29 @@ def build_standalone_html(template_path: Path, wasm_path: Path, out_path: Path) 
     gz_bytes = gzip.compress(raw_bytes, compresslevel=9, mtime=0)
     b64_str = base64.b64encode(gz_bytes).decode("ascii")
 
-    injected = f'<script id="embedded-bend5-wasm">window.EMBEDDED_BEND5_WASM_GZIP_B64 = "{b64_str}";</script>'
-    standalone = template.replace(SLOT_MARKER, injected, 1)
+    src_raw, src_count = load_compiler_sources_bundle()
+    src_gz = gzip.compress(src_raw, compresslevel=9, mtime=0)
+    src_b64 = base64.b64encode(src_gz).decode("ascii")
+
+    injected_wasm = f'<script id="embedded-bend5-wasm">window.EMBEDDED_BEND5_WASM_GZIP_B64 = "{b64_str}";</script>'
+    injected_src = (
+        f'<script id="embedded-bend5-sources">window.EMBEDDED_BEND5_SOURCES_GZIP_B64 = "{src_b64}";</script>'
+    )
+    standalone = template.replace(WASM_SLOT_MARKER, injected_wasm, 1).replace(SOURCES_SLOT_MARKER, injected_src, 1)
     out_path.write_text(standalone, encoding="utf-8")
     final_bytes = out_path.stat().st_size
 
     ratio = (len(gz_bytes) / len(raw_bytes)) * 100.0
+    src_ratio = (len(src_gz) / len(src_raw)) * 100.0
     print(f"[bundle] raw .wasm  : {len(raw_bytes):>10,} B ({len(raw_bytes)/1024:7.1f} KiB)  sha256={sha256}")
-    print(f"[bundle] gzip -9    : {len(gz_bytes):>10,} B ({len(gz_bytes)/1024:7.1f} KiB)  ({ratio:.1f}% of raw)")
-    print(f"[bundle] base64     : {len(b64_str):>10,} B ({len(b64_str)/1024:7.1f} KiB)")
+    print(f"[bundle] wasm gz -9 : {len(gz_bytes):>10,} B ({len(gz_bytes)/1024:7.1f} KiB)  ({ratio:.1f}% of raw)")
+    print(f"[bundle] sources    : {len(src_raw):>10,} B ({src_count} files) -> gz -9 {len(src_gz):,} B ({src_ratio:.1f}%)")
     print(f"[bundle] final HTML : {final_bytes:>10,} B ({final_bytes/1024:7.1f} KiB / {final_bytes/(1024*1024):.2f} MiB) -> {out_path}")
     return {
         "raw_bytes": len(raw_bytes),
         "gz_bytes": len(gz_bytes),
-        "b64_bytes": len(b64_str),
+        "src_raw_bytes": len(src_raw),
+        "src_gz_bytes": len(src_gz),
         "html_bytes": final_bytes,
         "sha256": sha256,
     }
@@ -108,24 +158,22 @@ def build_standalone_html(template_path: Path, wasm_path: Path, out_path: Path) 
 def verify_standalone_html(html_path: Path, cpu_pin: str = CPU_PIN) -> bool:
     html = html_path.read_text(encoding="utf-8")
 
-    # 1. Extract embedded gzip+base64 payload exactly as stored in standalone HTML
-    m_js = re.search(
+    m_wasm = re.search(
         r'<script id="embedded-bend5-wasm">window\.EMBEDDED_BEND5_WASM_GZIP_B64\s*=\s*"([A-Za-z0-9+/=\s]+)";</script>',
         html,
     )
-    m_tag = re.search(
-        r'<script id="embedded-bend5-wasm" type="application/gzip\+base64">([A-Za-z0-9+/=\s]+)</script>',
-        html,
-    )
-    if m_js:
-        embedded_b64 = m_js.group(1)
-    elif m_tag:
-        embedded_b64 = m_tag.group(1)
-    else:
+    if not m_wasm:
         print(f"FAIL  No embedded bend5_wasm payload found in {html_path}", file=sys.stderr)
         return False
 
-    # 2. Extract the exact runtime core script from standalone HTML
+    m_src = re.search(
+        r'<script id="embedded-bend5-sources">window\.EMBEDDED_BEND5_SOURCES_GZIP_B64\s*=\s*"([A-Za-z0-9+/=\s]+)";</script>',
+        html,
+    )
+    if not m_src:
+        print(f"FAIL  No embedded bend5_wasm sources payload found in {html_path}", file=sys.stderr)
+        return False
+
     core_tag = '<script id="bend5-runtime-core">'
     if core_tag not in html:
         print(f"FAIL  Missing {core_tag} in {html_path}", file=sys.stderr)
@@ -134,10 +182,12 @@ def verify_standalone_html(html_path: Path, cpu_pin: str = CPU_PIN) -> bool:
     c_end = html.index("</script>", c_start)
     core_js = html[c_start:c_end]
 
-    work_dir = Path(tempfile.mkdtemp(prefix="agy_pg_verify_"))
+    work_dir = Path(tempfile.mkdtemp(prefix="agy_pg2_verify_"))
     try:
-        payload_file = work_dir / "payload.b64"
-        payload_file.write_text(embedded_b64, encoding="utf-8")
+        wasm_b64_file = work_dir / "wasm.b64"
+        src_b64_file = work_dir / "sources.b64"
+        wasm_b64_file.write_text(m_wasm.group(1), encoding="utf-8")
+        src_b64_file.write_text(m_src.group(1), encoding="utf-8")
 
         harness = work_dir / "verify_standalone.mjs"
         harness.write_text(
@@ -145,17 +195,33 @@ def verify_standalone_html(html_path: Path, cpu_pin: str = CPU_PIN) -> bool:
             + f"""
 import {{ readFileSync }} from "node:fs";
 
-const b64 = readFileSync({json.dumps(str(payload_file))}, "utf8");
+const wasmB64 = readFileSync({json.dumps(str(wasm_b64_file))}, "utf8");
+const srcB64 = readFileSync({json.dumps(str(src_b64_file))}, "utf8");
+
 const t0 = performance.now();
-const compBytes = await decodeEmbeddedGzipBase64(b64);
-const decMs = performance.now() - t0;
+const compBytes = await decodeEmbeddedGzipBase64(wasmB64);
+const decWasmMs = performance.now() - t0;
+
+const t1 = performance.now();
+const compSources = await decodeEmbeddedSourcesGzipBase64(srcB64);
+const decSrcMs = performance.now() - t1;
+
 const valid = WebAssembly.validate(compBytes);
-console.log(`[verify] decompressed=${{compBytes.length}} B in ${{decMs.toFixed(1)}} ms  WebAssembly.validate=${{valid}}`);
+const tc0 = performance.now();
+const compMod = await WebAssembly.compile(compBytes);
+const compModMs = performance.now() - tc0;
+console.log(`[verify] wasm=${{compBytes.length}} B (gunzip ${{decWasmMs.toFixed(1)}}ms, compile ${{compModMs.toFixed(1)}}ms, valid=${{valid}})`);
+console.log(`[verify] sources=${{Object.keys(compSources).length}} files (gunzip ${{decSrcMs.toFixed(1)}}ms)`);
 if (!valid) {{
   console.error("FAIL: WebAssembly.validate(compBytes) returned false");
   process.exit(1);
 }}
 
+// 1. Uncached vs Cold vs Warm Base Cache check on Hello World
+const uncachedHello = await compileAndRunBend(compMod, BEND5_EXAMPLES["Hello World"], "-O2", {{ useBaseCache: false }});
+console.log(`[verify] Hello World uncached: compile=${{uncachedHello.compileMs.toFixed(1)}}ms  size=${{uncachedHello.wasmBytes.length}}B`);
+
+// 2. All 5 presets: Cold vs Warm with Base Cache enabled
 const checks = [
   ["Hello World", "Hello from Bend5 WebAssembly! (len=29)", false],
   ["Fibonacci", "fib(35) = 9227465", false],
@@ -165,15 +231,39 @@ const checks = [
 ];
 
 let pass = 0;
+let sharedCache = null;
 for (const [name, expectSub, needSimd] of checks) {{
-  const res = await compileAndRunBend(compBytes, BEND5_EXAMPLES[name], "-O2");
-  const ok = res.ok && res.valid && res.stdout.includes(expectSub) && (!needSimd || res.simd128);
-  const preview = JSON.stringify((res.stdout || res.stderr || "").trim().slice(0, 60));
-  console.log(`${{ok ? "PASS" : "FAIL"}}  [${{name}}]  compile=${{res.compileMs.toFixed(1)}}ms  run=${{(res.runMs || 0).toFixed(2)}}ms  size=${{res.wasmBytes ? res.wasmBytes.length : 0}}B  simd=${{res.simd128}}  out=${{preview}}`);
+  const src = BEND5_EXAMPLES[name];
+  const cold = await compileAndRunBend(compMod, src, "-O2", {{ useBaseCache: true, baseCacheBytes: null }});
+  const warm = await compileAndRunBend(compMod, src, "-O2", {{ useBaseCache: true, baseCacheBytes: cold.baseCacheBytes }});
+  sharedCache = cold.baseCacheBytes;
+  const shaCold = cold.wasmBytes ? await sha256Hex(cold.wasmBytes) : "";
+  const shaWarm = warm.wasmBytes ? await sha256Hex(warm.wasmBytes) : "";
+  const bitMatch = shaCold.length === 64 && shaCold === shaWarm;
+  const outMatch = cold.stdout === warm.stdout && (name !== "Hello World" || warm.stdout === uncachedHello.stdout);
+  const ok = cold.ok && warm.ok && warm.valid && warm.stdout.includes(expectSub)
+    && (!needSimd || warm.simd128) && bitMatch && outMatch;
+  console.log(
+    `${{ok ? "PASS" : "FAIL"}}  [${{name.padEnd(11)}}]  cold=${{cold.compileMs.toFixed(1).padStart(5)}}ms  ` +
+    `warm=${{warm.compileMs.toFixed(1).padStart(5)}}ms  run=${{(warm.runMs || 0).toFixed(2).padStart(5)}}ms  ` +
+    `size=${{(warm.wasmBytes ? warm.wasmBytes.length : 0)}}B  simd=${{warm.simd128}}  cold==warm=${{bitMatch}}  outMatch=${{outMatch}}`
+  );
   if (ok) pass++;
 }}
-console.log(`[verify] Presets: ${{pass}}/${{checks.length}} PASS`);
-process.exit(pass === checks.length ? 0 : 1);
+console.log(`[verify] Presets (Base Cache): ${{pass}}/${{checks.length}} PASS  (cache=${{sharedCache ? sharedCache.length : 0}} B)`);
+
+// 3. In-Playground Self-Host Compiler (s1.wasm -> s2.wasm inside VFS, verify SHA-256(s1) == SHA-256(s2))
+const sh = await runSelfHostInVfs(compMod, compBytes, compSources, "-O2");
+const shOk = sh.ok && sh.valid && sh.bitIdentical;
+console.log(
+  `${{shOk ? "PASS" : "FAIL"}}  [Self-Host  ]  compile=${{(sh.compileMs / 1000).toFixed(2)}}s (${{sh.compileMs.toFixed(1)}}ms)  ` +
+  `peak=${{sh.peakMib.toFixed(2)}}MiB  size=${{sh.wasmBytes ? sh.wasmBytes.length : 0}}B  ` +
+  `s1==s2=${{sh.bitIdentical}}  sha256=${{sh.outputSha256}}`
+);
+if (!shOk) {{
+  console.error("FAIL: Self-host failed:", sh.stderr || sh.stdout || `in=${{sh.inputSha256}} out=${{sh.outputSha256}}`);
+}}
+process.exit(pass === checks.length && shOk ? 0 : 1);
 """,
             encoding="utf-8",
         )
@@ -183,7 +273,7 @@ process.exit(pass === checks.length ? 0 : 1);
             "flock",
             "/tmp/agy_bun_build.lock",
             "timeout",
-            "60",
+            "120",
             "taskset",
             "-c",
             cpu_pin,
@@ -191,7 +281,7 @@ process.exit(pass === checks.length ? 0 : 1);
             "run",
             str(harness),
         ]
-        res = _run(cmd, env=bun_env, timeout=75)
+        res = _run(cmd, env=bun_env, timeout=135, stack_16m=True)
         if res.stdout:
             print(res.stdout, end="", flush=True)
         if res.stderr:
@@ -206,8 +296,8 @@ def main() -> int:
     ap.add_argument("--wasm", type=Path, default=None, help="Path to prebuilt bend5_wasm.wasm (default: build s1.wasm in /tmp)")
     ap.add_argument("--template", type=Path, default=DEFAULT_TEMPLATE, help="Path to playground.html template")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="Output standalone HTML path")
-    ap.add_argument("--cpu", default=CPU_PIN, help="CPU core to pin via taskset (default: 2)")
-    ap.add_argument("--verify", action="store_true", help="Verify standalone HTML end-to-end in Bun (DecompressionStream + 5 presets)")
+    ap.add_argument("--cpu", default=CPU_PIN, help="CPU core to pin via taskset (default: 3)")
+    ap.add_argument("--verify", action="store_true", help="Verify standalone HTML end-to-end in Bun (Base cache 5 presets + Self-Host)")
     ap.add_argument("--verify-only", action="store_true", help="Skip building and only verify --out")
     args = ap.parse_args()
 
@@ -217,7 +307,7 @@ def main() -> int:
             if args.wasm is not None:
                 wasm_path = args.wasm
             else:
-                work_dir = Path(tempfile.mkdtemp(prefix="agy_pg_build_"))
+                work_dir = Path(tempfile.mkdtemp(prefix="agy_pg2_build_"))
                 wasm_path = build_s1_wasm(work_dir, cpu_pin=args.cpu)
             build_standalone_html(args.template, wasm_path, args.out)
         finally:

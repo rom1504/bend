@@ -2480,5 +2480,235 @@ def b5k_lower_pre(pr: ParseRes, +types: List<&2, TypeDef>, +udefs: List<&2, Def>
     b5k_list_app(Def,
     low_filter_pdefs(opt_foldl0(~Def, ~U32Map, ~(d => a => um_set(a, chk_def_sym(d), 1)), udefs, UM0{}), pdefs), udefs),
     laws)
+# Selective Base Prelude Cache (Index + Dependency Closure)
+type PreEnt is Data:
+  PreEnt{id: U32, name: String, deps: List<&2, U32>, src: String}
+type PreTab is Data:
+  PreTab{cnt: U32, vec: RaVec<Maybe<&2, PreEnt>>, ents: List<&2, PreEnt>}
+type PreLine is Data:
+  PreLine{line: String, rest: String}
+type PreBfsSt is Data:
+  PreBfsSt{wl: List<&2, U32>, vis: U32Map}
+def pre_srev_app(s: String, acc: String) -> String:
+  match s:
+    case SNil{}: acc
+    case SCon{c, t}: pre_srev_app(t, SCon{c, acc})
+def pre_next_line(s: String, acc: String) -> PreLine:
+  match s:
+    case SNil{}: PreLine{String.reverse(acc), SNil{}}
+    case SCon{Chr{10}, t}: PreLine{String.reverse(SCon{Chr{10}, acc}), t}
+    case SCon{c, t}: pre_next_line(t, SCon{c, acc})
+def pre_take_def_name(s: String, acc: String) -> String:
+  match s:
+    case SNil{}: String.reverse(acc)
+    case SCon{Chr{40}, _}: String.reverse(acc)
+    case SCon{Chr{32}, _}: String.reverse(acc)
+    case SCon{Chr{10}, _}: String.reverse(acc)
+    case SCon{c, t}: pre_take_def_name(t, SCon{c, acc})
+def pre_is_id_ch(+u: U32) -> Bool:
+  c1 = Bool.or(Bool.and(U32.is_ge(u, 65), U32.is_le(u, 90)), Bool.and(U32.is_ge(u, 97), U32.is_le(u, 122)))
+  c2 = Bool.or(Bool.and(U32.is_ge(u, 48), U32.is_le(u, 57)), Bool.or(U32.is_eq(u, 95), U32.is_eq(u, 46)))
+  Bool.or(c1, c2)
+type PreSplitSt is Data:
+  PreSplitSt{s: String, id: U32, cur_nm: String, cur_rev: String, acc: List<&2, PreEnt>}
+type PreDeserSt is Data:
+  PreDeserSt{s: String, id: U32, nm: String, deps: List<&2, U32>, has: Bool, cur_rev: String, cnt: U32,
+    vec: RaVec<Maybe<&2, PreEnt>>}
+def pre_split_step(pl: PreLine, +id: U32, +cur_nm: String, +cur_rev: String,
+  +acc: List<&2, PreEnt>) -> PreSplitSt:
+  PreLine{+ln, rest} = pl
+  +is_def = String.starts_with(ln, "def ")
+  +has_cur = Bool.not(String.is_empty(cur_nm))
+  acc2 = low_if(List<&2, PreEnt>, Bool.and(is_def, has_cur),
+    _ => Con{PreEnt{id, cur_nm, Nil{}, String.reverse(cur_rev)}, acc}, _ => acc)
+  id2 = Bool.pick(U32, Bool.and(is_def, has_cur), U32.add(id, 1), id)
+  nm2 = low_if(String, is_def, _ => pre_take_def_name(String.drop(ln, 4n), SNil{}), _ => cur_nm)
+  rev2 = low_if(String, is_def, _ => pre_srev_app(ln, SNil{}), _ => pre_srev_app(ln, cur_rev))
+  PreSplitSt{rest, id2, nm2, rev2, acc2}
+def pre_split_defs(fuel: Nat, st: PreSplitSt) -> List<&2, PreEnt>:
+  match fuel st:
+    case 0n PreSplitSt{_, id, +cur_nm, cur_rev, +acc}:
+      low_if(List<&2, PreEnt>, String.is_empty(cur_nm), _ => b5k_list_rev(PreEnt, acc),
+        _ => b5k_list_rev(PreEnt, Con{PreEnt{id, cur_nm, Nil{}, String.reverse(cur_rev)}, acc}))
+    case _ PreSplitSt{SNil{}, id, +cur_nm, cur_rev, +acc}:
+      low_if(List<&2, PreEnt>, String.is_empty(cur_nm), _ => b5k_list_rev(PreEnt, acc),
+        _ => b5k_list_rev(PreEnt, Con{PreEnt{id, cur_nm, Nil{}, String.reverse(cur_rev)}, acc}))
+    case 1n+p PreSplitSt{s1, id, cur_nm, cur_rev, acc}:
+      pre_split_defs(p, pre_split_step(pre_next_line(s1, SNil{}), id, cur_nm, cur_rev, acc))
+def pre_build_nmap(xs: List<&2, PreEnt>, m: RaVec<List<&2, StrEnt>>) -> RaVec<List<&2, StrEnt>>:
+  match xs:
+    case Nil{}: m
+    case Con{PreEnt{id, nm, _, _}, t}: pre_build_nmap(t, strmap_set(m, nm, U32.add(id, 1)))
+def pre_dep_hit(+v: U32, +sid: U32, +seen: U32Map, +acc: List<&2, U32>) -> PreBfsSt:
+  +ok = Bool.and(U32.is_ne(v, 0), Bool.and(U32.is_ne(U32.sub(v, 1), sid), U32.is_zero(um_get(seen, U32.sub(v, 1)))))
+  PreBfsSt{Bool.pick(List<&2, U32>, ok, Con{U32.sub(v, 1), acc}, acc),
+    Bool.pick(U32Map, ok, um_set(seen, U32.sub(v, 1), 1), seen)}
+def pre_scan_fin(st: PreBfsSt) -> List<&2, U32>:
+  PreBfsSt{a2, _} = st
+  b5k_list_rev(U32, a2)
+def pre_scan_deps(+nmap: RaVec<List<&2, StrEnt>>, +sid: U32, s: String, +tok: String, +st: PreBfsSt) -> List<&2, U32>:
+  match s st:
+    case SNil{} PreBfsSt{+acc, seen}:
+      low_if(List<&2, U32>, String.is_empty(tok), _ => b5k_list_rev(U32, acc),
+        _ => pre_scan_fin(pre_dep_hit(strmap_get(nmap, String.reverse(tok)), sid, seen, acc)))
+    case SCon{Chr{+u}, +t} PreBfsSt{+acc, +seen}:
+      low_if(List<&2, U32>, pre_is_id_ch(u),
+        _ => pre_scan_deps(nmap, sid, t, SCon{Chr{u}, tok}, PreBfsSt{acc, seen}),
+        _ => low_if(List<&2, U32>, String.is_empty(tok),
+          _ => pre_scan_deps(nmap, sid, t, SNil{}, PreBfsSt{acc, seen}),
+          _ => pre_scan_deps(nmap, sid, t, SNil{}, pre_dep_hit(strmap_get(nmap, String.reverse(tok)), sid, seen, acc))))
+def pre_fill_deps(+nmap: RaVec<List<&2, StrEnt>>, xs: List<&2, PreEnt>, +cnt: U32, +vec: RaVec<Maybe<&2, PreEnt>>,
+  acc: List<&2, PreEnt>) -> PreTab:
+  match xs:
+    case Nil{}: PreTab{cnt, vec, b5k_list_rev(PreEnt, acc)}
+    case Con{PreEnt{+id, +nm, _, +src}, t}:
+      +ds = pre_scan_deps(nmap, id, src, SNil{}, PreBfsSt{Nil{}, UM0{}})
+      +ent: PreEnt = PreEnt{id, nm, ds, src}
+      pre_fill_deps(nmap, t, U32.max(cnt, U32.add(id, 1)),
+        ra_vec_set(Maybe<&2, PreEnt>, 5n, id, Some{ent}, vec), Con{ent, acc})
+def pre_build_tab() -> PreTab:
+  +raw = pre_split_defs(U32.to_nat(2048), PreSplitSt{b5k_prelude_src(), 0, SNil{}, SNil{}, Nil{}})
+  pre_fill_deps(pre_build_nmap(raw, RVEmpty{}), raw, 0, RVEmpty{}, Nil{})
+def pre_ser_deps(ds: List<&2, U32>, first: Bool, +acc: String) -> String:
+  match ds:
+    case Nil{}: acc
+    case Con{d, t}:
+      a1 = low_if(String, first, _ => acc, _ => SCon{Chr{44}, acc})
+      pre_ser_deps(t, False{}, pre_srev_app(b5k_u32_to_str(d), a1))
+def pre_ser_ents(xs: List<&2, PreEnt>, acc: String) -> String:
+  match xs:
+    case Nil{}: String.reverse(acc)
+    case Con{PreEnt{id, nm, deps, src}, t}:
+      a1 = pre_srev_app(b5k_u32_to_str(id), SCon{Chr{64}, acc})
+      a2 = pre_srev_app(nm, SCon{Chr{124}, a1})
+      a3 = pre_ser_deps(deps, True{}, SCon{Chr{124}, a2})
+      pre_ser_ents(t, pre_srev_app(src, SCon{Chr{10}, a3}))
+def pre_serialize_tab(tab: PreTab) -> String:
+  PreTab{_, _, ents} = tab
+  pre_ser_ents(ents, pre_srev_app("B5W_BASE_CACHE_V1\n", SNil{}))
+def pre_split_bar(s: String, acc: String) -> PreLine:
+  match s:
+    case SNil{}: PreLine{String.reverse(acc), SNil{}}
+    case SCon{Chr{124}, t}: PreLine{String.reverse(acc), t}
+    case SCon{c, t}: pre_split_bar(t, SCon{c, acc})
+def pre_parse_u32(s: String, +acc: U32) -> U32:
+  match s:
+    case SNil{}: acc
+    case SCon{Chr{+u}, t}:
+      low_if(U32, Bool.and(U32.is_ge(u, 48), U32.is_le(u, 57)),
+        _ => pre_parse_u32(t, U32.add(U32.mul(acc, 10), U32.sub(u, 48))), _ => acc)
+def pre_parse_deps(s: String, +cur: U32, +has: Bool, +acc: List<&2, U32>) -> List<&2, U32>:
+  match s:
+    case SNil{}: b5k_list_rev(U32, Bool.pick(List<&2, U32>, has, Con{cur, acc}, acc))
+    case SCon{Chr{44}, t}: pre_parse_deps(t, 0, False{}, Bool.pick(List<&2, U32>, has, Con{cur, acc}, acc))
+    case SCon{Chr{+u}, +t}:
+      low_if(List<&2, U32>, Bool.and(U32.is_ge(u, 48), U32.is_le(u, 57)),
+        _ => pre_parse_deps(t, U32.add(U32.mul(cur, 10), U32.sub(u, 48)), True{}, acc),
+        _ => pre_parse_deps(t, cur, has, acc))
+def pre_deser_flush(has: Bool, +id: U32, nm: String, deps: List<&2, U32>, cur_rev: String, +cnt: U32,
+  vec: RaVec<Maybe<&2, PreEnt>>) -> PreTab:
+  match has:
+    case False{}: PreTab{cnt, vec, Nil{}}
+    case True{}:
+      PreTab{U32.max(cnt, U32.add(id, 1)),
+        ra_vec_set(Maybe<&2, PreEnt>, 5n, id, Some{PreEnt{id, nm, deps, String.reverse(cur_rev)}}, vec), Nil{}}
+def pre_deser_hdr2(rest: String, tab: PreTab, id2: U32, pl2: PreLine) -> PreDeserSt:
+  PreTab{cnt2, vec2, _} = tab
+  PreLine{nm2, r2} = pl2
+  PreDeserSt{rest, id2, nm2, pre_parse_deps(r2, 0, False{}, Nil{}), True{}, SNil{}, cnt2, vec2}
+def pre_deser_hdr1(rest: String, tab: PreTab, pl1: PreLine) -> PreDeserSt:
+  PreLine{id_s, r1} = pl1
+  pre_deser_hdr2(rest, tab, pre_parse_u32(id_s, 0), pre_split_bar(r1, SNil{}))
+def pre_deser_step(pl: PreLine, +id: U32, +nm: String, +deps: List<&2, U32>, +has: Bool, +cur_rev: String,
+  +cnt: U32, +vec: RaVec<Maybe<&2, PreEnt>>) -> PreDeserSt:
+  PreLine{+ln, +rest} = pl
+  low_if(PreDeserSt, String.starts_with(ln, "@"),
+    _ => pre_deser_hdr1(rest, pre_deser_flush(has, id, nm, deps, cur_rev, cnt, vec),
+      pre_split_bar(String.drop(ln, 1n), SNil{})),
+    _ => PreDeserSt{rest, id, nm, deps, has, pre_srev_app(ln, cur_rev), cnt, vec})
+def pre_deser_go(fuel: Nat, st: PreDeserSt) -> PreTab:
+  match fuel st:
+    case 0n PreDeserSt{_, id, nm, deps, has, cur_rev, cnt, vec}:
+      pre_deser_flush(has, id, nm, deps, cur_rev, cnt, vec)
+    case _ PreDeserSt{SNil{}, id, nm, deps, has, cur_rev, cnt, vec}:
+      pre_deser_flush(has, id, nm, deps, cur_rev, cnt, vec)
+    case 1n+p PreDeserSt{s1, id, nm, deps, has, cur_rev, cnt, vec}:
+      pre_deser_go(p, pre_deser_step(pre_next_line(s1, SNil{}), id, nm, deps, has, cur_rev, cnt, vec))
+def pre_deser_top(pl: PreLine) -> PreTab:
+  PreLine{_, rest} = pl
+  pre_deser_go(U32.to_nat(2048), PreDeserSt{rest, 0, SNil{}, Nil{}, False{}, SNil{}, 0, RVEmpty{}})
+def pre_deserialize_tab(txt: String) -> PreTab:
+  pre_deser_top(pre_next_line(txt, SNil{}))
+def pre_is_implicit_root(+h_arr: Bool, +h_str: Bool, +h_nat: Bool, +h_res: Bool, +h_mb: Bool, +nm: String) -> Bool:
+  c0 = Bool.or(String.eq(nm, "IO.bind"), Bool.or(String.eq(nm, "IO.pure"),
+    Bool.or(String.eq(nm, "__b5k_str_append"), String.eq(nm, "__arr_len"))))
+  c1 = Bool.and(h_arr, String.eq(nm, "Array.to_list"))
+  c2 = Bool.and(h_res, Bool.or(String.eq(nm, "__res_bind"), String.eq(nm, "__res_pure")))
+  c3 = Bool.and(h_mb, Bool.or(String.eq(nm, "__mb_bind"), String.eq(nm, "__mb_pure")))
+  c4 = Bool.and(h_str, Bool.or(String.eq(nm, "String.is_lt"), Bool.or(String.eq(nm, "String.is_le"),
+    Bool.or(String.eq(nm, "String.is_gt"), String.eq(nm, "String.is_ge")))))
+  c5 = Bool.and(h_nat, Bool.or(String.eq(nm, "Nat.is_lt"), Bool.or(String.eq(nm, "Nat.is_le"),
+    Bool.or(String.eq(nm, "Nat.is_gt"), String.eq(nm, "Nat.is_ge")))))
+  Bool.or(c0, Bool.or(c1, Bool.or(c2, Bool.or(c3, Bool.or(c4, c5)))))
+def pre_seed_one(+i: U32, +syms: SymTab, +h_arr: Bool, +h_str: Bool, +h_nat: Bool, +h_res: Bool, +h_mb: Bool,
+  +wl: List<&2, U32>, +vis: U32Map, me: Maybe<&2, PreEnt>) -> PreBfsSt:
+  match me:
+    case None{}: PreBfsSt{wl, vis}
+    case Some{PreEnt{_, +nm, _, _}}:
+      +hit = Bool.or(b5k_chk_is_some(U32, symtab_lookup(syms, nm)),
+        pre_is_implicit_root(h_arr, h_str, h_nat, h_res, h_mb, nm))
+      PreBfsSt{Bool.pick(List<&2, U32>, hit, Con{i, wl}, wl), Bool.pick(U32Map, hit, um_set(vis, i, 1), vis)}
+def pre_seed_roots(fuel: Nat, +i: U32, +cnt: U32, +vec: RaVec<Maybe<&2, PreEnt>>, +syms: SymTab, +h_arr: Bool,
+  +h_str: Bool, +h_nat: Bool, +h_res: Bool, +h_mb: Bool, st: PreBfsSt) -> PreBfsSt:
+  match fuel st:
+    case 0n s0: s0
+    case 1n+p PreBfsSt{+wl, +vis}:
+      low_if(PreBfsSt, U32.is_ge(i, cnt), _ => PreBfsSt{wl, vis},
+        _ => pre_seed_roots(p, U32.add(i, 1), cnt, vec, syms, h_arr, h_str, h_nat, h_res, h_mb,
+          pre_seed_one(i, syms, h_arr, h_str, h_nat, h_res, h_mb, wl, vis,
+            ra_vec_get(Maybe<&2, PreEnt>, 5n, None{}, i, vec))))
+def pre_push_deps(ds: List<&2, U32>, +wl: List<&2, U32>, +vis: U32Map) -> PreBfsSt:
+  match ds:
+    case Nil{}: PreBfsSt{wl, vis}
+    case Con{+d, t}:
+      +fresh = U32.is_zero(um_get(vis, d))
+      pre_push_deps(t, Bool.pick(List<&2, U32>, fresh, Con{d, wl}, wl),
+        Bool.pick(U32Map, fresh, um_set(vis, d, 1), vis))
+def pre_bfs_one(rest: List<&2, U32>, vis: U32Map, me: Maybe<&2, PreEnt>) -> PreBfsSt:
+  match me:
+    case None{}: PreBfsSt{rest, vis}
+    case Some{PreEnt{_, _, deps, _}}: pre_push_deps(deps, rest, vis)
+def pre_bfs(fuel: Nat, +vec: RaVec<Maybe<&2, PreEnt>>, st: PreBfsSt) -> U32Map:
+  match fuel st:
+    case 0n PreBfsSt{_, vis}: vis
+    case _ PreBfsSt{Nil{}, vis}: vis
+    case 1n+p PreBfsSt{Con{id, rest}, vis}:
+      pre_bfs(p, vec, pre_bfs_one(rest, vis, ra_vec_get(Maybe<&2, PreEnt>, 5n, None{}, id, vec)))
+def pre_collect_one(acc: String, me: Maybe<&2, PreEnt>) -> String:
+  match me:
+    case None{}: acc
+    case Some{PreEnt{_, _, _, src}}: pre_srev_app(src, acc)
+def pre_collect_src(fuel: Nat, +i: U32, +cnt: U32, +vec: RaVec<Maybe<&2, PreEnt>>, +vis: U32Map,
+  +acc: String) -> String:
+  match fuel:
+    case 0n: String.reverse(acc)
+    case 1n++p:
+      low_if(String, U32.is_ge(i, cnt), _ => String.reverse(acc),
+        _ => low_if(String, U32.is_zero(um_get(vis, i)),
+          _ => pre_collect_src(p, U32.add(i, 1), cnt, vec, vis, acc),
+          _ => pre_collect_src(p, U32.add(i, 1), cnt, vec, vis,
+            pre_collect_one(acc, ra_vec_get(Maybe<&2, PreEnt>, 5n, None{}, i, vec)))))
+def pre_select_src(tab: PreTab, +syms: SymTab) -> String:
+  PreTab{+cnt, +vec, _} = tab
+  h_arr = b5k_chk_is_some(U32, symtab_lookup(syms, "Array"))
+  h_str = b5k_chk_is_some(U32, symtab_lookup(syms, "String"))
+  h_nat = b5k_chk_is_some(U32, symtab_lookup(syms, "Nat"))
+  h_res = b5k_chk_is_some(U32, symtab_lookup(syms, "Result"))
+  h_mb = b5k_chk_is_some(U32, symtab_lookup(syms, "Maybe"))
+  vis = pre_bfs(U32.to_nat(1024), vec,
+    pre_seed_roots(U32.to_nat(512), 0, cnt, vec, syms, h_arr, h_str, h_nat, h_res, h_mb, PreBfsSt{Nil{}, UM0{}}))
+  pre_collect_src(U32.to_nat(512), 0, cnt, vec, vis, SNil{})
+def b5k_lower_with_pre(book: Book, pre_src: String) -> LowerRes:
+  Book{types, udefs, laws, syms} = book; b5k_lower_pre(b5k_parse(pre_src, syms), types, udefs, laws)
 def b5k_lower(book: Book) -> LowerRes:
-  Book{types, udefs, laws, syms} = book; b5k_lower_pre(b5k_parse(b5k_prelude_src(), syms), types, udefs, laws)
+  b5k_lower_with_pre(book, b5k_prelude_src())

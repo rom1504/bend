@@ -901,13 +901,18 @@ def low_match_pats_sc(fuel: Nat, env: LowEnv, st: CfgSt, ps: List<&2, Pat>, +reg
   low_match_pats_go(fuel, env,
     FWrap{PSNext{st, ps, regs, scs, low_mask_scs(U32.to_nat(b5k_u32_list_len(regs)), 0, 0)}, fail_blk, Nil{}}, Nil{},
     body, has_fail)
-def low_apply_chain(vargs: List<&2, U32>, st: CfgSt, vfn: U32) -> CfgSt:
+def low_apply_chain(vargs: List<&2, U32>, st: CfgSt, vfn: U32, +is_tail: Bool) -> CfgSt:
   match vargs:
     case Nil{}: cfg_set_res(st, vfn)
+    case Con{va, Nil{}}:
+      +st1 = cfg_alloc(st, False{})
+      +dst = cfg_res(st1)
+      +st_call = cfg_emit(st1, ICallDirect{dst, 0, [vfn, va]})
+      Bool.pick(CfgSt, is_tail, cfg_set_res(cfg_seal(st_call, TRet{dst}), 0), st_call)
     case Con{va, t}:
       +st1 = cfg_alloc(st, False{})
       +dst = cfg_res(st1)
-      low_apply_chain(t, cfg_emit(st1, ICallDirect{dst, 0, [vfn, va]}), dst)
+      low_apply_chain(t, cfg_emit(st1, ICallDirect{dst, 0, [vfn, va]}), dst, is_tail)
 def low_list_chain(vargs: List<&2, U32>, st: CfgSt) -> CfgSt:
   match vargs:
     case Nil{}: low_emit_ctor(st, 4, Nil{})
@@ -941,10 +946,12 @@ def low_str_lit_go(is_z: Bool, is_lt: Bool, +s0: String, st: CfgSt, nf: U32, nc:
 def low_str_lit_bk(bk: CloBank, +s0: String, st: CfgSt) -> CfgSt:
   CloBank{nf, nc, cr, fr, er, +ns, sr, +sm} = bk; +h = strmap_get(sm, s0)
   low_str_lit_go(U32.is_zero(h), U32.is_lt(ns, 524288), s0, st, nf, nc, cr, fr, er, ns, sr, sm, h)
-def low_str_has_hi(s: String) -> Bool:
-  match s:
-    case SNil{}: False{}
-    case SCon{c, t}: Bool.or(U32.is_ge(Char.to_u32(c), 2147483648), low_str_has_hi(t))
+def low_str_has_hi_go(s: String, hi: Bool) -> Bool:
+  match s hi:
+    case _ True{}: True{}
+    case SNil{} False{}: False{}
+    case SCon{c, t} False{}: low_str_has_hi_go(t, U32.is_ge(Char.to_u32(c), 2147483648))
+def low_str_has_hi(s: String) -> Bool: low_str_has_hi_go(s, False{})
 def low_str_lit(s: String, +st: CfgSt) -> CfgSt:
   match s:
     case SNil{}: low_emit_ctor(st, 0, Nil{})
@@ -963,8 +970,7 @@ def low_app_direct(+st: CfgSt, +fid: U32, +vargs: List<&2, U32>, +is_tail: Bool)
   +st1 = cfg_alloc(st, False{})
   +st_call = cfg_emit(st1, ICallDirect{cfg_res(st1), fid, vargs})
   Bool.pick(CfgSt, Bool.and(is_tail, U32.is_eq(fid, cfid)), cfg_set_res(cfg_seal(st, TTailCall{fid, vargs}), 0),
-    Bool.pick(CfgSt, Bool.and(is_tail, U32.is_le(b5k_u32_list_len(vargs), 5)),
-    cfg_set_res(cfg_seal(st_call, TRet{cfg_res(st1)}), 0), st_call))
+    Bool.pick(CfgSt, is_tail, cfg_set_res(cfg_seal(st_call, TRet{cfg_res(st1)}), 0), st_call))
 def low_emit_add_or_cat(+env: LowEnv, st: CfgSt, +va: U32, +vb: U32) -> CfgSt:
   LowEnv{_, _, _, _, _, _, fns, _, _, _, _, _, _, _, _, str_app, _, _} = env
   +st1 = low_emit_ctor(st, 0, Nil{})
@@ -1649,7 +1655,7 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
     case Succ{_} LTAppFn{_, _, fid, _, vargs, True{}, _}: low_app_direct(st, fid, vargs, is_tail)
     case Succ{_} LTAppFn{_, _, fid, +ar, +vargs, False{}, True{}}:
       +st1 = low_app_direct(st, fid, low_take_u32(U32.to_nat(ar), vargs), False{})
-      low_apply_chain(low_drop(U32, U32.to_nat(ar), vargs), st1, cfg_res(st1))
+      low_apply_chain(low_drop(U32, U32.to_nat(ar), vargs), st1, cfg_res(st1), is_tail)
     case Succ{p} LTAppFn{sym, +args, _, _, _, False{}, False{}}:
       +tmp = U32.add(env_sym(env, 0), U32.add(b5k_list_len(Expr, args), 2))
       low_go(p, env, st,
@@ -1703,7 +1709,7 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
       low_emit_u32_intr(st1, icode2, cfg_rlist(st1))
     case Succ{p} LTAppSym{_, args, lv, _, _}:
       +st1 = low_go(p, env, st, LTExprs{args, Nil{}}, False{})
-      low_apply_chain(cfg_rlist(st1), st1, U32.sub(lv, 1))
+      low_apply_chain(cfg_rlist(st1), st1, U32.sub(lv, 1), is_tail)
     case Succ{p} LTVar{+sym, 0, 0}:
       +ic = low_intr_code(env_map(env, 5), sym)
       +t1 = env_sym(env, 0)
@@ -1835,7 +1841,7 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
     case Succ{+p} LTExpr{EApp{other, args}}:
       +st1 = low_go(p, env, st, LTExpr{other}, False{})
       +st2 = low_go(p, env, st1, LTExprs{args, Nil{}}, False{})
-      low_apply_chain(cfg_rlist(st2), st2, cfg_res(st1))
+      low_apply_chain(cfg_rlist(st2), st2, cfg_res(st1), is_tail)
     case Succ{+p} LTExpr{EMat{Con{val, Nil{}}, Con{Case{Con{PPair{pa, pb}, Nil{}}, body}, Nil{}}}}:
       +st0 = st
       low_go(p, env, st0,

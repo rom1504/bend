@@ -102,6 +102,7 @@
   </section>
 </main>
 
+<!-- EMBEDDED_BEND5_WASM_SLOT -->
 <script id="bend5-runtime-core">
 // --- Preset Bend Examples ---
 const BEND5_EXAMPLES = {
@@ -584,6 +585,15 @@ async function runBend5Wasm(wasmBytes, progArgs = [], vfs = new Map()) {
   return { exitCode, stdout: stdoutChunks.join(""), stderr: stderrChunks.join(""), elapsedMs, peakMib };
 }
 
+async function decodeEmbeddedGzipBase64(b64) {
+  const bin = atob(b64.replace(/\s+/g, ""));
+  const gzBytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) gzBytes[i] = bin.charCodeAt(i);
+  const stream = new Blob([gzBytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const ab = await new Response(stream).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
 function hasWasmSimd128(bytes) {
   for (let i = 0; i < bytes.length - 2; i++) {
     if (bytes[i] === 0xfd && bytes[i + 2] === 0x01 && bytes[i + 1] >= 0xe3 && bytes[i + 1] <= 0xe7) return true;
@@ -685,12 +695,37 @@ if (typeof document !== "undefined") {
   });
 
   (async () => {
+    const embeddedEl = document.getElementById("embedded-bend5-wasm");
+    const embeddedB64 =
+      (typeof window !== "undefined" && typeof window.EMBEDDED_BEND5_WASM_GZIP_B64 === "string"
+        ? window.EMBEDDED_BEND5_WASM_GZIP_B64.trim()
+        : "") ||
+      (embeddedEl && embeddedEl.getAttribute("type") === "application/gzip+base64"
+        ? (embeddedEl.textContent || "").trim()
+        : "");
+    if (embeddedB64.length > 0) {
+      try {
+        statusEl.textContent = "Decompressing embedded bend5_wasm.wasm...";
+        statusEl.className = "pill";
+        const bytes = await decodeEmbeddedGzipBase64(embeddedB64);
+        setCompilerReady(bytes, "Embedded bend5_wasm.wasm ready");
+        return;
+      } catch (e) {
+        statusEl.textContent = `Embedded Wasm decode failed: ${e.message || e}`;
+        statusEl.className = "pill err";
+        return;
+      }
+    }
     try {
       const resp = await fetch("./bend5_wasm.wasm");
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       setCompilerReady(new Uint8Array(await resp.arrayBuffer()), "bend5_wasm.wasm ready");
     } catch {
-      statusEl.textContent = "Load bend5_wasm.wasm (or serve via HTTP)";
+      if (typeof location !== "undefined" && location.protocol === "file:") {
+        statusEl.textContent = "Opened via file:// — click 'Load .wasm' or use playground_standalone.html";
+      } else {
+        statusEl.textContent = "Load bend5_wasm.wasm (or serve via HTTP)";
+      }
       statusEl.className = "pill";
     }
   })();
@@ -703,7 +738,7 @@ if (typeof document !== "undefined") {
     simdBadge.style.display = "none";
     exitBadge.textContent = "Compiling...";
     output.textContent = "Compiling Bend -> WebAssembly in-browser...";
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 20));
     try {
       const res = await compileAndRunBend(compilerBytes, editor.value, optSelect.value);
       statCompile.textContent = `${res.compileMs.toFixed(1)} ms`;

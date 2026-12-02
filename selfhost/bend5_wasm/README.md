@@ -15,7 +15,9 @@
 | `wasm.bend` | Pure-Bend WebAssembly + SIMD128 (`v128`/`f32x4`) binary backend (`IrProg -> ByteBuf`, 2,124 LOC, `0 @unsafe`, `0` lines `> 120` chars) |
 | `main.bend` | Standalone CLI driver (`-O0`, `-O2`, `--check-only`, `--manifest`, `-o <out.wasm>`) |
 | `run_wasm.mjs` | Bun host runner: validates with `WebAssembly.validate`, instantiates `env` IO/File imports, runs `exports.main()`, prints stdout and optional `--time` (`elapsed_ms`, `peak_mib`) |
-| `playground.html` | Zero-dependency single-file browser playground: loads `bend5_wasm.wasm`, compiles & validates Bend -> `.wasm` in-browser via virtual in-memory FS, and runs live |
+| `playground.html` | Zero-dependency browser playground: loads `bend5_wasm.wasm`, compiles & validates Bend -> `.wasm` in-browser via virtual in-memory FS, and runs live |
+| `build_playground.py` | Reproducible bundler & verifier: gzip-compresses (`-9`) and embeds `bend5_wasm.wasm` into `playground_standalone.html` (`--verify` tests decompression + 5 presets in Bun) |
+| `playground_standalone.html` | 100% self-contained single-file HTML playground (~769 KiB): opens directly on `file://` in Chrome/Firefox/Safari with zero server, zero CORS, and Compile & Run immediately enabled |
 | `test_wasm.py` | End-to-end Milestone 1, 2 & 3 verification, self-hosting (`--selfhost`), full-size benchmarks (`--full-bench`), and playground virtual-FS (`--playground`) harness |
 
 ### Wasm Codegen, SIMD128 & Runtime Design (Milestones 2 & 3)
@@ -54,10 +56,12 @@ BUN_JSC_maxPerThreadStackUsage=16777216 /home/ai/bend2_agy/selfhost/.assets/bin/
   -O2 --manifest selfhost/bend5_wasm/bend5_wasm.manifest -o /tmp/s3.wasm
 sha256sum /tmp/s1.wasm /tmp/s2.wasm /tmp/s3.wasm
 
-# 5. Launch the in-browser playground
+# 5. Build & verify the 100% self-contained single-file HTML playground (opens directly on file://)
+python3 selfhost/bend5_wasm/build_playground.py --verify
+# Or serve the unbundled playground.html + bend5_wasm.wasm via HTTP:
 cp /tmp/s1.wasm selfhost/bend5_wasm/bend5_wasm.wasm
 python3 -m http.server 8080 --directory selfhost/bend5_wasm
-# Open http://localhost:8080/playground.html (or open playground.html directly and use "Load .wasm")
+# Open http://localhost:8080/playground.html (or open playground_standalone.html directly via file://)
 
 # 6. Run the full Milestone 1 + 2 + 3 verification, self-hosting, benchmark & playground suite
 python3 selfhost/bend5_wasm/test_wasm.py --opt O2 --full-bench --selfhost --playground

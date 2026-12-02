@@ -1,0 +1,1711 @@
+{
+  "schema_version": "external_c_oracle_w24_v1",
+  "timestamp_utc": "2026-12-02T19:49:03.537372+00:00",
+  "environment": {
+    "cpu_model": "Intel(R) Xeon(R) CPU E3-1245 V2 @ 3.40GHz",
+    "cpu_pin": "3",
+    "runs_per_program": 5,
+    "gcc_version": "gcc-10 (Debian 10.2.1-6) 10.2.1 20210110",
+    "clang_available": false,
+    "bend5k_compiler": "/home/ai/bend2_agy/selfhost/build/agy/bend5k/bend5k_o2",
+    "bend5k_sha256": "08bbc9cc55ccb851f23b1dbe7969d4a663a581991c552ae641557985d74def04",
+    "runtime_obj": "/home/ai/bend2_agy/selfhost/build/agy/unified/runtime-agy.o",
+    "runtime_sha256": "afdcbaa790b85f55548fc0dc7ab50dc11241765ff547fc98a13e0e45ea6bbeaf"
+  },
+  "verification": {
+    "total_programs": 20,
+    "zero_unsafe_all": true,
+    "bun_check_passed": 20,
+    "checksum_matched": 20,
+    "all_passed": true
+  },
+  "distribution": {
+    "bend_vs_c_o2": {
+      "n": 20,
+      "geomean": 2.053,
+      "bootstrap_95_ci": [
+        1.6555,
+        2.5975
+      ],
+      "min": 0.9895,
+      "p10": 1.2119,
+      "p25": 1.4891,
+      "p50_median": 1.8789,
+      "p75": 2.5036,
+      "p90": 4.2503,
+      "max": 7.4451
+    },
+    "bend_vs_c_o3_native": {
+      "n": 20,
+      "geomean": 2.4442,
+      "bootstrap_95_ci": [
+        1.9365,
+        3.1132
+      ],
+      "min": 1.0286,
+      "p10": 1.1883,
+      "p25": 1.6234,
+      "p50_median": 2.3254,
+      "p75": 4.0488,
+      "p90": 4.5282,
+      "max": 7.7766
+    },
+    "bend_vs_c_rss": {
+      "n": 20,
+      "min": 2.4874,
+      "p50_median": 2.6075,
+      "p90": 3.7764,
+      "max": 16.8051,
+      "geomean": 3.0568
+    }
+  },
+  "per_stratum": {
+    "S1": {
+      "name": "Bit / Integer / Crypto",
+      "n": 4,
+      "bend_vs_c_o2_geomean": 1.5711,
+      "bend_vs_c_o2_median": 1.5272,
+      "bend_vs_c_o3_native_geomean": 1.6433,
+      "bend_vs_c_o3_native_median": 1.6359,
+      "bend_vs_c_rss_median": 2.5779
+    },
+    "S2": {
+      "name": "Numeric / F32 / Stencil / Linear Algebra",
+      "n": 4,
+      "bend_vs_c_o2_geomean": 1.2826,
+      "bend_vs_c_o2_median": 1.3499,
+      "bend_vs_c_o3_native_geomean": 2.3245,
+      "bend_vs_c_o3_native_median": 2.6918,
+      "bend_vs_c_rss_median": 3.6954
+    },
+    "S3": {
+      "name": "Array / Graph / String / Sort / DP",
+      "n": 4,
+      "bend_vs_c_o2_geomean": 1.9387,
+      "bend_vs_c_o2_median": 1.9872,
+      "bend_vs_c_o3_native_geomean": 2.1044,
+      "bend_vs_c_o3_native_median": 2.2804,
+      "bend_vs_c_rss_median": 3.0855
+    },
+    "S4": {
+      "name": "Trees / Allocator / Symbolic / Regex",
+      "n": 4,
+      "bend_vs_c_o2_geomean": 2.5694,
+      "bend_vs_c_o2_median": 3.1655,
+      "bend_vs_c_o3_native_geomean": 2.5623,
+      "bend_vs_c_o3_native_median": 3.2041,
+      "bend_vs_c_rss_median": 2.5881
+    },
+    "S5": {
+      "name": "Real Mini-Apps / Parsers / Codecs",
+      "n": 4,
+      "bend_vs_c_o2_geomean": 3.6336,
+      "bend_vs_c_o2_median": 3.5467,
+      "bend_vs_c_o3_native_geomean": 4.2349,
+      "bend_vs_c_o3_native_median": 3.9454,
+      "bend_vs_c_rss_median": 2.5834
+    }
+  },
+  "programs": [
+    {
+      "id": "s1_embench_crc32",
+      "stratum": "S1",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/crc32/crc_32.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Table-driven IEEE 802.3 CRC-32 (3000 rounds x 1024 bytes)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3004082208",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3004082208",
+        "median_ms": 13.51,
+        "raw_ms": [
+          13.59,
+          13.32,
+          13.51,
+          13.49,
+          13.56
+        ],
+        "peak_rss_kib": 4114,
+        "raw_rss_kib": [
+          4172,
+          4104,
+          4124,
+          4096,
+          4112
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3004082208",
+        "median_ms": 11.04,
+        "raw_ms": [
+          11.53,
+          10.94,
+          10.92,
+          11.11,
+          11.04
+        ],
+        "peak_rss_kib": 1604,
+        "raw_rss_kib": [
+          1504,
+          1556,
+          1648,
+          1680,
+          1688
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3004082208",
+        "median_ms": 11.27,
+        "raw_ms": [
+          11.24,
+          11.27,
+          11.55,
+          11.24,
+          11.37
+        ],
+        "peak_rss_kib": 1670,
+        "raw_rss_kib": [
+          1452,
+          1564,
+          1692,
+          1748,
+          1748
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.2237,
+      "bend_vs_c_o3_native": 1.1988,
+      "bend_vs_c_rss_ratio": 2.5648
+    },
+    {
+      "id": "s1_embench_sha256",
+      "stratum": "S1",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/nettle-sha256/nettle-sha256.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Nettle SHA-256 iterated 24,000 times on 32-byte state",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3676114525",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3676114525",
+        "median_ms": 17.44,
+        "raw_ms": [
+          18.0,
+          17.43,
+          16.6,
+          17.44,
+          18.23
+        ],
+        "peak_rss_kib": 4094,
+        "raw_rss_kib": [
+          4088,
+          4176,
+          4096,
+          4032,
+          4092
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3676114525",
+        "median_ms": 11.68,
+        "raw_ms": [
+          12.04,
+          11.68,
+          11.61,
+          11.67,
+          12.35
+        ],
+        "peak_rss_kib": 1580,
+        "raw_rss_kib": [
+          1564,
+          1500,
+          1680,
+          1556,
+          1624
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3676114525",
+        "median_ms": 10.66,
+        "raw_ms": [
+          10.64,
+          10.66,
+          10.74,
+          10.49,
+          10.91
+        ],
+        "peak_rss_kib": 1660,
+        "raw_rss_kib": [
+          1696,
+          1692,
+          1504,
+          1556,
+          1752
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.4932,
+      "bend_vs_c_o3_native": 1.636,
+      "bend_vs_c_rss_ratio": 2.5911
+    },
+    {
+      "id": "s1_embench_aes",
+      "stratum": "S1",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/nettle-aes/nettle-aes.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Nettle AES-256 ECB (3000 rounds x 256 bytes)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "1368613011",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "1368613011",
+        "median_ms": 16.98,
+        "raw_ms": [
+          18.24,
+          18.23,
+          16.84,
+          16.98,
+          16.43
+        ],
+        "peak_rss_kib": 4308,
+        "raw_rss_kib": [
+          4176,
+          4292,
+          4324,
+          4336,
+          4420
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "1368613011",
+        "median_ms": 7.95,
+        "raw_ms": [
+          8.05,
+          8.14,
+          7.95,
+          7.66,
+          7.88
+        ],
+        "peak_rss_kib": 1582,
+        "raw_rss_kib": [
+          1600,
+          1788,
+          1560,
+          1788,
+          1564
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "1368613011",
+        "median_ms": 7.47,
+        "raw_ms": [
+          7.9,
+          7.43,
+          7.47,
+          7.64,
+          7.39
+        ],
+        "peak_rss_kib": 1694,
+        "raw_rss_kib": [
+          1748,
+          1696,
+          1692,
+          1504,
+          1788
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 2.1358,
+      "bend_vs_c_o3_native": 2.2731,
+      "bend_vs_c_rss_ratio": 2.7231
+    },
+    {
+      "id": "s1_xxhash32",
+      "stratum": "S1",
+      "upstream_repo": "Cyan4973/xxHash",
+      "upstream_file": "vendor/xxHash/xxhash.h",
+      "license": "BSD-2-Clause",
+      "description": "XXH32 non-cryptographic hash (24,000 rounds x 4096 bytes)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "1900869965",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "1900869965",
+        "median_ms": 28.71,
+        "raw_ms": [
+          29.5,
+          28.71,
+          28.36,
+          28.8,
+          28.7
+        ],
+        "peak_rss_kib": 4144,
+        "raw_rss_kib": [
+          4020,
+          4140,
+          4148,
+          4140,
+          4192
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "1900869965",
+        "median_ms": 18.39,
+        "raw_ms": [
+          19.32,
+          19.18,
+          18.39,
+          18.21,
+          18.37
+        ],
+        "peak_rss_kib": 1666,
+        "raw_rss_kib": [
+          1748,
+          1624,
+          1600,
+          1648,
+          1684
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "1900869965",
+        "median_ms": 17.55,
+        "raw_ms": [
+          17.61,
+          17.55,
+          17.15,
+          17.39,
+          17.8
+        ],
+        "peak_rss_kib": 1636,
+        "raw_rss_kib": [
+          1624,
+          1648,
+          1504,
+          1692,
+          1652
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.5612,
+      "bend_vs_c_o3_native": 1.6359,
+      "bend_vs_c_rss_ratio": 2.4874
+    },
+    {
+      "id": "s2_polybench_gemm",
+      "stratum": "S2",
+      "upstream_repo": "MatthiasJReisinger/PolyBenchC-4.2.1",
+      "upstream_file": "vendor/PolyBenchC-4.2.1/linear-algebra/blas/gemm/gemm.c",
+      "license": "BSD-style (OSU)",
+      "description": "PolyBench/C gemm (MEDIUM_DATASET NI=200,NJ=220,NK=240, float/F32)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3069044833",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3069044833",
+        "median_ms": 19.64,
+        "raw_ms": [
+          20.19,
+          20.13,
+          19.64,
+          19.04,
+          18.92
+        ],
+        "peak_rss_kib": 6132,
+        "raw_rss_kib": [
+          6176,
+          6120,
+          6196,
+          6144,
+          6116
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3069044833",
+        "median_ms": 13.3,
+        "raw_ms": [
+          13.47,
+          13.3,
+          13.2,
+          13.62,
+          11.69
+        ],
+        "peak_rss_kib": 1626,
+        "raw_rss_kib": [
+          1596,
+          1624,
+          1452,
+          1680,
+          1628
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3069044833",
+        "median_ms": 3.87,
+        "raw_ms": [
+          3.51,
+          3.52,
+          3.93,
+          3.94,
+          3.87
+        ],
+        "peak_rss_kib": 1638,
+        "raw_rss_kib": [
+          1676,
+          1600,
+          1560,
+          1676,
+          1748
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.4767,
+      "bend_vs_c_o3_native": 5.0749,
+      "bend_vs_c_rss_ratio": 3.7712
+    },
+    {
+      "id": "s2_polybench_jacobi2d",
+      "stratum": "S2",
+      "upstream_repo": "MatthiasJReisinger/PolyBenchC-4.2.1",
+      "upstream_file": "vendor/PolyBenchC-4.2.1/stencils/jacobi-2d/jacobi-2d.c",
+      "license": "BSD-style (OSU)",
+      "description": "PolyBench/C jacobi-2d (MEDIUM_DATASET TSTEPS=100,N=250, float/F32)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "2721105752",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2721105752",
+        "median_ms": 31.54,
+        "raw_ms": [
+          34.4,
+          31.47,
+          31.98,
+          31.07,
+          31.54
+        ],
+        "peak_rss_kib": 6216,
+        "raw_rss_kib": [
+          6228,
+          6204,
+          6252,
+          6200,
+          6268
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2721105752",
+        "median_ms": 20.83,
+        "raw_ms": [
+          20.78,
+          21.08,
+          20.83,
+          20.34,
+          22.42
+        ],
+        "peak_rss_kib": 1626,
+        "raw_rss_kib": [
+          1452,
+          1624,
+          1676,
+          1628,
+          1504
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "2721105752",
+        "median_ms": 7.93,
+        "raw_ms": [
+          8.13,
+          7.89,
+          8.4,
+          7.83,
+          7.93
+        ],
+        "peak_rss_kib": 1638,
+        "raw_rss_kib": [
+          1692,
+          1564,
+          1600,
+          1676,
+          1752
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.5142,
+      "bend_vs_c_o3_native": 3.9773,
+      "bend_vs_c_rss_ratio": 3.8229
+    },
+    {
+      "id": "s2_polybench_seidel2d",
+      "stratum": "S2",
+      "upstream_repo": "MatthiasJReisinger/PolyBenchC-4.2.1",
+      "upstream_file": "vendor/PolyBenchC-4.2.1/stencils/seidel-2d/seidel-2d.c",
+      "license": "BSD-style (OSU)",
+      "description": "PolyBench/C seidel-2d (SMALL_DATASET TSTEPS=40,N=120, float/F32)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3060348153",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3060348153",
+        "median_ms": 10.8,
+        "raw_ms": [
+          10.83,
+          10.8,
+          10.21,
+          10.88,
+          10.14
+        ],
+        "peak_rss_kib": 4158,
+        "raw_rss_kib": [
+          4216,
+          4120,
+          4200,
+          4196,
+          4112
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3060348153",
+        "median_ms": 8.83,
+        "raw_ms": [
+          9.15,
+          9.15,
+          8.8,
+          8.83,
+          8.81
+        ],
+        "peak_rss_kib": 1550,
+        "raw_rss_kib": [
+          1452,
+          1452,
+          1788,
+          1596,
+          1504
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3060348153",
+        "median_ms": 7.68,
+        "raw_ms": [
+          7.83,
+          7.34,
+          7.65,
+          7.68,
+          7.81
+        ],
+        "peak_rss_kib": 1656,
+        "raw_rss_kib": [
+          1788,
+          1628,
+          1684,
+          1568,
+          1788
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.2231,
+      "bend_vs_c_o3_native": 1.4063,
+      "bend_vs_c_rss_ratio": 2.6826
+    },
+    {
+      "id": "s2_polybench_bicg",
+      "stratum": "S2",
+      "upstream_repo": "MatthiasJReisinger/PolyBenchC-4.2.1",
+      "upstream_file": "vendor/PolyBenchC-4.2.1/linear-algebra/kernels/bicg/bicg.c",
+      "license": "BSD-style (OSU)",
+      "description": "PolyBench/C bicg (MEDIUM_DATASET M=390,N=410 x 40 rounds, float/F32)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "4288055220",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "4288055220",
+        "median_ms": 17.97,
+        "raw_ms": [
+          18.18,
+          17.67,
+          18.14,
+          17.83,
+          17.97
+        ],
+        "peak_rss_kib": 6204,
+        "raw_rss_kib": [
+          6188,
+          6192,
+          6272,
+          6280,
+          6164
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "4288055220",
+        "median_ms": 18.16,
+        "raw_ms": [
+          21.43,
+          21.22,
+          17.62,
+          17.69,
+          18.16
+        ],
+        "peak_rss_kib": 1714,
+        "raw_rss_kib": [
+          1752,
+          1628,
+          1456,
+          1748,
+          1788
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "4288055220",
+        "median_ms": 17.47,
+        "raw_ms": [
+          17.04,
+          17.47,
+          17.47,
+          17.81,
+          17.5
+        ],
+        "peak_rss_kib": 1680,
+        "raw_rss_kib": [
+          1684,
+          1788,
+          1556,
+          1748,
+          1676
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 0.9895,
+      "bend_vs_c_o3_native": 1.0286,
+      "bend_vs_c_rss_ratio": 3.6196
+    },
+    {
+      "id": "s3_polybench_floyd_warshall",
+      "stratum": "S3",
+      "upstream_repo": "MatthiasJReisinger/PolyBenchC-4.2.1",
+      "upstream_file": "vendor/PolyBenchC-4.2.1/medley/floyd-warshall/floyd-warshall.c",
+      "license": "BSD-style (OSU)",
+      "description": "PolyBench/C floyd-warshall (SMALL_DATASET N=180 integer APSP)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "712492213",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "712492213",
+        "median_ms": 14.29,
+        "raw_ms": [
+          14.25,
+          14.52,
+          14.64,
+          14.29,
+          14.14
+        ],
+        "peak_rss_kib": 4164,
+        "raw_rss_kib": [
+          4200,
+          4128,
+          4148,
+          4208,
+          4152
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "712492213",
+        "median_ms": 9.47,
+        "raw_ms": [
+          9.8,
+          8.89,
+          9.47,
+          9.84,
+          9.4
+        ],
+        "peak_rss_kib": 1598,
+        "raw_rss_kib": [
+          1632,
+          1564,
+          1648,
+          1788,
+          1564
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "712492213",
+        "median_ms": 9.01,
+        "raw_ms": [
+          9.01,
+          9.14,
+          9.2,
+          8.71,
+          8.92
+        ],
+        "peak_rss_kib": 1508,
+        "raw_rss_kib": [
+          1560,
+          1504,
+          1508,
+          1692,
+          1508
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.509,
+      "bend_vs_c_o3_native": 1.586,
+      "bend_vs_c_rss_ratio": 2.6058
+    },
+    {
+      "id": "s3_polybench_nussinov",
+      "stratum": "S3",
+      "upstream_repo": "MatthiasJReisinger/PolyBenchC-4.2.1",
+      "upstream_file": "vendor/PolyBenchC-4.2.1/medley/nussinov/nussinov.c",
+      "license": "BSD-style (OSU)",
+      "description": "PolyBench/C nussinov (MEDIUM_DATASET N=500 RNA folding 2D DP)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "2722428709",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2722428709",
+        "median_ms": 44.12,
+        "raw_ms": [
+          44.12,
+          44.21,
+          43.4,
+          43.77,
+          45.25
+        ],
+        "peak_rss_kib": 6182,
+        "raw_rss_kib": [
+          6232,
+          6120,
+          6164,
+          6200,
+          6224
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2722428709",
+        "median_ms": 24.21,
+        "raw_ms": [
+          24.53,
+          25.04,
+          24.21,
+          24.18,
+          23.96
+        ],
+        "peak_rss_kib": 1734,
+        "raw_rss_kib": [
+          1632,
+          1712,
+          1788,
+          1708,
+          1788
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "2722428709",
+        "median_ms": 20.21,
+        "raw_ms": [
+          20.22,
+          20.21,
+          20.19,
+          20.35,
+          20.15
+        ],
+        "peak_rss_kib": 1680,
+        "raw_rss_kib": [
+          1756,
+          1708,
+          1652,
+          1624,
+          1760
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.8224,
+      "bend_vs_c_o3_native": 2.1831,
+      "bend_vs_c_rss_ratio": 3.5652
+    },
+    {
+      "id": "s3_embench_matmult_int",
+      "stratum": "S3",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/matmult-int/matmult-int.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Embench-IoT matmult-int (20x20 integer matmul x 2000 rounds)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "932836021",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "932836021",
+        "median_ms": 39.47,
+        "raw_ms": [
+          39.32,
+          39.47,
+          40.46,
+          40.03,
+          38.74
+        ],
+        "peak_rss_kib": 4114,
+        "raw_rss_kib": [
+          4088,
+          4184,
+          4208,
+          4136,
+          4076
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "932836021",
+        "median_ms": 18.34,
+        "raw_ms": [
+          18.01,
+          18.34,
+          18.68,
+          20.61,
+          17.71
+        ],
+        "peak_rss_kib": 1612,
+        "raw_rss_kib": [
+          1788,
+          1504,
+          1628,
+          1596,
+          1452
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "932836021",
+        "median_ms": 16.6,
+        "raw_ms": [
+          16.6,
+          16.64,
+          16.5,
+          16.76,
+          16.45
+        ],
+        "peak_rss_kib": 1676,
+        "raw_rss_kib": [
+          1500,
+          1676,
+          1676,
+          1632,
+          1748
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 2.1521,
+      "bend_vs_c_o3_native": 2.3777,
+      "bend_vs_c_rss_ratio": 2.5521
+    },
+    {
+      "id": "s3_clbg_nsieve",
+      "stratum": "S3",
+      "upstream_repo": "hanabi1224/Programming-Language-Benchmarks",
+      "upstream_file": "vendor/clbg/bench/algorithm/nsieve/1.c",
+      "license": "MIT",
+      "description": "CLBG nsieve (m=7: primes up to 1.28M, 640K, 320K)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3957226173",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3957226173",
+        "median_ms": 35.33,
+        "raw_ms": [
+          34.95,
+          35.1,
+          35.33,
+          37.08,
+          35.75
+        ],
+        "peak_rss_kib": 32770,
+        "raw_rss_kib": [
+          32792,
+          32804,
+          32796,
+          32748,
+          32700
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3957226173",
+        "median_ms": 14.8,
+        "raw_ms": [
+          15.16,
+          15.43,
+          14.67,
+          14.77,
+          14.8
+        ],
+        "peak_rss_kib": 1950,
+        "raw_rss_kib": [
+          2056,
+          1952,
+          2008,
+          1948,
+          1948
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3957226173",
+        "median_ms": 14.83,
+        "raw_ms": [
+          14.81,
+          14.86,
+          14.92,
+          14.83,
+          14.83
+        ],
+        "peak_rss_kib": 2030,
+        "raw_rss_kib": [
+          1984,
+          2008,
+          1952,
+          2060,
+          2056
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 2.3872,
+      "bend_vs_c_o3_native": 2.3823,
+      "bend_vs_c_rss_ratio": 16.8051
+    },
+    {
+      "id": "s4_clbg_binary_trees",
+      "stratum": "S4",
+      "upstream_repo": "hanabi1224/Programming-Language-Benchmarks",
+      "upstream_file": "vendor/clbg/bench/algorithm/binarytrees/2.c",
+      "license": "MIT",
+      "description": "CLBG binary-trees (min=4, max=14 recursive tree alloc/check)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "2614006915",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2614006915",
+        "median_ms": 29.45,
+        "raw_ms": [
+          29.92,
+          29.38,
+          29.29,
+          29.45,
+          30.55
+        ],
+        "peak_rss_kib": 6210,
+        "raw_rss_kib": [
+          6224,
+          6116,
+          6244,
+          6132,
+          6236
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2614006915",
+        "median_ms": 26.51,
+        "raw_ms": [
+          26.28,
+          26.83,
+          26.51,
+          26.29,
+          27.09
+        ],
+        "peak_rss_kib": 2428,
+        "raw_rss_kib": [
+          2428,
+          2420,
+          2428,
+          2500,
+          2420
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "2614006915",
+        "median_ms": 26.92,
+        "raw_ms": [
+          26.99,
+          26.94,
+          26.46,
+          26.32,
+          26.92
+        ],
+        "peak_rss_kib": 2516,
+        "raw_rss_kib": [
+          2548,
+          2416,
+          2548,
+          2532,
+          2500
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.1109,
+      "bend_vs_c_o3_native": 1.094,
+      "bend_vs_c_rss_ratio": 2.5577
+    },
+    {
+      "id": "s4_embench_slre",
+      "stratum": "S4",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/slre/libslre.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Embench-IoT slre regex matcher (4000 rotations x 4 patterns)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "292184789",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "292184789",
+        "median_ms": 30.76,
+        "raw_ms": [
+          30.76,
+          30.75,
+          30.57,
+          30.99,
+          32.08
+        ],
+        "peak_rss_kib": 4246,
+        "raw_rss_kib": [
+          4256,
+          4236,
+          4288,
+          4184,
+          4264
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "292184789",
+        "median_ms": 14.12,
+        "raw_ms": [
+          14.53,
+          14.26,
+          13.99,
+          14.12,
+          14.01
+        ],
+        "peak_rss_kib": 1610,
+        "raw_rss_kib": [
+          1692,
+          1624,
+          1652,
+          1452,
+          1596
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "292184789",
+        "median_ms": 14.34,
+        "raw_ms": [
+          13.99,
+          14.31,
+          14.35,
+          14.34,
+          14.63
+        ],
+        "peak_rss_kib": 1596,
+        "raw_rss_kib": [
+          1596,
+          1628,
+          1680,
+          1564,
+          1564
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 2.1785,
+      "bend_vs_c_o3_native": 2.145,
+      "bend_vs_c_rss_ratio": 2.6373
+    },
+    {
+      "id": "s4_embench_sglib_rbtree",
+      "stratum": "S4",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/sglib-combined/sglib.h",
+      "license": "GPL-3.0-or-later",
+      "description": "Embench-IoT sglib Red-Black Tree (300 rounds x 512 inserts + inorder)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3514293893",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3514293893",
+        "median_ms": 112.07,
+        "raw_ms": [
+          112.07,
+          112.32,
+          111.99,
+          112.97,
+          111.32
+        ],
+        "peak_rss_kib": 4218,
+        "raw_rss_kib": [
+          4224,
+          4136,
+          4212,
+          4212,
+          4256
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3514293893",
+        "median_ms": 25.84,
+        "raw_ms": [
+          25.88,
+          26.41,
+          25.84,
+          25.66,
+          25.66
+        ],
+        "peak_rss_kib": 1612,
+        "raw_rss_kib": [
+          1788,
+          1564,
+          1692,
+          1556,
+          1628
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3514293893",
+        "median_ms": 26.01,
+        "raw_ms": [
+          26.26,
+          26.01,
+          26.05,
+          25.82,
+          25.12
+        ],
+        "peak_rss_kib": 1664,
+        "raw_rss_kib": [
+          1556,
+          1456,
+          1644,
+          1692,
+          1748
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 4.3371,
+      "bend_vs_c_o3_native": 4.3087,
+      "bend_vs_c_rss_ratio": 2.6166
+    },
+    {
+      "id": "s4_embench_sglib_listsort",
+      "stratum": "S4",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/sglib-combined/sglib.h",
+      "license": "GPL-3.0-or-later",
+      "description": "Embench-IoT sglib singly-linked list mergesort (400 rounds x 512 nodes)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "283061905",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "283061905",
+        "median_ms": 65.61,
+        "raw_ms": [
+          66.2,
+          66.79,
+          65.61,
+          65.25,
+          65.27
+        ],
+        "peak_rss_kib": 4126,
+        "raw_rss_kib": [
+          4056,
+          4116,
+          4160,
+          4136,
+          4156
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "283061905",
+        "median_ms": 15.8,
+        "raw_ms": [
+          15.96,
+          15.93,
+          15.8,
+          15.27,
+          15.3
+        ],
+        "peak_rss_kib": 1612,
+        "raw_rss_kib": [
+          1600,
+          1648,
+          1624,
+          1684,
+          1600
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "283061905",
+        "median_ms": 15.39,
+        "raw_ms": [
+          15.52,
+          15.42,
+          15.03,
+          15.27,
+          15.39
+        ],
+        "peak_rss_kib": 1614,
+        "raw_rss_kib": [
+          1788,
+          1504,
+          1604,
+          1676,
+          1624
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 4.1525,
+      "bend_vs_c_o3_native": 4.2632,
+      "bend_vs_c_rss_ratio": 2.5596
+    },
+    {
+      "id": "s5_jsmn_json",
+      "stratum": "S5",
+      "upstream_repo": "zserge/jsmn",
+      "upstream_file": "vendor/jsmn/jsmn.h",
+      "license": "MIT",
+      "description": "zserge/jsmn JSON tokenizer (4000 rounds x 448-byte nested JSON)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "2505617285",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2505617285",
+        "median_ms": 94.33,
+        "raw_ms": [
+          94.85,
+          94.25,
+          95.9,
+          93.64,
+          94.33
+        ],
+        "peak_rss_kib": 4274,
+        "raw_rss_kib": [
+          4164,
+          4392,
+          4328,
+          4280,
+          4268
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "2505617285",
+        "median_ms": 12.67,
+        "raw_ms": [
+          15.53,
+          12.69,
+          12.54,
+          12.67,
+          12.2
+        ],
+        "peak_rss_kib": 1638,
+        "raw_rss_kib": [
+          1680,
+          1564,
+          1500,
+          1596,
+          1748
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "2505617285",
+        "median_ms": 12.13,
+        "raw_ms": [
+          12.13,
+          11.94,
+          12.46,
+          11.99,
+          12.15
+        ],
+        "peak_rss_kib": 1640,
+        "raw_rss_kib": [
+          1500,
+          1632,
+          1604,
+          1648,
+          1748
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 7.4451,
+      "bend_vs_c_o3_native": 7.7766,
+      "bend_vs_c_rss_ratio": 2.6093
+    },
+    {
+      "id": "s5_embench_huffbench",
+      "stratum": "S5",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/huffbench/libhuffbench.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Embench-IoT huffbench Huffman compress + decompress (80 rounds x 500 bytes)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "446085269",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "446085269",
+        "median_ms": 16.09,
+        "raw_ms": [
+          16.09,
+          16.29,
+          16.63,
+          16.05,
+          15.74
+        ],
+        "peak_rss_kib": 4238,
+        "raw_rss_kib": [
+          4228,
+          4304,
+          4184,
+          4248,
+          4216
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "446085269",
+        "median_ms": 5.64,
+        "raw_ms": [
+          5.99,
+          5.81,
+          5.64,
+          5.55,
+          4.37
+        ],
+        "peak_rss_kib": 1638,
+        "raw_rss_kib": [
+          1452,
+          1452,
+          1628,
+          1648,
+          1648
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "446085269",
+        "median_ms": 4.7,
+        "raw_ms": [
+          4.72,
+          4.7,
+          4.76,
+          4.24,
+          4.36
+        ],
+        "peak_rss_kib": 1610,
+        "raw_rss_kib": [
+          1452,
+          1632,
+          1556,
+          1676,
+          1624
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 2.8528,
+      "bend_vs_c_o3_native": 3.4234,
+      "bend_vs_c_rss_ratio": 2.5873
+    },
+    {
+      "id": "s5_embench_tarfind",
+      "stratum": "S5",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/tarfind/tarfind.c",
+      "license": "MIT",
+      "description": "Embench-IoT tarfind POSIX TAR header archive scanner (800 rounds x 35 files)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "1240508654",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "1240508654",
+        "median_ms": 19.21,
+        "raw_ms": [
+          19.21,
+          19.34,
+          19.48,
+          19.04,
+          18.74
+        ],
+        "peak_rss_kib": 4178,
+        "raw_rss_kib": [
+          4056,
+          4180,
+          4188,
+          4220,
+          4144
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "1240508654",
+        "median_ms": 4.53,
+        "raw_ms": [
+          4.4,
+          4.76,
+          4.38,
+          4.53,
+          4.72
+        ],
+        "peak_rss_kib": 1626,
+        "raw_rss_kib": [
+          1556,
+          1752,
+          1508,
+          1624,
+          1684
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "1240508654",
+        "median_ms": 4.3,
+        "raw_ms": [
+          4.36,
+          4.66,
+          4.3,
+          4.1,
+          3.74
+        ],
+        "peak_rss_kib": 1662,
+        "raw_rss_kib": [
+          1676,
+          1456,
+          1676,
+          1500,
+          1688
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 4.2406,
+      "bend_vs_c_o3_native": 4.4674,
+      "bend_vs_c_rss_ratio": 2.5695
+    },
+    {
+      "id": "s5_embench_edn",
+      "stratum": "S5",
+      "upstream_repo": "embench/embench-iot",
+      "upstream_file": "vendor/embench-iot/src/edn/libedn.c",
+      "license": "GPL-3.0-or-later",
+      "description": "Embench-IoT edn DSP filterbank (1200 rounds: vec_mpy1, mac, fir, latsynth, iir1, dct)",
+      "zero_unsafe": true,
+      "bun_check_ok": true,
+      "bun_check_err": "",
+      "checksum_match": true,
+      "oracle_checksum_u32": "3027768702",
+      "bend_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3027768702",
+        "median_ms": 14.09,
+        "raw_ms": [
+          14.78,
+          14.53,
+          14.09,
+          12.37,
+          13.11
+        ],
+        "peak_rss_kib": 4256,
+        "raw_rss_kib": [
+          4172,
+          4280,
+          4164,
+          4264,
+          4248
+        ]
+      },
+      "c_gcc10_o2": {
+        "ok": true,
+        "error": "",
+        "checksum": "3027768702",
+        "median_ms": 7.28,
+        "raw_ms": [
+          7.28,
+          7.48,
+          7.43,
+          6.93,
+          7.2
+        ],
+        "peak_rss_kib": 1650,
+        "raw_rss_kib": [
+          1748,
+          1596,
+          1624,
+          1676,
+          1684
+        ]
+      },
+      "c_gcc10_o3_native": {
+        "ok": true,
+        "error": "",
+        "checksum": "3027768702",
+        "median_ms": 5.21,
+        "raw_ms": [
+          5.21,
+          4.69,
+          5.24,
+          5.33,
+          4.85
+        ],
+        "peak_rss_kib": 1534,
+        "raw_rss_kib": [
+          1504,
+          1500,
+          1596,
+          1504,
+          1628
+        ]
+      },
+      "c_clang_o3_native": null,
+      "bend_vs_c_o2": 1.9354,
+      "bend_vs_c_o3_native": 2.7044,
+      "bend_vs_c_rss_ratio": 2.5794
+    }
+  ]
+}

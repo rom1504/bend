@@ -36,7 +36,7 @@ def load_manifest(manifest: Path = MANIFEST_FILE) -> list[str]:
 
 
 MODULES = load_manifest()
-MAX_BYTES = 1_200_000
+MAX_BYTES = 1_050_000
 
 LOCKED_BUN = ROOT / "research/agy/locked_bun.sh"
 LOCKED_NATIVE = ROOT / "research/agy/locked_native.sh"

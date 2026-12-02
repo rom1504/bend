@@ -1,5 +1,7 @@
 # Compiler architectures and optimization techniques
 
+The [ExecBench research note](execbench.md) proposes a small assembly workbench for checking, proving, and benchmarking replaceable routines inside real callers.
+
 The [Phase83 investigation](phase83/README.md) refreshes Go/LLVM, Zig/Cranelift,
 V8/Lean/Flambda2 source research against current compilation profiles. It finds
 expensive rejected native workers and distinguishes B1 control overhead from

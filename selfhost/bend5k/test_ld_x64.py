@@ -73,48 +73,55 @@ def verify_static_zero_libc(exe: Path) -> None:
 
 
 def link_with_ld_x64(
-    ld_bin: Path, objs: list[Path], out_exe: Path, vmem_kb: int = 2097152
+    ld_bin: Path, objs: list[Path], out_exe: Path, vmem_kb: int = 2097152, keep_existing: bool = False
 ) -> subprocess.CompletedProcess:
-    out_exe.unlink(missing_ok=True)
+    if not keep_existing:
+        out_exe.unlink(missing_ok=True)
     cmd = [str(ld_bin)] + [str(o) for o in objs] + ["-o", str(out_exe)]
     r = run_locked_native(cmd, vmem_kb=vmem_kb, timeout_s=120)
     if r.returncode == 0 and out_exe.exists():
-        os.chmod(out_exe, 0o755)
+        mode = out_exe.stat().st_mode & 0o777
+        assert os.access(out_exe, os.X_OK) and (mode & 0o111) == 0o111, (
+            f"ld_x64 output {out_exe} is not directly executable (mode={oct(mode)}, expected 0755)"
+        )
     return r
 
 
 def gate_hygiene() -> dict:
-    raw = LD_BEND.read_bytes()
-    lines = raw.decode("utf-8").splitlines()
-    unsafe_cnt = sum(1 for ln in lines if "@unsafe" in ln)
-    long_lines = [i + 1 for i, ln in enumerate(lines) if len(ln) > 120]
-    assert unsafe_cnt == 0, f"Found {unsafe_cnt} @unsafe in {LD_BEND}"
-    assert not long_lines, f"Lines > 120 chars in {LD_BEND}: {long_lines[:5]}"
-    info = {
-        "ld_x64_loc": len(lines),
-        "ld_x64_bytes": len(raw),
-        "ld_x64_unsafe": unsafe_cnt,
-        "ld_x64_long_lines": len(long_lines),
-    }
-    print(
-        f"[HYGIENE] PASS: ld_x64.bend={len(lines)} LOC, {len(raw)} B "
-        f"(0 @unsafe, 0 >120 chars)"
-    )
+    info: dict = {}
+    for key, path in (("rt_x64", RT_BEND), ("ld_x64", LD_BEND)):
+        raw = path.read_bytes()
+        lines = raw.decode("utf-8").splitlines()
+        unsafe_cnt = sum(1 for ln in lines if "@unsafe" in ln)
+        long_lines = [i + 1 for i, ln in enumerate(lines) if len(ln) > 120]
+        assert unsafe_cnt == 0, f"Found {unsafe_cnt} @unsafe in {path}"
+        assert not long_lines, f"Lines > 120 chars in {path}: {long_lines[:5]}"
+        info[f"{key}_loc"] = len(lines)
+        info[f"{key}_bytes"] = len(raw)
+        info[f"{key}_unsafe"] = unsafe_cnt
+        info[f"{key}_long_lines"] = len(long_lines)
+        print(
+            f"[HYGIENE] PASS: {path.name}={len(lines)} LOC, {len(raw)} B "
+            f"(0 @unsafe, 0 >120 chars)"
+        )
     return info
 
 
-def gate_bend2_check() -> float:
-    t0 = time.perf_counter()
-    r = subprocess.run(
-        ["bash", str(LOCKED_BUN), "--check-only", str(LD_BEND)],
-        capture_output=True,
-        text=True,
-    )
-    dt = time.perf_counter() - t0
-    if r.returncode != 0 or "ALL PROOFS CHECK" not in r.stdout:
-        raise RuntimeError(f"bend2 --check-only failed:\n{r.stdout}\n{r.stderr}")
-    print(f"[BEND2 CHECK] PASS: ALL PROOFS CHECK ({dt:.2f}s)")
-    return dt
+def gate_bend2_check() -> dict:
+    times: dict = {}
+    for key, path in (("rt_x64", RT_BEND), ("ld_x64", LD_BEND)):
+        t0 = time.perf_counter()
+        r = subprocess.run(
+            ["bash", str(LOCKED_BUN), "--check-only", str(path)],
+            capture_output=True,
+            text=True,
+        )
+        dt = time.perf_counter() - t0
+        if r.returncode != 0 or "ALL PROOFS CHECK" not in r.stdout:
+            raise RuntimeError(f"bend2 --check-only {path.name} failed:\n{r.stdout}\n{r.stderr}")
+        times[f"{key}_s"] = round(dt, 2)
+        print(f"[BEND2 CHECK] PASS: {path.name} -> ALL PROOFS CHECK ({dt:.2f}s)")
+    return times
 
 
 def build_rt_zeroc(work: Path) -> Path:
@@ -138,68 +145,13 @@ def build_rt_zeroc(work: Path) -> Path:
     return rt_zc_o
 
 
-def ensure_compiler_with_read_bytes(work: Path, rt_zc_o: Path, explicit: Path | None) -> tuple[Path, int]:
-    """Return (compiler_path, vmem_kb) that supports File.read_bytes."""
-    if explicit is not None:
-        return explicit, 2097152
-    # Check if BEND5K_O2 already has File.read_bytes wired in
-    probe_o = work / "probe_ld.o"
-    r = run_locked_native([str(BEND5K_O2), "-O2", str(LD_BEND), str(probe_o)], vmem_kb=16777216)
-    if r.returncode == 0 and probe_o.exists() and b"File.read_bytes" in probe_o.read_bytes():
-        probe_o.unlink(missing_ok=True)
-        return BEND5K_O2, 16777216
-    probe_o.unlink(missing_ok=True)
-    # Temporary staging copy of bend5k with 4-line File.read_bytes wiring (untouched in git)
-    src_tmp = work / "b5k_src_tmp"
-    shutil.rmtree(src_tmp, ignore_errors=True)
-    src_tmp.mkdir(parents=True)
-    for f in B5K_DIR.glob("*.bend"):
-        shutil.copy2(f, src_tmp / f.name)
-    shutil.copy2(MANIFEST, src_tmp / "bend5k.manifest")
-    lp = src_tmp / "lower.bend"
-    s = lp.read_text(encoding="utf-8")
-    if "__file_read_bytes" not in s:
-        s = s.replace(
-            "def File.read(f: U32, n: U32) -> IO(U32):\\n  k => __file_read(f, n, k)\\n",
-            "def File.read(f: U32, n: U32) -> IO(U32):\\n  k => __file_read(f, n, k)\\n"
-            "def File.read_bytes(f: U32, n: U32) -> IO(U32):\\n  k => __file_read_bytes(f, n, k)\\n",
-            1,
-        )
-        s = s.replace(
-            'CoreCtorSpec{"__io_emit", 0}]',
-            'CoreCtorSpec{"__io_emit", 0}, CoreCtorSpec{"File.read_bytes", 3}]',
-            1,
-        )
-        s = s.replace(
-            'CoreCtorSpec{"__file_read", 36},',
-            'CoreCtorSpec{"__file_read", 36}, CoreCtorSpec{"__file_read_bytes", 55},',
-            1,
-        )
-        s = s.replace(
-            "low_emit_io_eff(st0, U32.sub(code, 3), [va, vb], vc), low_emit_const(st0, 0)))",
-            "low_emit_io_eff(st0, U32.sub(code, 3), [va, vb], vc), "
-            "Bool.pick(CfgSt, U32.is_eq(code, 55), "
-            "low_emit_io_eff(st0, 39, [va, vb], vc), low_emit_const(st0, 0))))",
-            1,
-        )
-        lp.write_text(s, encoding="utf-8")
-    b5k_o = work / "b5k_rb.o"
-    b5k_bin = work / "bend5k_rb"
-    rc = run_locked_native(
-        [str(BEND5K_O2), "-O2", "--manifest", str(src_tmp / "bend5k.manifest"), str(b5k_o)],
-        vmem_kb=16777216,
-    )
-    if rc.returncode != 0 or not b5k_o.exists():
-        raise RuntimeError(f"temp bend5k_rb compile failed:\n{rc.stdout}\n{rc.stderr}")
-    rl = subprocess.run(
-        [LD, "-static", str(b5k_o), str(rt_zc_o), "-o", str(b5k_bin)],
-        capture_output=True,
-        text=True,
-    )
-    if rl.returncode != 0:
-        raise RuntimeError(f"temp bend5k_rb link failed:\n{rl.stderr}")
-    print(f"[TEMP COMPILER] Built {b5k_bin} ({b5k_bin.stat().st_size} B) with File.read_bytes")
-    return b5k_bin, 2097152
+def resolve_compiler(explicit: Path | None) -> tuple[Path, int]:
+    """Return promoted Proven-31 bend5k_o2 (or explicit --bend5k) directly; no temp patching."""
+    comp = explicit if explicit is not None else BEND5K_O2
+    if not comp.exists():
+        raise RuntimeError(f"bend5k compiler not found: {comp}")
+    vmem_kb = 2097152 if explicit is not None else 16777216
+    return comp, vmem_kb
 
 
 def gate_self_link_fixed_point(
@@ -230,8 +182,11 @@ def gate_self_link_fixed_point(
         raise RuntimeError(f"ld_x64_s1 -> ld_x64_s2 failed:\n{r2.stdout}\n{r2.stderr}")
     verify_static_zero_libc(ld_s2)
 
+    # Pre-create ld_s3 as non-executable 0644 to verify fchmod upgrades existing files to 0755
+    ld_s3.write_bytes(b"placeholder")
+    os.chmod(ld_s3, 0o644)
     t_s3 = time.perf_counter()
-    r3 = link_with_ld_x64(ld_s2, [ld_o, rt_zc_o], ld_s3)
+    r3 = link_with_ld_x64(ld_s2, [ld_o, rt_zc_o], ld_s3, keep_existing=True)
     dt_s3 = time.perf_counter() - t_s3
     if r3.returncode != 0 or not ld_s3.exists():
         raise RuntimeError(f"ld_x64_s2 -> ld_x64_s3 failed:\n{r3.stdout}\n{r3.stderr}")
@@ -433,10 +388,10 @@ def main() -> int:
     try:
         results["hygiene"] = gate_hygiene()
         if not args.skip_check:
-            results["bend2_check_s"] = round(gate_bend2_check(), 2)
+            results["bend2_check"] = gate_bend2_check()
         rt_zc_o = build_rt_zeroc(work)
         results["rt_x64_zeroc_bytes"] = rt_zc_o.stat().st_size
-        compiler, compiler_vmem = ensure_compiler_with_read_bytes(work, rt_zc_o, args.bend5k)
+        compiler, compiler_vmem = resolve_compiler(args.bend5k)
         ld_s2, results["self_link_fp"] = gate_self_link_fixed_point(
             work, compiler, compiler_vmem, rt_zc_o
         )
@@ -445,7 +400,7 @@ def main() -> int:
         results["selfhost_3stage"] = gate_zero_tool_self_host(ld_s2, rt_zc_o, work)
         if args.json_out:
             args.json_out.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-        print("\n=== ALL L31-BEND-LD GATES PASSED ===")
+        print("\n=== ALL L32-LD-X64 GATES PASSED ===")
         return 0
     finally:
         shutil.rmtree(work, ignore_errors=True)

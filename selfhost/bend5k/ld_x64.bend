@@ -765,7 +765,7 @@ def write_exec(+out_path: String, entry: U64, lay: Layout,
   Layout{seg0, seg1, +s0_fsz, +s1_foff, s1_fsz, s1_msz, vmap} = lay
   hdr = build_exec_hdr(entry, s0_fsz, s1_foff, s1_fsz, s1_msz)
   gap = U32.sub(s1_foff, s0_fsz)
-  IO.bind(Result<&1, &1, U32 & String, File>, LdRes<Unit>, File.open(out_path, "w"),
+  IO.bind(Result<&1, &1, U32 & String, File>, LdRes<Unit>, File.open(out_path, "wx"),
     res => write_exec_opened(res, out_path, hdr, seg0, gap, seg1, sym_tabs, vmap, gmap))
 
 def read_obj_bytes(+path: String, got: File & Result<&1, &1, U32 & String, List<&2, U32>>) ->

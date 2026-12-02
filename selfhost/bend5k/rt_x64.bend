@@ -391,7 +391,7 @@ def pass2_go(xs: List<&2, Inst>, +ls: List<&2, LblEnt>, buf: Buf, rels: List<&2,
 type RoData is Data:
   RoData{buf: Buf, core_offs: List<&2, U32>, eff_offs: List<&2, U32>,
     o_exit: U32, o_prts: U32, o_mrts: U32, o_drts: U32,
-    o_mr: U32, o_mrp: U32, o_mw: U32, o_ma: U32, o_mx: U32,
+    o_mr: U32, o_mrp: U32, o_mw: U32, o_ma: U32, o_mx: U32, o_mwx: U32,
     o_eqeq: U32, o_comma: U32, o_con: U32, o_nil: U32, o_tup: U32,
     o_hex: U32, o_err_heap: U32, o_err_fail: U32, o_err_exit: U32,
     o_err_eff: U32, o_err_op: U32}
@@ -413,7 +413,8 @@ def build_rodata_fin(+b2: Buf, co: List<&2, U32>, eo: List<&2, U32>) -> RoData:
   +o_mw = b_len(b8); +b9 = b_cstr(b8, "w")
   +o_ma = b_len(b9); +b10 = b_cstr(b9, "a")
   +o_mx = b_len(b10); +b11 = b_cstr(b10, "x")
-  +o_eq = b_len(b11); +b12 = b_cstr(b11, "{==}")
+  +o_mwx = b_len(b11); +b11x = b_cstr(b11, "wx")
+  +o_eq = b_len(b11x); +b12 = b_cstr(b11x, "{==}")
   +o_cm = b_len(b12); +b13 = b_cstr(b12, ", ")
   +o_con = b_len(b13); +b14 = b_cstr(b13, "Con")
   +o_nil = b_len(b14); +b15 = b_cstr(b14, "Nil")
@@ -424,7 +425,7 @@ def build_rodata_fin(+b2: Buf, co: List<&2, U32>, eo: List<&2, U32>) -> RoData:
   +o_ex = b_len(b19); +b20 = b_cstr(b19, "exit code must be in 0..255")
   +o_ee = b_len(b20); +b21 = b_cstr(b20, "unsupported IO effect")
   +o_eo = b_len(b21); b22 = b_cstr(b21, "unknown primitive op")
-  RoData{b22, co, eo, o_exit, o_prts, o_mrts, o_drts, o_mr, o_mrp, o_mw, o_ma, o_mx,
+  RoData{b22, co, eo, o_exit, o_prts, o_mrts, o_drts, o_mr, o_mrp, o_mw, o_ma, o_mx, o_mwx,
     o_eq, o_cm, o_con, o_nil, o_tup, o_hex, o_eh, o_ef, o_ex, o_ee, o_eo}
 
 def build_rodata() -> RoData:
@@ -3054,7 +3055,7 @@ def emit_show_arr(a: Asm, o_cm: U32) -> Asm:
 # L_SHOW_VAL (131): rdi = mem, esi = d, rdx = w_ptr, ecx = chain
 def emit_show_val(a: Asm, ro: RoData) -> Asm:
   Asm{r_a, +nl_a} = a
-  RoData{_, _, _, _, _, _, _, _, _, _, _, _, +o_eq, +o_cm, +o_con, +o_nil, +o_tup, _, _, _, _, _, _} = ro
+  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, +o_eq, +o_cm, +o_con, +o_nil, +o_tup, _, _, _, _, _, _} = ro
   +l_tail = nl_a
   +l_c1 = U32.add(nl_a, 1)
   +l_c2 = U32.add(nl_a, 2)
@@ -4536,7 +4537,7 @@ def emit_bind_cids(a: Asm, offs: List<&2, U32>, bss_off: U32) -> Asm:
 # Jumps to l_loop after setting [rsp+8] = result item.
 def emit_io_eff_dispatch(a: Asm, ro: RoData, +l_loop: U32) -> Asm:
   Asm{r_a, +nl_a} = a
-  RoData{_, _, _, _, _, _, _, +o_mr, +o_mrp, +o_mw, +o_ma, +o_mx, _, _, _, _, _, _, _, _, _, +o_ee, _} = ro
+  RoData{_, _, _, _, _, _, _, +o_mr, +o_mrp, +o_mw, +o_ma, +o_mx, +o_mwx, _, _, _, _, _, _, _, _, _, +o_ee, _} = ro
   +l_e1 = nl_a
   +l_e2 = U32.add(nl_a, 1)
   +l_e3 = U32.add(nl_a, 2)
@@ -4576,7 +4577,9 @@ def emit_io_eff_dispatch(a: Asm, ro: RoData, +l_loop: U32) -> Asm:
   +l_wr_err = U32.add(nl_a, 36)
   +l_wr_pack = U32.add(nl_a, 37)
   +l_wr_bad = U32.add(nl_a, 38)
-  a_: Asm = Asm{r_a, U32.add(nl_a, 39)}
+  +l_open_m5 = U32.add(nl_a, 39)
+  +l_open_mode = U32.add(nl_a, 40)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 41)}
   _c0_a_ = ems(a_, [
     ILeaRip{8, ".bss", 144}, ILd32{8, 8, 0}, IAluRR{7, False{}, 14, 8}, IJcc{5, l_e1},
     IMovRR{True{}, 7, 3}, IMovRR{True{}, 6, 12}, ILd64{2, 4, 64}, ILea{1, 4, 24},
@@ -4668,13 +4671,20 @@ def emit_io_eff_dispatch(a: Asm, ro: RoData, +l_loop: U32) -> Asm:
     ITestRR{False{}, 0, 0}, IJcc{4, l_open_m4}, IMov32{15, 1089}, IJmp{l_open_sys},
     ILbl{l_open_m4},
     ILd64{7, 4, 40}, ILeaRip{6, ".rodata", o_mx}, ICallLbl{109},
-    ITestRR{False{}, 0, 0}, IJcc{4, l_open_mbad}, IMov32{15, 193}, IJmp{l_open_sys},
+    ITestRR{False{}, 0, 0}, IJcc{4, l_open_m5}, IMov32{15, 193}, IJmp{l_open_sys},
+    ILbl{l_open_m5},
+    ILd64{7, 4, 40}, ILeaRip{6, ".rodata", o_mwx}, ICallLbl{109},
+    ITestRR{False{}, 0, 0}, IJcc{4, l_open_mbad}, IMov32{15, 1073742401}, IJmp{l_open_sys},
     ILbl{l_open_mbad},
     IMov32{15, 4294967295},
     ILbl{l_open_sys},
     ILd64{7, 4, 40}, ICallSym{"b5k_os_free"},
     ILd64{7, 4, 32}, ITestRR{True{}, 7, 7}, IJcc{4, l_open_err},
     IAluRI{7, False{}, 15, 4294967295}, IJcc{4, l_open_err},
+    IMov32{2, 420},
+    ITestRI{15, 1073741824}, IJcc{4, l_open_mode},
+    IMov32{2, 493}, IAluRI{4, False{}, 15, 65535},
+    ILbl{l_open_mode},
     IMovRR{False{}, 6, 15}, ICallSym{"b5k_os_open"}, ISt64{4, 48, 0},
     ILd64{7, 4, 32}, ICallSym{"b5k_os_free"},
     ILd64{8, 4, 48}, ITestRR{True{}, 8, 8}, IJcc{8, l_open_done},
@@ -4789,7 +4799,7 @@ def emit_io_eff_dispatch(a: Asm, ro: RoData, +l_loop: U32) -> Asm:
 # 15. p111_rt_main(edi=argc, rsi=argv, rdx=program) -> eax=exit_code
 def emit_rt_main(a: Asm, +ro: RoData) -> Asm:
   Asm{r_a, +nl_a} = a
-  RoData{_, co, eo, +o_exit, +o_prts, +o_mrts, +o_drts, _, _, _, _, _, _, _, _, _, _, _, +o_eh, _, +o_ex, _, _} = ro
+  RoData{_, co, eo, +o_exit, +o_prts, +o_mrts, +o_drts, _, _, _, _, _, _, _, _, _, _, _, _, +o_eh, _, +o_ex, _, _} = ro
   +l_arg_lp = nl_a
   +l_arg_lit = U32.add(nl_a, 1)
   +l_arg_chk = U32.add(nl_a, 2)
@@ -5250,7 +5260,8 @@ def emit_zc_io(a: Asm) -> Asm:
   +l_rdn = U32.add(nl_a, 10)
   +l_rrt = U32.add(nl_a, 11)
   +l_fsr = U32.add(nl_a, 12)
-  a_: Asm = Asm{r_a, U32.add(nl_a, 13)}
+  +l_oret = U32.add(nl_a, 13)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 14)}
   c0 = ems(a_, [
     IGlb{"b5k_os_write_fd", True{}},
     IMovRR{True{}, 8, 6},
@@ -5283,15 +5294,26 @@ def emit_zc_io(a: Asm) -> Asm:
     ILbl{l_wrt},
     IRet{},
     IGlb{"b5k_os_open", True{}},
+    IMovRR{False{}, 10, 2},
     IMovRR{False{}, 2, 6},
     IMovRR{True{}, 6, 7},
     IMov64{7, 4294967196, 4294967295},
-    IMov32{10, 420},
     ILbl{l_otr},
     IMov32{0, 257},
     IRaw{2, 1295},
     IAluRI{7, True{}, 0, 4294967292},
     IJcc{4, l_otr},
+    ITestRR{True{}, 0, 0},
+    IJcc{8, l_oret},
+    IAluRI{7, False{}, 10, 493},
+    IJcc{5, l_oret},
+    IMovRR{True{}, 8, 0},
+    IMovRR{True{}, 7, 8},
+    IMov32{6, 493},
+    IMov32{0, 91},
+    IRaw{2, 1295},
+    IMovRR{True{}, 0, 8},
+    ILbl{l_oret},
     IRet{},
     IGlb{"b5k_os_read_fd", True{}},
     IPush{3},
@@ -5922,7 +5944,7 @@ def emit_zc_all(a: Asm, zro: ZcRo) -> Asm:
 # --- 10. ELF64 Relocatable Object Writer & CLI Driver ---
 
 def build_rt_asm(+ro: RoData) -> Asm:
-  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, +o_cm, _, _, _, +o_hex, +o_eh, +o_ef, _, _, +o_eo} = ro
+  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, _, +o_cm, _, _, _, +o_hex, +o_eh, +o_ef, _, _, +o_eo} = ro
   a0: Asm = Asm{Nil{}, 1000}
   a1 = emit_cls_fit(a0)
   a2 = emit_streq(a1)
@@ -6111,7 +6133,7 @@ def emit_elf64_mode(zero_c: Bool, ro_buf: Buf, a: Asm) -> List<&2, U32>:
     case True{}: emit_elf64_zc(build_zc_ro(ro_buf), a)
 
 def emit_elf64_ro(zero_c: Bool, +ro: RoData) -> List<&2, U32>:
-  RoData{ro_buf, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _} = ro
+  RoData{ro_buf, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _} = ro
   emit_elf64_mode(zero_c, ro_buf, build_rt_asm(ro))
 
 def emit_elf64(zero_c: Bool) -> List<&2, U32>:

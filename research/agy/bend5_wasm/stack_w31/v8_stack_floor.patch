@@ -1,0 +1,349 @@
+--- a/selfhost/bend5_wasm/check.bend
++++ b/selfhost/bend5_wasm/check.bend
+@@ -283,13 +283,18 @@
+     case Con{+h, t}: chk_map_go(~A, ~B, ~C, ~f, c, t, Con{f(c, h), acc})
+ def chk_map(~A: Data, ~B: Data, ~C: Data, ~f: C -> A -> B, +c: C, xs: List<&2, A>) -> List<&2, B>:
+   chk_map_go(~A, ~B, ~C, ~f, c, xs, Nil{})
++def chk_map2_go(
++  ~A: Data, ~B: Data, ~C1: Data, ~C2: Data, ~f: C1 -> C2 -> A -> B,
++  +c1: C1, +c2: C2, xs: List<&2, A>, acc: List<&2, B>
++) -> List<&2, B>:
++  match xs:
++    case Nil{}: b5k_list_rev(B, acc)
++    case Con{+h, t}: chk_map2_go(~A, ~B, ~C1, ~C2, ~f, c1, c2, t, Con{f(c1, c2, h), acc})
+ def chk_map2(
+   ~A: Data, ~B: Data, ~C1: Data, ~C2: Data, ~f: C1 -> C2 -> A -> B,
+   +c1: C1, +c2: C2, xs: List<&2, A>
+ ) -> List<&2, B>:
+-  match xs:
+-    case Nil{}: Nil{}
+-    case Con{+h, t}: Con{f(c1, c2, h), chk_map2(~A, ~B, ~C1, ~C2, ~f, c1, c2, t)}
++  chk_map2_go(~A, ~B, ~C1, ~C2, ~f, c1, c2, xs, Nil{})
+ def chk_fold(~A: Data, ~S: Data, ~C: Data, ~f: C -> A -> S -> S, +c: C, xs: List<&2, A>, +st: S) -> S:
+   match xs:
+     case Nil{}: st
+--- a/selfhost/bend5_wasm/wasm.bend
++++ b/selfhost/bend5_wasm/wasm.bend
+@@ -922,16 +922,21 @@
+     case TRet{rv}: wasm_emit_ops_ret(ctx, ops, rv, b)
+     case other: wasm_emit_sf_term(ctx, k, lh, in_loop, other, wasm_emit_ops(ctx, ops, b))
+ 
++def wasm_emit_sf_blks_go(blks: List<&2, IrBlock>, done: Bool, +ctx: WasmFnCtx, +k: U32, +stop: U32, +lh: U32,
++  +in_loop: Bool, +close_last: Bool, b: ByteBuf) -> ByteBuf:
++  match blks done:
++    case Nil{} _: b
++    case _ True{}: b
++    case Con{h, t} False{}:
++      IrBlock{_, ops, term} = h
++      b1 = wasm_emit_sf_blk(ctx, k, lh, in_loop, ops, term, b)
++      +k1 = U32.add(k, 1)
++      b2 = w_if(Bool.or(U32.is_lt(k1, stop), close_last), b1, y => wi_end(y), y => y)
++      wasm_emit_sf_blks_go(t, U32.is_ge(k1, stop), ctx, k1, stop, lh, in_loop, close_last, b2)
++
+ def wasm_emit_sf_blks(+ctx: WasmFnCtx, blks: List<&2, IrBlock>, +k: U32, +stop: U32, +lh: U32, +in_loop: Bool,
+   +close_last: Bool, b: ByteBuf) -> ByteBuf:
+-  match blks:
+-    case Nil{}: b
+-    case Con{IrBlock{_, ops, term}, t}:
+-      w_if(U32.is_ge(k, stop), b, x => x,
+-        x => b1 = wasm_emit_sf_blk(ctx, k, lh, in_loop, ops, term, x);
+-          +need_end = Bool.or(U32.is_lt(U32.add(k, 1), stop), close_last);
+-          b2 = w_if(need_end, b1, y => wi_end(y), y => y);
+-          wasm_emit_sf_blks(ctx, t, U32.add(k, 1), stop, lh, in_loop, close_last, b2))
++  wasm_emit_sf_blks_go(blks, U32.is_ge(k, stop), ctx, k, stop, lh, in_loop, close_last, b)
+ 
+ def wasm_drop_blks(n: Nat, blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
+   match n blks:
+@@ -1154,6 +1159,214 @@
+         Bool.pick(U32, U32.is_eq(k, 1), U32.add(c32, 1), c32),
+         Bool.pick(U32, U32.is_eq(k, 2), U32.add(cf32, 1), cf32))
+ 
++
++# --- Liveness-Interval Wasm Local-Slot Packing ---
++
++type WasmLoopRng is Data:
++  WasmLoopRng{ls: U32, le: U32}
++
++type WasmLiveSt is Data:
++  WasmLiveSt{lo: RaVec<U32>, hi: RaVec<U32>, multi: RaVec<Bool>,
++    ubd: RaVec<Bool>, defd: RaVec<Bool>, order: List<&2, U32>}
++
++type WasmOpScan is Data:
++  WasmOpScan{pos: U32, st: WasmLiveSt}
++
++type WasmScanRes is Data:
++  WasmScanRes{st: WasmLiveSt, loops: List<&2, WasmLoopRng>}
++
++def wl_set_u32(c: Bool, v: U32, x: U32, m: RaVec<U32>) -> RaVec<U32>:
++  match c:
++    case True{}: ra_vec_set(U32, 8n, v, x, m)
++    case False{}: m
++
++def wl_set_true(c: Bool, v: U32, m: RaVec<Bool>) -> RaVec<Bool>:
++  match c:
++    case True{}: ra_vec_set(Bool, 8n, v, True{}, m)
++    case False{}: m
++
++def wl_cons_if(c: Bool, v: U32, xs: List<&2, U32>) -> List<&2, U32>:
++  match c:
++    case True{}: Con{v, xs}
++    case False{}: xs
++
++def wl_touch_in(+pos: U32, +is_def: Bool, +v: U32, st: WasmLiveSt) -> WasmLiveSt:
++  WasmLiveSt{+lo, hi, multi, ubd, +defd, order} = st
++  +old_lo = ra_vec_get(U32, 8n, 0, v, lo)
++  +is_new = U32.is_zero(old_lo)
++  +was_def = ra_vec_get(Bool, 8n, False{}, v, defd)
++  +is_md = Bool.and(is_def, was_def)
++  +is_ubd = Bool.and(Bool.not(is_def), Bool.not(was_def))
++  WasmLiveSt{
++    wl_set_u32(is_new, v, pos, lo),
++    ra_vec_set(U32, 8n, v, pos, hi),
++    wl_set_true(is_md, v, multi),
++    wl_set_true(is_ubd, v, ubd),
++    wl_set_true(is_def, v, defd),
++    wl_cons_if(is_new, v, order)}
++
++def wl_touch_c(skip: Bool, +pos: U32, +is_def: Bool, +v: U32, st: WasmLiveSt) -> WasmLiveSt:
++  match skip:
++    case True{}: st
++    case False{}: wl_touch_in(pos, is_def, v, st)
++
++def wl_touch(+arity: U32, +pos: U32, +is_def: Bool, +v: U32, st: WasmLiveSt) -> WasmLiveSt:
++  wl_touch_c(U32.is_lt(v, arity), pos, is_def, v, st)
++
++def wl_touch_list(+arity: U32, +pos: U32, +is_def: Bool, vs: List<&2, U32>, st: WasmLiveSt) -> WasmLiveSt:
++  match vs:
++    case Nil{}: st
++    case Con{v, t}: wl_touch_list(arity, pos, is_def, t, wl_touch(arity, pos, is_def, v, st))
++
++def wl_op_dsts(op: IrOp) -> List<&2, U32>:
++  match op:
++    case IKeep{+d, +s}: Bool.pick(List<&2, U32>, U32.is_eq(d, s), Nil{}, Con{d, Nil{}})
++    case o: opt_op_dsts(o)
++
++def wl_scan_ops(+arity: U32, ops: List<&2, IrOp>, +pos: U32, st: WasmLiveSt) -> WasmOpScan:
++  match ops:
++    case Nil{}: WasmOpScan{pos, st}
++    case Con{+op, t}:
++      st1 = wl_touch_list(arity, pos, False{}, opt_op_uses_list(op), st)
++      st2 = wl_touch_list(arity, pos, True{}, wl_op_dsts(op), st1)
++      wl_scan_ops(arity, t, U32.add(pos, 1), st2)
++
++def wl_edge_c(is_back: Bool, +t: U32, +end_pos: U32, +bstart: RaVec<U32>, loops: List<&2, WasmLoopRng>) -> List<&2, WasmLoopRng>:
++  match is_back:
++    case False{}: loops
++    case True{}: Con{WasmLoopRng{ra_vec_get(U32, 8n, 1, t, bstart), end_pos}, loops}
++
++def wl_edge(+k: U32, +t: U32, +end_pos: U32, +bstart: RaVec<U32>, loops: List<&2, WasmLoopRng>) -> List<&2, WasmLoopRng>:
++  wl_edge_c(U32.is_le(t, k), t, end_pos, bstart, loops)
++
++def wl_sw_edges(+k: U32, +bmap: RaVec<U32>, +end_pos: U32, +bstart: RaVec<U32>,
++  arms: List<&2, IrSwitchArm>, loops: List<&2, WasmLoopRng>) -> List<&2, WasmLoopRng>:
++  match arms:
++    case Nil{}: loops
++    case Con{IrArm{_, tgt}, rest}:
++      wl_sw_edges(k, bmap, end_pos, bstart, rest, wl_edge(k, wasm_blk_idx(bmap, tgt), end_pos, bstart, loops))
++
++def wl_term_edges(+k: U32, +bmap: RaVec<U32>, +end_pos: U32, +bstart: RaVec<U32>,
++  term: IrTerm, loops: List<&2, WasmLoopRng>) -> List<&2, WasmLoopRng>:
++  match term:
++    case TJmp{tgt}: wl_edge(k, wasm_blk_idx(bmap, tgt), end_pos, bstart, loops)
++    case TBr{_, thn, els}:
++      wl_edge(k, wasm_blk_idx(bmap, els), end_pos, bstart,
++        wl_edge(k, wasm_blk_idx(bmap, thn), end_pos, bstart, loops))
++    case TSwitch{_, arms, db}:
++      wl_edge(k, wasm_blk_idx(bmap, db), end_pos, bstart,
++        wl_sw_edges(k, bmap, end_pos, bstart, arms, loops))
++    case _: loops
++
++def wl_scan_blks(+arity: U32, +bmap: RaVec<U32>, blks: List<&2, IrBlock>, +k: U32, +pos: U32,
++  st: WasmLiveSt, bstart: RaVec<U32>, loops: List<&2, WasmLoopRng>) -> WasmScanRes:
++  match blks:
++    case Nil{}: WasmScanRes{st, loops}
++    case Con{IrBlock{_, ops, +term}, t}:
++      +bs1 = ra_vec_set(U32, 8n, k, pos, bstart)
++      +bk1 = U32.add(k, 1)
++      WasmOpScan{+pos1, st1} = wl_scan_ops(arity, ops, pos, st)
++      st2 = wl_touch_list(arity, pos1, False{}, opt_term_uses_list(term), st1)
++      loops1 = wl_term_edges(k, bmap, pos1, bs1, term, loops)
++      wl_scan_blks(arity, bmap, t, bk1, U32.add(pos1, 1), st2, bs1, loops1)
++
++type WasmVarSpan is Data:
++  WasmVarSpan{hi: U32, pinned: Bool}
++
++def wl_ext_loops(loops: List<&2, WasmLoopRng>, +vlo: U32, +vhi: U32, +risk: Bool, +pinned: Bool) -> WasmVarSpan:
++  match loops:
++    case Nil{}: WasmVarSpan{vhi, pinned}
++    case Con{h, rest}:
++      WasmLoopRng{+ls, +le} = h
++      +ext = Bool.and(U32.is_lt(vlo, ls), U32.is_ge(vhi, ls))
++      +pin = Bool.and(risk, Bool.and(U32.is_ge(vlo, ls), U32.is_le(vlo, le)))
++      wl_ext_loops(rest, vlo, Bool.pick(U32, ext, U32.max(vhi, le), vhi), risk, Bool.or(pinned, pin))
++
++type WasmSlot is Data:
++  WasmSlot{id: U32, free_at: U32}
++
++type WasmPool is Data:
++  WasmPool{cnt: U32, slots: List<&2, WasmSlot>}
++
++type WasmAllocRes is Data:
++  WasmAllocRes{id: U32, pool: WasmPool}
++
++def wl_rev_slots(xs: List<&2, WasmSlot>, acc: List<&2, WasmSlot>) -> List<&2, WasmSlot>:
++  match xs:
++    case Nil{}: acc
++    case Con{h, t}: wl_rev_slots(t, Con{h, acc})
++
++def wl_pool_find_go(t: List<&2, WasmSlot>, hit: Bool, +id: U32, +fa: U32, +vlo: U32, +vhi: U32, +cnt: U32,
++  acc: List<&2, WasmSlot>) -> WasmAllocRes:
++  match t hit:
++    case _ True{}: WasmAllocRes{id, WasmPool{cnt, wl_rev_slots(acc, Con{WasmSlot{id, vhi}, t})}}
++    case Nil{} False{}: WasmAllocRes{cnt, WasmPool{U32.add(cnt, 1), Con{WasmSlot{cnt, vhi}, Con{WasmSlot{id, fa}, acc}}}}
++    case Con{h, t2} False{}:
++      WasmSlot{+id2, +fa2} = h
++      wl_pool_find_go(t2, U32.is_lt(fa2, vlo), id2, fa2, vlo, vhi, cnt, Con{WasmSlot{id, fa}, acc})
++
++def wl_pool_find(xs: List<&2, WasmSlot>, +vlo: U32, +vhi: U32, +cnt: U32, acc: List<&2, WasmSlot>) -> WasmAllocRes:
++  match xs:
++    case Nil{}: WasmAllocRes{cnt, WasmPool{U32.add(cnt, 1), Con{WasmSlot{cnt, vhi}, acc}}}
++    case Con{h, t}:
++      WasmSlot{+id, +fa} = h
++      wl_pool_find_go(t, U32.is_lt(fa, vlo), id, fa, vlo, vhi, cnt, acc)
++
++def wl_pool_alloc(+vlo: U32, +vhi: U32, pinned: Bool, pool: WasmPool) -> WasmAllocRes:
++  WasmPool{+cnt, slots} = pool
++  match pinned:
++    case True{}: WasmAllocRes{cnt, WasmPool{U32.add(cnt, 1), slots}}
++    case False{}: wl_pool_find(slots, vlo, vhi, cnt, Nil{})
++
++type WasmPackSt is Data:
++  WasmPackSt{p64: WasmPool, p32: WasmPool, pf32: WasmPool, sidx: RaVec<U32>}
++
++def wl_pack_one(+v: U32, k: U32, +vlo: U32, +vhi: U32, +pinned: Bool, ps: WasmPackSt) -> WasmPackSt:
++  WasmPackSt{p64, p32, pf32, sidx} = ps
++  match k:
++    case 1:
++      WasmAllocRes{id, np} = wl_pool_alloc(vlo, vhi, pinned, p32)
++      WasmPackSt{p64, np, pf32, ra_vec_set(U32, 8n, v, id, sidx)}
++    case 2:
++      WasmAllocRes{id, np} = wl_pool_alloc(vlo, vhi, pinned, pf32)
++      WasmPackSt{p64, p32, np, ra_vec_set(U32, 8n, v, id, sidx)}
++    case _:
++      WasmAllocRes{id, np} = wl_pool_alloc(vlo, vhi, pinned, p64)
++      WasmPackSt{np, p32, pf32, ra_vec_set(U32, 8n, v, id, sidx)}
++
++def wl_pack_go(ord: List<&2, U32>, +vk: RaVec<U32>, +lo: RaVec<U32>, +hi: RaVec<U32>,
++  +multi: RaVec<Bool>, +ubd: RaVec<Bool>, +loops: List<&2, WasmLoopRng>, ps: WasmPackSt) -> WasmPackSt:
++  match ord:
++    case Nil{}: ps
++    case Con{+v, t}:
++      +vlo = ra_vec_get(U32, 8n, 0, v, lo)
++      +vhi0 = ra_vec_get(U32, 8n, vlo, v, hi)
++      +risk = Bool.or(ra_vec_get(Bool, 8n, False{}, v, multi), ra_vec_get(Bool, 8n, False{}, v, ubd))
++      WasmVarSpan{+vhi1, +pin1} = wl_ext_loops(loops, vlo, vhi0, risk, False{})
++      WasmVarSpan{+vhi2, +pin2} = wl_ext_loops(loops, vlo, vhi1, risk, pin1)
++      wl_pack_go(t, vk, lo, hi, multi, ubd, loops,
++        wl_pack_one(v, ra_vec_get(U32, 8n, 0, v, vk), vlo, vhi2, pin2, ps))
++
++def wasm_pack_vlocs(+arity: U32, +bmap: RaVec<U32>, blks: List<&2, IrBlock>, +vk: RaVec<U32>) -> WasmLocAcc:
++  WasmScanRes{WasmLiveSt{lo, hi, multi, ubd, _, ord_rev}, loops} =
++    wl_scan_blks(arity, bmap, blks, 0, 1,
++      WasmLiveSt{RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, RVEmpty{}, Nil{}}, RVEmpty{}, Nil{})
++  WasmPackSt{WasmPool{c64, _}, WasmPool{c32, _}, WasmPool{cf32, _}, sidx} =
++    wl_pack_go(b5k_list_rev(U32, ord_rev), vk, lo, hi, multi, ubd, loops,
++      WasmPackSt{WasmPool{0, Nil{}}, WasmPool{0, Nil{}}, WasmPool{0, Nil{}}, RVEmpty{}})
++  WasmLocAcc{c64, c32, cf32, sidx, RVEmpty{}}
++
++def wasm_apply_vlocs(n: Nat, +v: U32, +vk: RaVec<U32>, +sidx: RaVec<U32>, +b64: U32, +b32: U32, +bf32: U32,
++  vl: RaVec<U32>) -> RaVec<U32>:
++  match n:
++    case 0n: vl
++    case 1n+p:
++      +k = ra_vec_get(U32, 8n, 0, v, vk)
++      +s = ra_vec_get(U32, 8n, 0, v, sidx)
++      +loc = Bool.pick(U32, U32.is_eq(k, 1), U32.add(b32, s),
++        Bool.pick(U32, U32.is_eq(k, 2), U32.add(bf32, s), U32.add(b64, s)))
++      wasm_apply_vlocs(p, U32.add(v, 1), vk, sidx, b64, b32, bf32, ra_vec_set(U32, 8n, v, loc, vl))
++
+ def wasm_assign_vlocs(n: Nat, +v: U32, +vk: RaVec<U32>, +i64: U32, +i32: U32, +if32: U32,
+   vl: RaVec<U32>) -> RaVec<U32>:
+   match n:
+@@ -1199,15 +1412,23 @@
+     case Con{IrBlock{+bid, ops, term}, t}:
+       wasm_rpo_index(t, ra_vec_set(Maybe<&2, IrBlock>, 8n, bid, Some{IrBlock{bid, ops, term}}, m))
+ 
+-def wasm_rpo_sw_succs(arms: List<&2, IrSwitchArm>, acc: List<&2, U32>) -> List<&2, U32>:
++def wasm_rev_u32_app(xs: List<&2, U32>, acc: List<&2, U32>) -> List<&2, U32>:
++  match xs:
++    case Nil{}: acc
++    case Con{h, t}: wasm_rev_u32_app(t, Con{h, acc})
++
++def wasm_rpo_sw_succs_rev(arms: List<&2, IrSwitchArm>, acc: List<&2, U32>) -> List<&2, U32>:
+   match arms:
+     case Nil{}: acc
+-    case Con{IrArm{_, tgt}, t}: Con{tgt, wasm_rpo_sw_succs(t, acc)}
++    case Con{IrArm{_, tgt}, t}: wasm_rpo_sw_succs_rev(t, Con{tgt, acc})
++
++def wasm_rpo_sw_succs(arms: List<&2, IrSwitchArm>, acc: List<&2, U32>) -> List<&2, U32>:
++  wasm_rev_u32_app(wasm_rpo_sw_succs_rev(arms, Nil{}), acc)
+ 
+ def wasm_rpo_succs(term: IrTerm) -> List<&2, U32>:
+   match term:
+     case TJmp{tgt}: Con{tgt, Nil{}}
+-    case TBr{_, thn, els}: Con{thn, Con{els, Nil{}}}
++    case TBr{_, thn, els}: Con{els, Con{thn, Nil{}}}
+     case TSwitch{_, arms, db}: wasm_rpo_sw_succs(arms, Con{db, Nil{}})
+     case _: Nil{}
+ 
+@@ -1923,10 +2144,10 @@
+             wi_loop(wi_lset(wi_i32c(b, entry_idx), pc))), pc), 14), n_blks)), 0))), 0))
+ 
+ def wasm_compile_fn_k2(+fn_map: RaVec<U32>, +heap_byte: U32, +fid: U32, +arity: U32, +nr: U32,
+-  +blks: List<&2, IrBlock>, +n_blks: U32, +bmap: RaVec<U32>, +entry_idx: U32, +vk: RaVec<U32>, +arr_org: RaVec<U32>,
+-  +sf_ok: Bool, +has_loop: Bool, +lh: U32, +v4_ci: V4CallerInfo, +is_v4c: Bool, +c64: U32, +tmp0: U32, +tmp1: U32,
+-  +sav_l: U32, +i32_base: U32, +pc: U32, +it0: U32, +it1: U32, +p32_start: U32, +v32_start: U32, +pf32: U32,
+-  +vf32: U32, ala: WasmLocAcc) -> ByteBuf:
++  +blks: List<&2, IrBlock>, +n_blks: U32, +bmap: RaVec<U32>, +entry_idx: U32, +vk: RaVec<U32>, +sidx: RaVec<U32>,
++  +arr_org: RaVec<U32>, +sf_ok: Bool, +has_loop: Bool, +lh: U32, +v4_ci: V4CallerInfo, +is_v4c: Bool, +c64: U32,
++  +tmp0: U32, +tmp1: U32, +sav_l: U32, +i32_base: U32, +pc: U32, +it0: U32, +it1: U32, +p32_start: U32,
++  +v32_start: U32, +pf32: U32, +vf32: U32, ala: WasmLocAcc) -> ByteBuf:
+   WasmLocAcc{_, +arr_end, _, _, +arr_base} = ala
+   +v4_ai = opt_if(V4ArrInfo, is_v4c, _ => V4ArrNo{},
+     _ => v4a_check(fid, arity, sf_ok, has_loop, lh, n_blks, bmap, blks, arr_org, arr_base, vk))
+@@ -1941,7 +2162,7 @@
+   +cv128 = Bool.pick(U32, is_v4a, U32.add(nr, 1), 0)
+   +vz_l = U32.add(v128_base, nr)
+   +vl0 = wasm_assign_plocs(U32.to_nat(arity), 0, vk, p32_start, i32_end, RVEmpty{})
+-  +vloc = wasm_assign_vlocs(U32.to_nat(U32.sub(nr, arity)), arity, vk, arity, v32_start, U32.add(i32_end, pf32), vl0)
++  +vloc = wasm_apply_vlocs(U32.to_nat(U32.sub(nr, arity)), arity, vk, sidx, arity, v32_start, U32.add(i32_end, pf32), vl0)
+   +ctx: WasmFnCtx = WasmFnCtx{fid, arity, tmp0, tmp1, pc, it0, it1, fn_map, bmap, n_blks, entry_idx,
+     vk, vloc, arr_org, arr_base, heap_byte}
+   b0 = wasm_emit_locals_hdr(c64, c32, cf32, cv128)
+@@ -1959,7 +2180,7 @@
+   WasmArrSt{+arr_org, arr_used, arr_bad} = ast
+   WasmSfInfo{+sf_ok0, +has_loop, +lh} = sfi
+   WasmLocAcc{_, +p32, +pf32, _, _} = pk
+-  WasmLocAcc{+v64, +v32, +vf32, _, _} = lk
++  WasmLocAcc{+v64, +v32, +vf32, +sidx, _} = lk
+   +sf_ok = Bool.and(Bool.and(sf_ok0, U32.is_zero(entry_idx)),
+     Bool.or(Bool.not(has_loop), Bool.or(U32.is_zero(lh), wasm_sf_pre_ok(lh, bmap, blks, 0))))
+   +v4_ci = v4_check_caller(fid, arity, sf_ok, has_loop, lh, n_blks, bmap, blks, v4_map)
+@@ -1974,7 +2195,7 @@
+   +it1 = U32.add(i32_base, 2)
+   +p32_start = U32.add(i32_base, 3)
+   +v32_start = U32.add(p32_start, p32)
+-  wasm_compile_fn_k2(fn_map, heap_byte, fid, arity, nr, blks, n_blks, bmap, entry_idx, vk, arr_org, sf_ok, has_loop,
++  wasm_compile_fn_k2(fn_map, heap_byte, fid, arity, nr, blks, n_blks, bmap, entry_idx, vk, sidx, arr_org, sf_ok, has_loop,
+     lh, v4_ci, is_v4c, c64, tmp0, tmp1, sav_l, i32_base, pc, it0, it1, p32_start, v32_start, pf32, vf32,
+     wasm_assign_arr_locs(U32.to_nat(arity), 0, arr_used, arr_bad, U32.add(v32_start, v32), RVEmpty{}))
+ 
+@@ -1991,7 +2212,7 @@
+     wa_scan_blks(fid, arity, blks, WasmArrSt{wa_init_org(U32.to_nat(arity), 0, RVEmpty{}), RVEmpty{}, RVEmpty{}}),
+     wasm_sf_scan(fid, entry_idx, bmap, blks, 0, WasmSfInfo{True{}, False{}, 0}),
+     wasm_count_kinds(U32.to_nat(arity), 0, vk, 0, 0, 0),
+-    wasm_count_kinds(U32.to_nat(U32.sub(nr, arity)), arity, vk, 0, 0, 0))
++    wasm_pack_vlocs(arity, bmap, blks, vk))
+ 
+ # --- Module Sections Assembly ---
+ 

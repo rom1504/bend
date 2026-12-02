@@ -24,14 +24,12 @@ type KV is Data:
 type CheckRes is Data:
   CheckRes{ok: Bool,err: String,book: Book}
 type KE is Data:
-  KE{type_name: String,arity: U32,fdups: List<&2,Bool>,fers: List<&2,Bool>,ftys: List<&2,KA>
-  }
+  KE{type_name: String,arity: U32,fdups: List<&2,Bool>,fers: List<&2,Bool>,ftys: List<&2,KA>}
 type KD is Data:
   KD{name: String,tname: String,arity: U32}
 type KH is Data:
-  KH{arity: U32,total_arity: U32,n_comp: U32,ret_arrows: U32,is_import: Bool,def_idx: U32,param_tys: List<&2,KA>,
-    live_tys: List<&2,KA>,param_ers: List<&2,Bool>,ret_ty: KA
-  }
+  KH{arity: U32,total_arity: U32,n_comp: U32,ret_arrows: U32,is_import: Bool,def_idx: U32,
+    param_tys: List<&2,KA>,live_tys: List<&2,KA>,param_ers: List<&2,Bool>,ret_ty: KA}
 type KF is Data:
   KF{arg_tys: List<&2,KA>,arg_ers: List<&2,Bool>,ret_ty: KA}
 def ct_set(-A: Data,t: RaVec<Maybe<&2,A>>,+k: U32,v: A) -> RaVec<Maybe<&2,A>>:
@@ -39,9 +37,8 @@ def ct_set(-A: Data,t: RaVec<Maybe<&2,A>>,+k: U32,v: A) -> RaVec<Maybe<&2,A>>:
 def ct_get(-A: Data,t: RaVec<Maybe<&2,A>>,+k: U32) -> Maybe<&2,A>:
   ra_vec_get(Maybe<&2,A>,8n,None{},k,t)
 type KB is Data:
-  KB{syms: SymTab,types: RaVec<Maybe<&2,U32>>,ctors: RaVec<Maybe<&2,KE>>,
-    defs: RaVec<Maybe<&2,KH>>,laws: RaVec<Maybe<&2,LawDef>>,dasts: RaVec<Maybe<&2,Def>>,tdefs: List<&2,TypeDef>
-  }
+  KB{syms: SymTab,types: RaVec<Maybe<&2,U32>>,ctors: RaVec<Maybe<&2,KE>>,defs: RaVec<Maybe<&2,KH>>,
+    laws: RaVec<Maybe<&2,LawDef>>,dasts: RaVec<Maybe<&2,Def>>,tdefs: List<&2,TypeDef>}
 type KC is Data:
   KC{sym: U32,dup: Bool,erased: Bool,is_local: Bool,is_comp: Bool,typ: KA}
 type KN is Data:
@@ -58,8 +55,8 @@ type KK is Data:
 type KU is Data:
   MD{env: List<&2,KC>,goal: KA,e: Expr}
   MP{env: List<&2,KC>,goals: List<&2,KA>,ers: List<&2,Bool>,ncomp: U32,es: List<&2,Expr>}
-  MAA{env: List<&2,KC>,goal: KA,sdups: List<&2,Bool>,stys: List<&2,KA>,ssyms: List<&2,U32>,cs: List<&2,Case>
-  }
+  MAA{env: List<&2,KC>,goal: KA,sdups: List<&2,Bool>,stys: List<&2,KA>,ssyms: List<&2,U32>,
+    cs: List<&2,Case>}
   M9{env: List<&2,KC>,goal: KA,pr: KT,wstrip: List<&2,KC>,body: Expr}
   MQ{env: List<&2,KC>,goal: KA,ss: List<&2,Stmt>}
   M0{env: List<&2,KC>,goal: KA,pr: KT,val: Expr,rest: List<&2,Stmt>}
@@ -74,32 +71,28 @@ def cch(c: List<&2,String>,b: Bool,+a: Bool,+s: String) -> Bool:
     case Nil{} False{} _: False{}
     case Con{h,t} False{} True{}: cch(t,String.starts_with(s,h),True{},s)
     case Con{h,t} False{} False{}: cch(t,String.eq(h,s),False{},s)
-def b5k_chk_str_match(+a: Bool,b: List<&2,String>,+s: String) -> Bool:
-  cch(b,False{},a,s)
+def b5k_chk_str_match(+a: Bool,b: List<&2,String>,+s: String) -> Bool: cch(b,False{},a,s)
 def b5k_chk_is_universe(+a: String) -> Bool:
   b5k_chk_str_match(False{},["Type","Data","Kind","Set","Quant"],a)
 def cd3(+a: String) -> Bool:
-  Bool.or(b5k_chk_str_match(True{},["U32.","F32.","Char.","String.","Bool.","Nat.","List.","Maybe.","Pair.",
-    "Array.","IO.","Map.","File.","NativeHost.","Either.","Result.","Sigma.","Cmp.","Word.","Poll.","Tool.",
-    "Event.","Image.","App.","Socket.","Listener","Window","Audio","Chan","Set.","Base.","Equal.","Empty.",
-    "Quant.","TCP.","UDP.","Process."],a),b5k_chk_str_match(False{},["fst","snd","pair","absurd","id"],a))
-def cel() -> List<&2,KD>:
-  [KD{"Unit","Unit",0},KD{"False","Bool",0},KD{"True","Bool",0},KD{"LT","Cmp",0},KD{"EQ","Cmp",0},KD{"GT","Cmp",0},
-    KD{"Inl","Either",1},KD{"Inr","Either",1},KD{"Tuple","Sigma",2},
-    KD{"Pair","Pair",2},KD{"Zero","Nat",0},KD{"Succ","Nat",1},
-    KD{"None","Maybe",0},KD{"Some","Maybe",1},KD{"Fail","Result",1},
-    KD{"Done","Result",1},KD{"Ready","Poll",1},KD{"Wait","Poll",1},
-    KD{"Nil","List",0},KD{"Con","List",2},KD{"WNil","Word.Nil",0},
-    KD{"WCon","Word.Con",2},KD{"U32","U32",1},KD{"F32","F32",1},
-    KD{"Chr","Char",1},KD{"SNil","String",0},KD{"SCon","String",2},
-    KD{"ALeaf","Array",1},KD{"ANode","Array",2},KD{"MTip","Map",0},
-    KD{"MLeaf","Map",2},KD{"MNode","Map",3},KD{"Emit","IO.OP",1},
-    KD{"Halt","IO.OP",2},KD{"Exit","IO.OP",1},KD{"Pix","Image",1},
-    KD{"Qua","Image",4},KD{"App","App",2},KD{"Key","Event",2},
-    KD{"Text","Event",1},KD{"Press","Event",7},KD{"Move","Event",5},
-    KD{"Leave","Event",1},KD{"Lost","Event",1},KD{"Look","Event",2},
-    KD{"Scroll","Event",4},KD{"Focus","Event",1},KD{"Close","Event",0},
-    KD{"Tool.Mouse","Tool",0},KD{"Tool.Finger","Tool",3},KD{"Tool.Pen","Tool",5}]
+  Bool.or(b5k_chk_str_match(True{},["U32.","F32.","Char.","String.","Bool.","Nat.","List.","Maybe.",
+    "Pair.","Array.","IO.","Map.","File.","NativeHost.","Either.","Result.","Sigma.","Cmp.","Word.",
+    "Poll.","Tool.","Event.","Image.","App.","Socket.","Listener","Window","Audio","Chan","Set.",
+    "Base.","Equal.","Empty.","Quant.","TCP.","UDP.","Process."],a),
+    b5k_chk_str_match(False{},["fst","snd","pair","absurd","id"],a))
+def cel() -> List<&2,KD>: [KD{"Unit","Unit",0},KD{"False","Bool",0},KD{"True","Bool",0},
+  KD{"LT","Cmp",0},KD{"EQ","Cmp",0},KD{"GT","Cmp",0},KD{"Inl","Either",1},KD{"Inr","Either",1},
+  KD{"Tuple","Sigma",2},KD{"Pair","Pair",2},KD{"Zero","Nat",0},KD{"Succ","Nat",1},
+  KD{"None","Maybe",0},KD{"Some","Maybe",1},KD{"Fail","Result",1},KD{"Done","Result",1},
+  KD{"Ready","Poll",1},KD{"Wait","Poll",1},KD{"Nil","List",0},KD{"Con","List",2},
+  KD{"WNil","Word.Nil",0},KD{"WCon","Word.Con",2},KD{"U32","U32",1},KD{"F32","F32",1},
+  KD{"Chr","Char",1},KD{"SNil","String",0},KD{"SCon","String",2},KD{"ALeaf","Array",1},
+  KD{"ANode","Array",2},KD{"MTip","Map",0},KD{"MLeaf","Map",2},KD{"MNode","Map",3},
+  KD{"Emit","IO.OP",1},KD{"Halt","IO.OP",2},KD{"Exit","IO.OP",1},KD{"Pix","Image",1},
+  KD{"Qua","Image",4},KD{"App","App",2},KD{"Key","Event",2},KD{"Text","Event",1},
+  KD{"Press","Event",7},KD{"Move","Event",5},KD{"Leave","Event",1},KD{"Lost","Event",1},
+  KD{"Look","Event",2},KD{"Scroll","Event",4},KD{"Focus","Event",1},KD{"Close","Event",0},
+  KD{"Tool.Mouse","Tool",0},KD{"Tool.Finger","Tool",3},KD{"Tool.Pen","Tool",5}]
 def chk_if(-A: Data,c: Bool,t: U32 -> A,f: U32 -> A) -> A:
   match c:
     case True{}: t(0)
@@ -116,64 +109,61 @@ def cgl(a: U32) -> String:
     case _: "Cmp"
 def ccq(+a: String,c: U32) -> U32:
   match a c:
-    case SCon{Chr{85},_} 1:
-      Bool.pick(U32,b5k_chk_str_match(False{},["U32.inc","U32.not","U32.shl","U32.shr"],a),1,
-      Bool.pick(U32,String.starts_with(a,"U32.is_"),2,
-      Bool.pick(U32,b5k_chk_str_match(False{},["U32.to_nat","U32.log2","U32.popcount","U32.ctz"],a),3,
-      Bool.pick(U32,String.eq(a,"U32.from_nat"),17,Bool.pick(U32,String.eq(a,"U32.to_f32"),4,
-      Bool.pick(U32,b5k_chk_str_match(False{},["U32.show","U32.hex"],a),5,0))))))
+    case SCon{Chr{85},_} 1: u32_sel(b5k_chk_str_match(False{},
+      ["U32.inc","U32.not","U32.shl","U32.shr"],a),1,u32_sel(String.starts_with(a,"U32.is_"),2,
+      u32_sel(b5k_chk_str_match(False{},["U32.to_nat","U32.log2","U32.popcount","U32.ctz"],a),3,
+      u32_sel(String.eq(a,"U32.from_nat"),17,u32_sel(String.eq(a,"U32.to_f32"),4,
+      u32_sel(b5k_chk_str_match(False{},["U32.show","U32.hex"],a),5,0))))))
     case SCon{Chr{85},_} 2:
-      f = b5k_chk_str_match(False{},["U32.add","U32.sub","U32.mul","U32.div","U32.mod","U32.and","U32.or",
-        "U32.xor","U32.min","U32.max"],a)
-      Bool.pick(U32,f,64,Bool.pick(U32,String.starts_with(a,"U32.is_"),65,
-      Bool.pick(U32,b5k_chk_str_match(False{},["U32.shln","U32.shrn","U32.pow"],a),129,
-      Bool.pick(U32,String.eq(a,"U32.cmp"),70,0))))
+      f = b5k_chk_str_match(False{},["U32.add","U32.sub","U32.mul","U32.div","U32.mod","U32.and",
+        "U32.or","U32.xor","U32.min","U32.max"],a)
+      u32_sel(f,64,u32_sel(String.starts_with(a,"U32.is_"),65,
+        u32_sel(b5k_chk_str_match(False{},["U32.shln","U32.shrn","U32.pow"],a),129,
+        u32_sel(String.eq(a,"U32.cmp"),70,0))))
     case SCon{Chr{66},_} 1:
-      Bool.pick(U32,String.eq(a,"Bool.not"),10,Bool.pick(U32,String.eq(a,"Bool.to_u32"),9,0))
-    case SCon{Chr{66},_} 2:
-      Bool.pick(U32,b5k_chk_str_match(False{},["Bool.and","Bool.or","Bool.xor"],a),73,
-      Bool.pick(U32,String.eq(a,"Bool.cmp"),78,0))
-    case SCon{Chr{66},_} 4: Bool.pick(U32,String.eq(a,"Bool.pick"),128,0)
+      u32_sel(String.eq(a,"Bool.not"),10,u32_sel(String.eq(a,"Bool.to_u32"),9,0))
+    case SCon{Chr{66},_} 2: u32_sel(b5k_chk_str_match(False{},["Bool.and","Bool.or","Bool.xor"],a),
+      73,u32_sel(String.eq(a,"Bool.cmp"),78,0))
+    case SCon{Chr{66},_} 4: u32_sel(String.eq(a,"Bool.pick"),128,0)
     case SCon{Chr{83},_} 1:
-      Bool.pick(U32,String.eq(a,"String.is_empty"),34,
-      Bool.pick(U32,b5k_chk_str_match(False{},["String.reverse","String.quote"],a),37,
-      Bool.pick(U32,String.eq(a,"String.length"),35,0)))
+      u32_sel(String.eq(a,"String.is_empty"),34,u32_sel(b5k_chk_str_match(False{},
+        ["String.reverse","String.quote"],a),37,u32_sel(String.eq(a,"String.length"),35,0)))
     case SCon{Chr{83},_} 2:
-      d = Bool.or(String.starts_with(a,"String.is_"),
-        b5k_chk_str_match(False{},["String.eq","String.starts_with","String.ends_with","String.contains"],a))
-      Bool.pick(U32,String.eq(a,"String.append"),100,Bool.pick(U32,d,97,0))
-    case SCon{Chr{67},_} 1:
-      Bool.pick(U32,String.eq(a,"Char.to_u32"),41,Bool.pick(U32,String.eq(a,"Char.from_u32"),6,
-      Bool.pick(U32,String.starts_with(a,"Char.is_"),42,
-      Bool.pick(U32,b5k_chk_str_match(False{},["Char.to_upper","Char.to_lower"],a),46,0))))
+      d = Bool.or(String.starts_with(a,"String.is_"),b5k_chk_str_match(False{},
+        ["String.eq","String.starts_with","String.ends_with","String.contains"],a))
+      u32_sel(String.eq(a,"String.append"),100,u32_sel(d,97,0))
+    case SCon{Chr{67},_} 1: u32_sel(String.eq(a,"Char.to_u32"),41,
+      u32_sel(String.eq(a,"Char.from_u32"),6,u32_sel(String.starts_with(a,"Char.is_"),42,
+      u32_sel(b5k_chk_str_match(False{},["Char.to_upper","Char.to_lower"],a),46,0))))
     case SCon{Chr{67},_} 2:
-      Bool.pick(U32,String.eq(a,"Char.is_eq"),105,Bool.pick(U32,String.eq(a,"Char.quote"),130,0))
-    case SCon{Chr{78},_} 1: Bool.pick(U32,String.eq(a,"Nat.double"),19,0)
+      u32_sel(String.eq(a,"Char.is_eq"),105,u32_sel(String.eq(a,"Char.quote"),130,0))
+    case SCon{Chr{78},_} 1: u32_sel(String.eq(a,"Nat.double"),19,0)
     case SCon{Chr{78},_} 2:
-      e = b5k_chk_str_match(False{},["Nat.add","Nat.sub","Nat.mul","Nat.min","Nat.max","Nat.div","Nat.mod","Nat.pow"],a)
-      Bool.pick(U32,e,82,Bool.pick(U32,String.starts_with(a,"Nat.is_"),81,0))
+      e = b5k_chk_str_match(False{},["Nat.add","Nat.sub","Nat.mul","Nat.min","Nat.max","Nat.div",
+        "Nat.mod","Nat.pow"],a)
+      u32_sel(e,82,u32_sel(String.starts_with(a,"Nat.is_"),81,0))
     case SCon{Chr{70},_} 1:
       b = b5k_chk_str_match(False{},["F32.neg","F32.abs","F32.sqrt","F32.exp","F32.log","F32.log2",
-        "F32.log10","F32.sin","F32.cos","F32.tan","F32.floor","F32.ceil","F32.trunc","F32.round","F32.square"],a)
-      Bool.pick(U32,b,28,Bool.pick(U32,b5k_chk_str_match(False{},["F32.to_u32","F32.bits"],a),25,
-      Bool.pick(U32,String.eq(a,"F32.to_nat"),27,
-      Bool.pick(U32,String.eq(a,"F32.from_nat"),20,Bool.pick(U32,String.eq(a,"F32.show"),29,0)))))
+        "F32.log10","F32.sin","F32.cos","F32.tan","F32.floor","F32.ceil","F32.trunc","F32.round",
+        "F32.square"],a)
+      u32_sel(b,28,u32_sel(b5k_chk_str_match(False{},["F32.to_u32","F32.bits"],a),25,
+        u32_sel(String.eq(a,"F32.to_nat"),27,u32_sel(String.eq(a,"F32.from_nat"),20,
+        u32_sel(String.eq(a,"F32.show"),29,0)))))
     case SCon{Chr{70},_} 2:
-      b = b5k_chk_str_match(False{},["F32.add","F32.sub","F32.mul","F32.div","F32.mod","F32.pow","F32.atan2",
-        "F32.min","F32.max","F32.hypot"],a)
-      Bool.pick(U32,b,91,Bool.pick(U32,String.starts_with(a,"F32.is_"),89,0))
+      b = b5k_chk_str_match(False{},["F32.add","F32.sub","F32.mul","F32.div","F32.mod","F32.pow",
+        "F32.atan2","F32.min","F32.max","F32.hypot"],a)
+      u32_sel(b,91,u32_sel(String.starts_with(a,"F32.is_"),89,0))
     case _ _: 0
 def cea(+e: String,a: U32) -> KF:
   +t = ccq(e,a)
   +b = U32.is_ge(t,64)
-  +k = Bool.pick(U32,b,U32.sub(t,64),U32.sub(t,1))
+  +k = u32_sel(b,U32.sub(t,64),U32.sub(t,1))
   +c = cab(cgl(U32.shrn(k,3n)))
-  f = cab(cgl(U32.and(k,7)))
-  d: KF = KF{Bool.pick(List<&2,KA>,b,[c,c],[c]),Nil{},f}
+  d: KF = KF{Bool.pick(List<&2,KA>,b,[c,c],[c]),Nil{},cab(cgl(U32.and(k,7)))}
   Bool.pick(KF,U32.is_zero(t),KF{Nil{},Nil{},MA{}},Bool.pick(KF,U32.is_eq(t,128),
-      KF{[MA{},cab("Bool"),MA{},MA{}],[True{},False{},False{},False{}],MA{}},
-      Bool.pick(KF,U32.is_eq(t,129),KF{[cab("U32"),cab("Nat")],Nil{},cab("U32")},Bool.pick(KF,U32.is_eq(t,130),
-          KF{[cab("U32"),cab("Char")],Nil{},cab("String")},d))))
+    KF{[MA{},cab("Bool"),MA{},MA{}],[True{},False{},False{},False{}],MA{}},
+    Bool.pick(KF,U32.is_eq(t,129),KF{[cab("U32"),cab("Nat")],Nil{},cab("U32")},
+    Bool.pick(KF,U32.is_eq(t,130),KF{[cab("U32"),cab("Char")],Nil{},cab("String")},d))))
 def chk_maybe(-A: Data,-B: Data,m: Maybe<&2,A>,d: B,f: A -> B) -> B:
   match m:
     case None{}: d
@@ -211,8 +201,8 @@ def chk_map(~A: Data,~B: Data,~C: Data,~f: C -> A -> B,+c: C,a: List<&2,A>) -> L
   match a:
     case Nil{}: Nil{}
     case Con{+h,t}: Con{f(c,h),chk_map(~A,~B,~C,~f,c,t)}
-def chk_map2(~A: Data,~B: Data,~C1: Data,~C2: Data,~f: C1 -> C2 -> A -> B,+a: C1,+b: C2,c: List<&2,A>
-) -> List<&2,B>:
+def chk_map2(~A: Data,~B: Data,~C1: Data,~C2: Data,~f: C1 -> C2 -> A -> B,+a: C1,+b: C2,c: List<&2,
+  A>) -> List<&2,B>:
   match c:
     case Nil{}: Nil{}
     case Con{+h,t}: Con{f(a,b,h),chk_map2(~A,~B,~C1,~C2,~f,a,b,t)}
@@ -221,19 +211,27 @@ def chk_fold(~A: Data,~S: Data,~C: Data,~f: C -> A -> S -> S,+c: C,b: List<&2,A>
     case Nil{}: a
     case Con{+h,t}: chk_fold(~A,~S,~C,~f,c,t,f(c,h,a))
 def ccd(-A: Data,-B: Data,-R: Type,p: KP<A,B>,k: A -> B -> R) -> R:
-  CP{a,b} = p;k(a,b)
+  CP{a,b} = p
+  k(a,b)
 def cc7(-R: Type,a: TypeDef,k: U32 -> List<&2,Param> -> Bool -> List<&2,CtorDef> -> R) -> R:
-  TypeDef{s,b,d,c} = a;k(s,b,d,c)
-def cf7(-R: Type,d: Def,k: U32 -> List<&2,Param> -> Maybe<&2,Expr> -> Expr -> Bool -> String -> R) -> R:
-  Def{s,a,r,b,i,p} = d;k(s,a,r,b,i,p)
+  TypeDef{s,b,d,c} = a
+  k(s,b,d,c)
+def cf7(-R: Type,d: Def,k: U32 -> List<&2,Param> -> Maybe<&2,
+  Expr> -> Expr -> Bool -> String -> R) -> R:
+  Def{s,a,r,b,i,p} = d
+  k(s,a,r,b,i,p)
 def chl(-R: Type,l: LawDef,k: U32 -> List<&2,Param> -> Expr -> R) -> R:
-  LawDef{s,a,r} = l;k(s,a,r)
+  LawDef{s,a,r} = l
+  k(s,a,r)
 def cfu(-R: Type,b: KF,k: List<&2,KA> -> List<&2,Bool> -> KA -> R) -> R:
-  KF{a,e,r} = b;k(a,e,r)
+  KF{a,e,r} = b
+  k(a,e,r)
 def chv(a: TypeDef) -> U32:
-  TypeDef{s,_,_,_} = a;s
+  TypeDef{s,_,_,_} = a
+  s
 def cha(d: Def) -> List<&2,Param>:
-  Def{_,a,_,_,_,_} = d;a
+  Def{_,a,_,_,_,_} = d
+  a
 def chk_td_cs(a: TypeDef) -> List<&2,CtorDef>:
   TypeDef{_,_,_,b} = a
   b
@@ -305,8 +303,7 @@ def ca9(~C: Data,~p: C -> U32 -> Bool,+a: U32,+b: Nat,+c: C,h: List<&2,Expr>) ->
     case 1n+f Con{+e,+t}:
       +g = chk_expr_sym1(e)
       d = Bool.and(U32.is_gt(g,0),Bool.or(U32.is_lt(a,3),U32.is_eq(cag(e),2)))
-      Bool.pick(Bool,d,Bool.or(p(c,U32.sub(g,1)),ca9(~C,~p,a,f,c,t)),ca9(~C,~p,a,f,c,ccn(e,a,t))
-      )
+      Bool.pick(Bool,d,Bool.or(p(c,U32.sub(g,1)),ca9(~C,~p,a,f,c,t)),ca9(~C,~p,a,f,c,ccn(e,a,t)))
 def cco(b: List<&2,Param>,a: List<&2,Expr>) -> List<&2,Expr>:
   match b:
     case Nil{}: a
@@ -320,16 +317,12 @@ def b5k_chk_is_some(-A: Data,m: Maybe<&2,A>) -> Bool:
   match m:
     case Some{_}: True{}
     case None{}: False{}
-def caj(m: Maybe<&2,U32>) -> Bool:
-  U32.is_gt(Maybe.default(&2,U32,m,0),0)
-def b5k_chk_u32_mem(a: List<&2,U32>,+x: U32) -> Bool:
-  p_u32_mem(a,x)
+def caj(m: Maybe<&2,U32>) -> Bool: U32.is_gt(Maybe.default(&2,U32,m,0),0)
+def b5k_chk_u32_mem(a: List<&2,U32>,+x: U32) -> Bool: p_u32_mem(a,x)
 def cci(c: SymTab,a: RaVec<Maybe<&2,U32>>,+b: U32) -> KA:
-  d = caj(ct_get(U32,a,b))
   +e = symtab_name(c,b)
-  Bool.pick(KA,String.eq(e,"Data"),cab("#Data"),Bool.pick(KA,b5k_chk_is_universe(e),MM{},Bool.pick(KA,d,cab(e),M1{b})
-    )
-  )
+  Bool.pick(KA,String.eq(e,"Data"),cab("#Data"),Bool.pick(KA,b5k_chk_is_universe(e),MM{},
+    Bool.pick(KA,caj(ct_get(U32,a,b)),cab(e),M1{b})))
 def cc9(a: KS,b: KS) -> KS:
   match a b:
     case ML{MH{h,c}} M3{d}: ML{MH{h,b5k_list_app(KA,c,d)}}
@@ -348,48 +341,32 @@ def cam(+m: Nat,+d: SymTab,+c: RaVec<Maybe<&2,U32>>,w: KY) -> KS:
     case 0n MI{_}: ML{MA{}}
     case 0n MV{_}: M3{Nil{}}
     case 1n+_ MV{Nil{}}: M3{Nil{}}
-    case 1n+f MV{Con{h,t}}:
-      M3{Con{caw(cam(f,d,c,MI{h})),cgt(cam(f,d,c,MV{t}))
-      }}
+    case 1n+f MV{Con{h,t}}: M3{Con{caw(cam(f,d,c,MI{h})),cgt(cam(f,d,c,MV{t}))}}
     case 1n+_ MI{EVar{e}}: ML{cci(d,c,e)}
     case 1n+_ MI{ERef{e}}: ML{cci(d,c,e)}
-    case 1n+f MI{EApp{EAnn{j,ESet{}},g}}:
-      cc9(cam(f,d,c,MI{j}),cam(f,d,c,MV{g}))
+    case 1n+f MI{EApp{EAnn{j,ESet{}},g}}: cc9(cam(f,d,c,MI{j}),cam(f,d,c,MV{g}))
     case 1n+f MI{EApp{EVar{+e},Con{+o,Nil{}}}}:
-      +v = symtab_name(d,e)
-      k = Bool.and(caj(ct_get(U32,c,e)),Bool.not(String.eq(v,"Kind")))
-      Bool.pick(KS,k,cc9(ML{cci(d,c,e)},cam(f,d,c,MV{[o]})),ML{M4{e,o}}
-      )
+      k = Bool.and(caj(ct_get(U32,c,e)),Bool.not(String.eq(symtab_name(d,e),"Kind")))
+      Bool.pick(KS,k,cc9(ML{cci(d,c,e)},cam(f,d,c,MV{[o]})),ML{M4{e,o}})
     case 1n+f MI{EApp{EVar{+e},Con{+s,Con{+u,Nil{}}}}}:
-      Bool.pick(KS,caj(ct_get(U32,c,e)),cc9(ML{cci(d,c,e)},cam(f,d,c,MV{[s,u]})),ML{MAD{e,s,u}}
-      )
-    case 1n+f MI{EApp{j,g}}:
-      cc9(cam(f,d,c,MI{j}),cam(f,d,c,MV{g}))
-    case 1n+f MI{EAnn{EAll{p,b},ESet{}}}:
-      cam(f,d,c,MI{EAll{p,b}})
+      Bool.pick(KS,caj(ct_get(U32,c,e)),cc9(ML{cci(d,c,e)},cam(f,d,c,MV{[s,u]})),ML{MAD{e,s,u}})
+    case 1n+f MI{EApp{j,g}}: cc9(cam(f,d,c,MI{j}),cam(f,d,c,MV{g}))
+    case 1n+f MI{EAnn{EAll{p,b},ESet{}}}: cam(f,d,c,MI{EAll{p,b}})
     case 1n+f MI{EAll{Param{_,Some{r},+q,l},i}}:
-      ML{MK{Bool.or(q,l),q,caw(cam(f,d,c,MI{r})),caw(cam(f,d,c,MI{i}))
-      }}
-    case 1n+f MI{EAll{Param{_,None{},+q,l},i}}:
-      ML{MK{Bool.or(q,l),q,MA{},caw(cam(f,d,c,MI{i}))}}
+      ML{MK{Bool.or(q,l),q,caw(cam(f,d,c,MI{r})),caw(cam(f,d,c,MI{i}))}}
+    case 1n+f MI{EAll{Param{_,None{},+q,l},i}}: ML{MK{Bool.or(q,l),q,MA{},caw(cam(f,d,c,MI{i}))}}
     case 1n+_ MI{EEq{a,b}}: ML{MO{a,b,MA{},False{}}}
     case 1n+_ MI{EAnn{ELet{PWild{},EAnn{ERefl{},EEq{_,_}},_},_}}: ML{cab("#StuckRwt")}
-    case 1n+f MI{EAnn{EOp{20,a,b},x}}:
-      ML{MO{a,b,caw(cam(f,d,c,MI{x})),False{}}}
-    case 1n+_ MI{EAnn{EOp{21,a,b},_}}:
-      ML{MK{False{},False{},MO{a,b,MA{},False{}},cab("Empty")}}
+    case 1n+f MI{EAnn{EOp{20,a,b},x}}: ML{MO{a,b,caw(cam(f,d,c,MI{x})),False{}}}
+    case 1n+_ MI{EAnn{EOp{21,a,b},_}}: ML{MK{False{},False{},MO{a,b,MA{},False{}},cab("Empty")}}
     case 1n+_ MI{EOp{5,EOp{5,_,_},_}}: ML{cab("Sigma")}
     case 1n+_ MI{EOp{5,_,EOp{5,_,_}}}: ML{cab("Sigma")}
-    case 1n+f MI{EOp{5,a,b}}:
-      ML{MH{"Sigma",[caw(cam(f,d,c,MI{a})),caw(cam(f,d,c,MI{b}))
-      ]}}
+    case 1n+f MI{EOp{5,a,b}}: ML{MH{"Sigma",[caw(cam(f,d,c,MI{a})),caw(cam(f,d,c,MI{b}))]}}
     case 1n+_ MI{EAnn{ENum{+n},EUnit{}}}:
       Bool.pick(KS,U32.is_le(n,2),ML{cab("&" ++ b5k_u32_to_str(n))},ML{MA{}})
-    case 1n+_ MI{ENum{+n}}:
-      Bool.pick(KS,U32.is_le(n,2),ML{cab("&" ++ b5k_u32_to_str(n))},ML{MA{}})
+    case 1n+_ MI{ENum{+n}}: Bool.pick(KS,U32.is_le(n,2),ML{cab("&" ++ b5k_u32_to_str(n))},ML{MA{}})
     case 1n+_ MI{_}: ML{MA{}}
-def cb2(+b: SymTab,+a: RaVec<Maybe<&2,U32>>,e: Expr) -> KA:
-  caw(cam(32n,b,a,MI{e}))
+def cb2(+b: SymTab,+a: RaVec<Maybe<&2,U32>>,e: Expr) -> KA: caw(cam(32n,b,a,MI{e}))
 type KG is Data:
   MG{}
   MC{v: U32}
@@ -426,8 +403,7 @@ def ca3(v: KG) -> U32:
     case MJ{_}: 4
     case MY{_}: 5
     case _: 6
-def cah(v: KG) -> Bool:
-  U32.is_gt(ca3(v),0)
+def cah(v: KG) -> Bool: U32.is_gt(ca3(v),0)
 def cg4(a: KG,b: KG,c: U32) -> KG:
   match a b c:
     case MC{x} MC{y} 0: MC{U32.add(x,y)}
@@ -476,9 +452,7 @@ def cef(+b: SymTab,+a: U32,e: List<&2,KG>) -> KG:
     case Nil{}:
       +d = symtab_name(b,a)
       Bool.pick(KG,String.eq(d,"Zero"),MC{0},Bool.pick(KG,String.eq(d,"True"),MJ{True{}},
-          Bool.pick(KG,String.eq(d,"False"),MJ{False{}},M5{a,Nil{}})
-        )
-      )
+        Bool.pick(KG,String.eq(d,"False"),MJ{False{}},M5{a,Nil{}})))
     case Con{MC{+k},Nil{}}:
       Bool.pick(KG,String.eq(symtab_name(b,a),"Succ"),MC{U32.add(k,1)},M5{a,[MC{k}]})
     case c: M5{a,c}
@@ -486,8 +460,7 @@ def cfh(a: List<&2,KL>,+b: U32) -> KG:
   match a:
     case Nil{}: MG{}
     case Con{KL{s,v},t}: Bool.pick(KG,U32.is_eq(s,b),v,cfh(t,b))
-def cap(+i: Nat,+a: SymTab,q: List<&2,Pat>,r: List<&2,KG>,c: List<&2,KL>
-) -> Maybe<&2,List<&2,KL>>:
+def cap(+i: Nat,+a: SymTab,q: List<&2,Pat>,r: List<&2,KG>,c: List<&2,KL>) -> Maybe<&2,List<&2,KL>>:
   match i q r:
     case 0n _ _: None{}
     case _ Nil{} Nil{}: Some{c}
@@ -504,38 +477,38 @@ def cap(+i: Nat,+a: SymTab,q: List<&2,Pat>,r: List<&2,KG>,c: List<&2,KL>
       Bool.pick(Maybe<&2,List<&2,KL>>,j,cap(f,a,e,g,c),None{})
     case 1n+f Con{PCtr{d,Con{t,Nil{}}},e} Con{MC{+x},g}:
       j = Bool.and(String.eq(symtab_name(a,d),"Succ"),U32.is_gt(x,0))
-      h = cap(f,a,Con{t,e},Con{MC{U32.sub(x,1)},g},c)
-      Bool.pick(Maybe<&2,List<&2,KL>>,j,h,None{})
+      Bool.pick(Maybe<&2,List<&2,KL>>,j,cap(f,a,Con{t,e},Con{MC{U32.sub(x,1)},g},c),None{})
     case 1n+f Con{PCtr{d,n},e} Con{M5{l,o},g}:
       h = cap(f,a,b5k_list_app(Pat,n,e),b5k_list_app(KG,o,g),c)
       Bool.pick(Maybe<&2,List<&2,KL>>,U32.is_eq(d,l),h,None{})
     case _ _ _: None{}
-def cdh(i: List<&2,Case>,f: Maybe<&2,List<&2,KL>>,a: Expr,+b: SymTab,+g: KG,+c: List<&2,KL>
-) -> Maybe<&2,KO>:
+def cdh(i: List<&2,Case>,f: Maybe<&2,List<&2,KL>>,a: Expr,+b: SymTab,+g: KG,+c: List<&2,
+  KL>) -> Maybe<&2,KO>:
   match i f:
     case _ Some{h}: Some{KO{h,a}}
     case Nil{} None{}: None{}
-    case Con{Case{Con{p,Nil{}},e},d} None{}:
-      cdh(d,cap(16n,b,[p],[g],c),e,b,g,c)
+    case Con{Case{Con{p,Nil{}},e},d} None{}: cdh(d,cap(16n,b,[p],[g],c),e,b,g,c)
     case Con{_,d} None{}: cdh(d,None{},a,b,g,c)
 def ceg(f: U32,c: KG,e: KG,g: Maybe<&2,Def>) -> Maybe<&2,KO>:
   match f g:
     case 0 Some{Def{_,Nil{},_,a,False{},_}}: Some{KO{Nil{},a}}
-    case 1 Some{Def{_,Con{Param{b,_,False{},_},Nil{}},_,a,False{},_}}:
-      Some{KO{[KL{b,c}],a}}
+    case 1 Some{Def{_,Con{Param{b,_,False{},_},Nil{}},_,a,False{},_}}: Some{KO{[KL{b,c}],a}}
     case 2 Some{Def{_,Con{Param{b,_,False{},_},Con{Param{d,_,False{},_},Nil{}}},_,a,False{},_}}:
       Some{KO{[KL{d,e},KL{b,c}],a}}
-    case 2 Some{Def{_,Nil{},_,ELam{Con{Param{b,_,_,_},Nil{}},ELam{Con{Param{d,_,_,_},Nil{}},a}},False{},_}}:
-      Some{KO{[KL{d,e},KL{b,c}],a}}
+    case 2 Some{Def{_,Nil{},_,ELam{Con{Param{b,_,_,_},Nil{}},ELam{Con{Param{d,_,_,_},Nil{}},a}},
+      False{},_}}: Some{KO{[KL{d,e},KL{b,c}],a}}
     case _ _: None{}
 def cc5(a: Bool,d: Maybe<&2,Def>) -> Bool:
   match a d:
-    case False{} Some{Def{_,Con{Param{b,_,False{},_},Nil{}},_,EMat{Con{EVar{c},Nil{}},_},False{},_}}:
-      U32.is_eq(b,c)
+    case False{} Some{Def{_,Con{Param{b,_,False{},_},Nil{}},_,EMat{Con{EVar{c},Nil{}},_},False{},
+      _}}: U32.is_eq(b,c)
     case True{} Some{Def{_,Con{Param{b,_,False{},_},Con{Param{_,_,False{},_},Nil{}}},_,
-      EMat{Con{EVar{c},Nil{}},_},False{},_}}:
-      U32.is_eq(b,c)
+      EMat{Con{EVar{c},Nil{}},_},False{},_}}: U32.is_eq(b,c)
     case _ _: False{}
+def ca3_bad(v: KG) -> Bool:
+  +q = ca3(v)
+  Bool.and(U32.is_ge(q,3),U32.is_ne(q,5))
+def ca3_12(v: KG) -> Bool: u32_eq2(ca3(v),1,2)
 def caa(+i: KB,+a0: Nat,+d: Bool,+g: U32,w: KW) -> KG:
   KB{+k,+x,_,+a1,_,+n,_} = i
   match a0 w:
@@ -552,23 +525,17 @@ def caa(+i: KB,+a0: Nat,+d: Bool,+g: U32,w: KW) -> KG:
       +cv = cfh(h,j)
       +y = symtab_name(k,j)
       z = Bool.or(Bool.and(U32.is_gt(g,0),U32.is_gt(cc8(2,ct_get(KH,a1,j)),g)),
-        Bool.and(d,Bool.not(b5k_chk_is_some(Def,ct_get(Def,n,j))))
-      )
-      Bool.pick(KG,cah(cv),cv,Bool.pick(KG,Bool.or(String.eq(y,"Data"),String.eq(y,"Type")),MY{"#U:" ++ y},Bool.pick(
-            KG,caj(ct_get(U32,x,j)),MY{"#T:" ++ y},Bool.pick(KG,z,MW{j},MG{})
-          )
-        )
-      )
+        Bool.and(d,Bool.not(b5k_chk_is_some(Def,ct_get(Def,n,j)))))
+      Bool.pick(KG,cah(cv),cv,Bool.pick(KG,Bool.or(String.eq(y,"Data"),String.eq(y,"Type")),
+        MY{"#U:" ++ y},Bool.pick(KG,caj(ct_get(U32,x,j)),MY{"#T:" ++ y},
+        Bool.pick(KG,z,MW{j},MG{}))))
     case 1n+f MB{+h,ELam{Con{Param{p,_,_,_},Nil{}},r}}:
-      caa(i,f,d,g,MB{Con{KL{p,MW{U32.add(100000,b5k_list_len(KL,h))}},h},r}
-      )
+      caa(i,f,d,g,MB{Con{KL{p,MW{U32.add(100000,b5k_list_len(KL,h))}},h},r})
     case 1n+f MB{h,EUnOp{1,v}}: caa(i,f,d,g,MB{h,v})
     case 1n+f MB{h,EAnn{EOp{0,EAnn{ENum{1},ESet{}},b},EVar{tn}}}:
-      Bool.pick(KG,String.eq(symtab_name(k,tn),"Nat"),MG{},caa(i,f,d,g,MB{h,EOp{0,ENum{1},b}})
-      )
+      Bool.pick(KG,String.eq(symtab_name(k,tn),"Nat"),MG{},caa(i,f,d,g,MB{h,EOp{0,ENum{1},b}}))
     case 1n+f MB{h,EAnn{EOp{0,ENum{1},b},EVar{tn}}}:
-      Bool.pick(KG,String.eq(symtab_name(k,tn),"Nat"),MG{},caa(i,f,d,g,MB{h,EOp{0,ENum{1},b}})
-      )
+      Bool.pick(KG,String.eq(symtab_name(k,tn),"Nat"),MG{},caa(i,f,d,g,MB{h,EOp{0,ENum{1},b}}))
     case 1n+f MB{h,EAnn{v,_}}: caa(i,f,d,g,MB{h,v})
     case 1n++f MB{+h,EOp{+op,a,b}}:
       +l = caa(i,f,d,g,MB{h,a})
@@ -576,38 +543,30 @@ def caa(+i: KB,+a0: Nat,+d: Bool,+g: U32,w: KW) -> KG:
       +u = cg4(l,o,op)
       m = Bool.and(Bool.or(d,U32.is_eq(op,5)),Bool.and(cah(l),cah(o)))
       Bool.pick(KG,cah(u),u,Bool.pick(KG,m,MR{U32.add(200000,op),[l,o]},MG{}))
-    case 1n++f MB{+h,EIf{c,t,el}}:
-      caa(i,f,d,g,MAN{h,caa(i,f,d,g,MB{h,c}),t,el})
+    case 1n++f MB{+h,EIf{c,t,el}}: caa(i,f,d,g,MAN{h,caa(i,f,d,g,MB{h,c}),t,el})
     case 1n++f MB{+h,EMat{Con{sc,Nil{}},cs}}:
       +sv = caa(i,f,d,g,MB{h,sc})
-      Bool.pick(KG,(+q = ca3(sv);Bool.and(U32.is_ge(q,3),U32.is_ne(q,5))),
-        caa(i,f,d,g,MU{cdh(cs,None{},EUnit{},k,sv,h)}),MG{}
-      )
+      Bool.pick(KG,ca3_bad(sv),caa(i,f,d,g,MU{cdh(cs,None{},EUnit{},k,sv,h)}),MG{})
     case 1n+f MB{_,ECtr{j,Nil{}}}: cef(k,j,Nil{})
-    case 1n+f MB{h,ECtr{j,Con{a,Nil{}}}}:
-      cef(k,j,[caa(i,f,d,g,MB{h,a})])
+    case 1n+f MB{h,ECtr{j,Con{a,Nil{}}}}: cef(k,j,[caa(i,f,d,g,MB{h,a})])
     case 1n++f MB{+h,ECtr{j,Con{a,Con{b,Nil{}}}}}:
-      cef(k,j,[caa(i,f,d,g,MB{h,a}),caa(i,f,d,g,MB{h,b})
-      ])
+      cef(k,j,[caa(i,f,d,g,MB{h,a}),caa(i,f,d,g,MB{h,b})])
     case 1n++f MB{+h,EPair{a,b}}:
       +l = caa(i,f,d,g,MB{h,a})
       +o = caa(i,f,d,g,MB{h,b})
       Bool.pick(KG,Bool.and(cah(l),cah(o)),MAF{l,o},MG{})
-    case 1n++f MB{+h,EApp{ELam{Con{Param{p1,_,_,_},Nil{}},ELam{Con{Param{p2,_,_,_},Nil{}},r}},Con{a,Con{b,Nil{}}}}}:
+    case 1n++f MB{+h,EApp{ELam{Con{Param{p1,_,_,_},Nil{}},ELam{Con{Param{p2,_,_,_},Nil{}},r}},
+      Con{a,Con{b,Nil{}}}}}:
       +l = caa(i,f,d,g,MB{h,a})
       +o = caa(i,f,d,g,MB{h,b})
-      Bool.pick(KG,Bool.and(cah(l),cah(o)),caa(i,f,d,g,MB{[KL{p2,o},KL{p1,l}],r}),MG{}
-      )
-    case 1n+f MB{_,EApp{EVar{+j},Nil{}}}:
-      caa(i,f,d,g,MU{ceg(0,MG{},MG{},ct_get(Def,n,j))})
+      Bool.pick(KG,Bool.and(cah(l),cah(o)),caa(i,f,d,g,MB{[KL{p2,o},KL{p1,l}],r}),MG{})
+    case 1n+f MB{_,EApp{EVar{+j},Nil{}}}: caa(i,f,d,g,MU{ceg(0,MG{},MG{},ct_get(Def,n,j))})
     case 1n++f MB{h,EApp{EVar{+j},Con{a,Nil{}}}}:
       +l = caa(i,f,d,g,MB{h,a})
       +u = chb(symtab_name(k,j),l)
       +md = ct_get(Def,n,j)
-      +r1 = Bool.pick(KG,cah(u),u,Bool.pick(KG,cah(l),caa(i,f,d,g,MU{ceg(1,l,MG{},md)}),MG{}
-        )
-      )
-      m = Bool.and(d,Bool.and((+q = ca3(l);Bool.or(U32.is_eq(q,1),U32.is_eq(q,2))),cc5(False{},md)))
+      +r1 = Bool.pick(KG,cah(u),u,Bool.pick(KG,cah(l),caa(i,f,d,g,MU{ceg(1,l,MG{},md)}),MG{}))
+      m = Bool.and(d,Bool.and(ca3_12(l),cc5(False{},md)))
       Bool.pick(KG,cah(r1),r1,Bool.pick(KG,m,MR{j,[l]},MG{}))
     case 1n++f MB{+h,EApp{EVar{+j},Con{a,Con{b,Nil{}}}}}:
       +l = caa(i,f,d,g,MB{h,a})
@@ -615,21 +574,16 @@ def caa(+i: KB,+a0: Nat,+d: Bool,+g: U32,w: KW) -> KG:
       +y = symtab_name(k,j)
       +u = chc(y,l,o)
       +md = ct_get(Def,n,j)
-      +r1 = Bool.pick(KG,cah(u),u,Bool.pick(KG,Bool.and(cah(l),cah(o)),caa(i,f,d,g,MU{ceg(2,l,o,md)}),MG{}
-        )
-      )
-      m = Bool.and(d,Bool.and((+q = ca3(l);Bool.or(U32.is_eq(q,1),U32.is_eq(q,2))),
-          Bool.and(cah(o),Bool.or(cc5(True{},md),String.eq(y,"Nat.add"))))
-      )
+      +r1 = Bool.pick(KG,cah(u),u,Bool.pick(KG,Bool.and(cah(l),cah(o)),
+        caa(i,f,d,g,MU{ceg(2,l,o,md)}),MG{}))
+      m = Bool.and(d,Bool.and(ca3_12(l),Bool.and(cah(o),
+        Bool.or(cc5(True{},md),String.eq(y,"Nat.add")))))
       Bool.pick(KG,cah(r1),r1,Bool.pick(KG,m,MR{j,[l,o]},MG{}))
     case 1n++f MB{+h,EApp{EVar{+j},Con{a,Con{b,Con{c,Nil{}}}}}}:
       +l = caa(i,f,d,g,MB{h,a})
       +o = caa(i,f,d,g,MB{h,b})
       +vc = caa(i,f,d,g,MB{h,c})
-      m = Bool.and(d,Bool.and((+q = ca3(vc);Bool.or(U32.is_eq(q,1),U32.is_eq(q,2))),
-          Bool.and(Bool.not((+q = ca3(l);Bool.and(U32.is_ge(q,3),U32.is_ne(q,5)))),
-            Bool.not((+q = ca3(o);Bool.and(U32.is_ge(q,3),U32.is_ne(q,5))))))
-      )
+      m = Bool.and(d,Bool.and(ca3_12(vc),Bool.and(Bool.not(ca3_bad(l)),Bool.not(ca3_bad(o)))))
       Bool.pick(KG,m,MR{j,[vc]},MG{})
     case _ _: MG{}
 def cbc(+g: Nat,a: KG,b: KG) -> Bool:
@@ -642,29 +596,25 @@ def cbc(+g: Nat,a: KG,b: KG) -> Bool:
     case _ MJ{x} MJ{y}: Bool.xor(x,y)
     case _ MW{h} MW{i}: U32.is_ne(h,i)
     case 1n+f MAF{o,p} MAF{q,r}: Bool.or(cbc(f,o,q),cbc(f,p,r))
-    case 1n+f MR{h,d} MR{i,e}:
-      Bool.or(U32.is_ne(h,i),cbc(f,MX{d},MX{e}))
-    case 1n+f M5{h,d} M5{i,e}:
-      Bool.or(U32.is_ne(h,i),cbc(f,MX{d},MX{e}))
+    case 1n+f MR{h,d} MR{i,e}: Bool.or(U32.is_ne(h,i),cbc(f,MX{d},MX{e}))
+    case 1n+f M5{h,d} M5{i,e}: Bool.or(U32.is_ne(h,i),cbc(f,MX{d},MX{e}))
     case 1n+f MX{Con{m,Nil{}}} MX{Con{n,Nil{}}}: cbc(f,m,n)
-    case 1n+f MX{Con{m,Con{s,Nil{}}}} MX{Con{n,Con{t,Nil{}}}}:
-      Bool.or(cbc(f,m,n),cbc(f,s,t))
+    case 1n+f MX{Con{m,Con{s,Nil{}}}} MX{Con{n,Con{t,Nil{}}}}: Bool.or(cbc(f,m,n),cbc(f,s,t))
     case _ x y:
       +j = ca3(x)
       +k = ca3(y)
       l = Bool.and(U32.is_gt(j,0),Bool.and(U32.is_le(j,4),Bool.and(U32.is_gt(k,0),U32.is_le(k,4))))
-      c = Bool.not(Bool.or(Bool.and(U32.is_eq(j,2),U32.is_eq(k,4)),Bool.and(U32.is_eq(j,4),U32.is_eq(k,2))))
+      c = Bool.not(Bool.or(Bool.and(U32.is_eq(j,2),U32.is_eq(k,4)),
+        Bool.and(U32.is_eq(j,4),U32.is_eq(k,2))))
       Bool.and(l,Bool.and(U32.is_ne(j,k),c))
 def cas(+e: KB,+c: U32,+d: Bool,a: Expr,b: Expr) -> Bool:
-  cbc(16n,caa(e,24n,d,c,MB{Nil{},a}),caa(e,24n,d,c,MB{Nil{},b})
-  )
+  cbc(16n,caa(e,24n,d,c,MB{Nil{},a}),caa(e,24n,d,c,MB{Nil{},b}))
 def caf(t: KA) -> U32:
   match t:
     case MA{}: 1
     case MM{}: 2
-    case MH{+h,_}:
-      Bool.pick(U32,String.eq(h,"#Data"),3,Bool.pick(U32,String.eq(h,"Empty"),8,Bool.pick(U32,String.eq(h,"Quant"),9,4))
-      )
+    case MH{+h,_}: u32_sel(String.eq(h,"#Data"),3,u32_sel(String.eq(h,"Empty"),8,
+      u32_sel(String.eq(h,"Quant"),9,4)))
     case MO{_,_,_,_}: 5
     case MK{_,_,_,_}: 6
     case M1{_}: 7
@@ -672,20 +622,18 @@ def caf(t: KA) -> U32:
 def cfz(h: List<&2,KA>,i: List<&2,KA>,c: List<&2,KM>) -> List<&2,KM>:
   match h i:
     case Con{+f,j} Con{+g,k}:
-      +d = caf(f)
       +e = caf(g)
       +a: List<&2,KM> = Con{KM{f,g},c}
-      b = Bool.or(Bool.or(U32.is_eq(d,2),U32.is_eq(d,3)),Bool.or(U32.is_eq(e,2),U32.is_eq(e,3)))
-      cfz(j,k,Bool.pick(List<&2,KM>,b,Con{KM{g,f},a},a))
+      cfz(j,k,Bool.pick(List<&2,KM>,Bool.or(u32_eq2(caf(f),2,3),u32_eq2(e,2,3)),Con{KM{g,f},a},a))
     case _ _: c
 def ced(+b: String,+a: String) -> Bool:
-  chk_if(Bool,String.eq(b,a),_ => True{},_ => (c = Bool.or(Bool.and(String.eq(b,"Bool"),String.ends_with(a,".Bool")),
-      Bool.and(String.eq(a,"Bool"),String.ends_with(b,".Bool")));
-    d = Bool.or(Bool.and(String.eq(b,"List"),String.ends_with(a,".List")),
-      Bool.and(String.eq(a,"List"),String.ends_with(b,".List")));
-    e = Bool.or(Bool.and(String.eq(b,"&2"),Bool.or(String.eq(a,"&1"),String.eq(a,"&0"))),
-      Bool.and(String.eq(b,"&1"),String.eq(a,"&0")));
-    Bool.or(c,Bool.or(d,e))))
+  c = Bool.or(Bool.and(String.eq(b,"Bool"),String.ends_with(a,".Bool")),
+    Bool.and(String.eq(a,"Bool"),String.ends_with(b,".Bool")))
+  d = Bool.or(Bool.and(String.eq(b,"List"),String.ends_with(a,".List")),
+    Bool.and(String.eq(a,"List"),String.ends_with(b,".List")))
+  e = Bool.or(Bool.and(String.eq(b,"&2"),Bool.or(String.eq(a,"&1"),String.eq(a,"&0"))),
+    Bool.and(String.eq(b,"&1"),String.eq(a,"&0")))
+  Bool.or(String.eq(b,a),Bool.or(c,Bool.or(d,e)))
 def cfx(a: Expr,b: Expr) -> Bool:
   match a b:
     case EVar{x} EApp{_,Con{EVar{y},_}}: U32.is_eq(x,y)
@@ -696,20 +644,18 @@ def cae(+j: Nat,+d: KB,q: List<&2,KM>) -> Bool:
   match j q:
     case 0n _: True{}
     case _ Nil{}: True{}
-    case 1n+f Con{KM{MM{},MH{h,_}},c}:
-      Bool.pick(Bool,String.eq(h,"#Data"),False{},cae(f,d,c))
-    case 1n+f Con{KM{MH{h,_},MM{}},c}:
-      Bool.pick(Bool,String.eq(h,"#Data"),cae(f,d,c),False{})
+    case 1n+f Con{KM{MM{},MH{h,_}},c}: Bool.pick(Bool,String.eq(h,"#Data"),False{},cae(f,d,c))
+    case 1n+f Con{KM{MH{h,_},MM{}},c}: Bool.pick(Bool,String.eq(h,"#Data"),cae(f,d,c),False{})
     case 1n+f Con{KM{M4{+k,+e},M4{+l,+g}},c}:
-      i = Bool.or(cas(d,0,False{},EApp{EVar{k},[e]},EApp{EVar{l},[g]}),Bool.and(U32.is_eq(k,l),
-          Bool.or(cas(d,0,False{},e,g),cfx(e,g))))
+      i = Bool.or(cas(d,0,False{},EApp{EVar{k},[e]},EApp{EVar{l},[g]}),
+        Bool.and(U32.is_eq(k,l),Bool.or(cas(d,0,False{},e,g),cfx(e,g))))
       Bool.pick(Bool,i,False{},cae(f,d,c))
     case 1n+f Con{KM{MAD{h,e,g},M1{v}},c}:
       Bool.pick(Bool,cas(d,0,True{},EApp{EVar{h},[e,g]},EVar{v}),False{},cae(f,d,c))
     case 1n+f Con{KM{M1{v},MAD{h,e,g}},c}:
       Bool.pick(Bool,cas(d,0,True{},EVar{v},EApp{EVar{h},[e,g]}),False{},cae(f,d,c))
-    case 1n+f Con{KM{MK{o,m,e,p},MK{r,n,g,s}},c}:
-      Bool.pick(Bool,Bool.or(Bool.xor(m,n),Bool.and(o,Bool.not(r))),False{},cae(f,d,Con{KM{g,e},Con{KM{p,s},c}}))
+    case 1n+f Con{KM{MK{o,m,e,p},MK{r,n,g,s}},c}: Bool.pick(Bool,
+      Bool.or(Bool.xor(m,n),Bool.and(o,Bool.not(r))),False{},cae(f,d,Con{KM{g,e},Con{KM{p,s},c}}))
     case 1n+f Con{KM{MK{_,_,_,_},MH{h,_}},c}:
       Bool.pick(Bool,String.eq(h,"Sigma"),cae(f,d,c),False{})
     case 1n+f Con{KM{MH{h,_},MK{_,_,_,_}},c}:
@@ -717,8 +663,7 @@ def cae(+j: Nat,+d: KB,q: List<&2,KM>) -> Bool:
     case 1n+f Con{KM{MK{_,_,_,_},MO{_,_,_,_}},_}: False{}
     case 1n+f Con{KM{MO{_,_,_,_},MK{_,_,_,_}},_}: False{}
     case 1n+f Con{KM{MO{e,t,_,_},MO{g,u,_,_}},c}:
-      i = Bool.or(cas(d,0,False{},e,g),cas(d,0,False{},t,u))
-      Bool.pick(Bool,i,False{},cae(f,d,c))
+      Bool.pick(Bool,Bool.or(cas(d,0,False{},e,g),cas(d,0,False{},t,u)),False{},cae(f,d,c))
     case 1n+f Con{KM{MO{a,b,_,_},MH{+h,_}},c}:
       w = Bool.or(String.eq(h,"Equal"),Bool.and(String.eq(h,"Empty"),cas(d,0,False{},a,b)))
       Bool.pick(Bool,w,cae(f,d,c),False{})
@@ -750,21 +695,17 @@ def cak(b: Nat,q: List<&2,KV>) -> String:
     case 1n+f Con{MS{MK{_,_,_,_}},a}: "Fn" ++ cak(f,a)
     case 1n+f Con{MS{MO{_,_,_,_}},a}: "Equal" ++ cak(f,a)
     case 1n+f Con{MS{MH{h,Nil{}}},a}: h ++ cak(f,a)
-    case 1n+f Con{MS{MH{h,c}},a}:
-      h ++ "<" ++ cak(f,cd7(c,Con{MAG{">"},a}))
+    case 1n+f Con{MS{MH{h,c}},a}: h ++ "<" ++ cak(f,cd7(c,Con{MAG{">"},a}))
     case 1n+f Con{MS{_},a}: "_" ++ cak(f,a)
 def cbi(a: String,c: KA,b: KA) -> String:
   "check: " ++ a ++ ": type mismatch (expected " ++ cak(64n,[MS{b}])
     ++ ", got " ++ cak(64n,[MS{c}]) ++ ")"
-def cbk(d: KB,a: String,+c: KA,+b: KA,e: KK) -> KK:
-  Bool.pick(KK,cfq(d,c,b),e,ME{cbi(a,c,b)})
+def cbk(d: KB,a: String,+c: KA,+b: KA,e: KK) -> KK: Bool.pick(KK,cfq(d,c,b),e,ME{cbi(a,c,b)})
 def cbw(+a: Bool,d: List<&2,Param>) -> List<&2,Bool>:
   match d:
     case Nil{}: Nil{}
-    case Con{Param{_,_,+c,b},t}:
-      Con{Bool.pick(Bool,a,Bool.or(c,b),c),cbw(a,t)}
-def cb5(+a: Bool,+d: SymTab,+b: RaVec<Maybe<&2,U32>>,i: List<&2,Param>
-) -> List<&2,KA>:
+    case Con{Param{_,_,+c,b},t}: Con{Bool.pick(Bool,a,Bool.or(c,b),c),cbw(a,t)}
+def cb5(+a: Bool,+d: SymTab,+b: RaVec<Maybe<&2,U32>>,i: List<&2,Param>) -> List<&2,KA>:
   match i:
     case Nil{}: Nil{}
     case Con{Param{_,h,c,_},g}:
@@ -774,30 +715,26 @@ def cgu(-A: Data,m: Maybe<&2,U32>,v: A,t: RaVec<Maybe<&2,A>>) -> RaVec<Maybe<&2,
   match m:
     case None{}: t
     case Some{s}: ct_set(A,t,s,v)
-def cec(+c: SymTab,+f: RaVec<Maybe<&2,U32>>,+b: String,h: List<&2,CtorDef>,g: RaVec<Maybe<&2,KE>>
-) -> RaVec<Maybe<&2,KE>>:
+def cec(+c: SymTab,+f: RaVec<Maybe<&2,U32>>,+b: String,h: List<&2,CtorDef>,g: RaVec<Maybe<&2,
+  KE>>) -> RaVec<Maybe<&2,KE>>:
   match h:
     case Nil{}: g
-    case Con{CtorDef{d,_,+a},e}:
-      cec(c,f,b,e,ct_set(KE,g,d,KE{b,b5k_list_len(Param,a),cbw(True{},a),cbw(False{},a),cb5(False{},c,f,a)
-        })
-      )
+    case Con{CtorDef{d,_,+a},e}: cec(c,f,b,e,ct_set(KE,g,d,
+      KE{b,b5k_list_len(Param,a),cbw(True{},a),cbw(False{},a),cb5(False{},c,f,a)}))
 def cdu(a: List<&2,Param>,b: RaVec<Maybe<&2,U32>>) -> RaVec<Maybe<&2,U32>>:
   match a:
     case Nil{}: b
     case Con{Param{s,_,_,_},t}: cdu(t,ct_set(U32,b,s,0))
-def ccx(+a: SymTab,+f: RaVec<Maybe<&2,U32>>,h: List<&2,TypeDef>,g: RaVec<Maybe<&2,KE>>
-) -> RaVec<Maybe<&2,KE>>:
+def ccx(+a: SymTab,+f: RaVec<Maybe<&2,U32>>,h: List<&2,TypeDef>,g: RaVec<Maybe<&2,
+  KE>>) -> RaVec<Maybe<&2,KE>>:
   match h:
     case Nil{}: g
-    case Con{TypeDef{b,d,_,i},c}:
-      e = cec(a,cdu(d,f),symtab_name(a,b),i,g)
-      ccx(a,f,c,e)
+    case Con{TypeDef{b,d,_,i},c}: ccx(a,f,c,cec(a,cdu(d,f),symtab_name(a,b),i,g))
 def cdw(c: RaVec<Maybe<&2,U32>>,e: Expr,+a: U32) -> U32:
   match e:
     case EAll{_,b}: cdw(c,b,U32.add(a,1))
-    case EVar{s}: Bool.pick(U32,caj(ct_get(U32,c,s)),a,U32.add(a,16))
-    case EApp{EVar{s},_}: Bool.pick(U32,caj(ct_get(U32,c,s)),a,U32.add(a,16))
+    case EVar{s}: u32_sel(caj(ct_get(U32,c,s)),a,U32.add(a,16))
+    case EApp{EVar{s},_}: u32_sel(caj(ct_get(U32,c,s)),a,U32.add(a,16))
     case _: U32.add(a,16)
 def cbu(j: List<&2,Param>,e: List<&2,Param>) -> List<&2,Param>:
   match j e:
@@ -829,24 +766,21 @@ type KR is Data:
   KR{syms: SymTab,tm: RaVec<Maybe<&2,U32>>,ds: List<&2,Def>,ps: List<&2,Param>}
 def che(f: KR,+a: U32) -> Bool:
   KR{e,g,h,i} = f
-  b = chk_any(~Param,~U32,~(s => p => U32.is_eq(chk_pm_sym(p),s)),a,i)
   c = Bool.or(cd3(symtab_name(e,a)),Bool.or(caj(ct_get(U32,g,a)),
-      chk_any(~Def,~U32,~(s => d => U32.is_eq(chk_def_sym(d),s)),a,h)))
-  Bool.and(Bool.not(b),Bool.not(c))
-def chj(h: SymTab,l: RaVec<Maybe<&2,U32>>,d: List<&2,Def>,i: List<&2,Param>,c: Bool,j: KA
-) -> KA:
+    chk_any(~Def,~U32,~(s => d => U32.is_eq(chk_def_sym(d),s)),a,h)))
+  Bool.and(Bool.not(chk_any(~Param,~U32,~(s => p => U32.is_eq(chk_pm_sym(p),s)),a,i)),Bool.not(c))
+def chj(h: SymTab,l: RaVec<Maybe<&2,U32>>,d: List<&2,Def>,i: List<&2,Param>,c: Bool,j: KA) -> KA:
   match c j:
     case True{} MO{+a,+b,k,m}:
-      f = ca9(~KR,~(e => s => che(e,s)),4,32n,KR{h,l,d,i},[a,b])
-      Bool.pick(KA,f,cab("Sigma"),MO{a,b,k,m})
+      Bool.pick(KA,ca9(~KR,~(e => s => che(e,s)),4,32n,KR{h,l,d,i},[a,b]),cab("Sigma"),MO{a,b,k,m})
     case _ g: g
 def cb3(+a: Bool,d: List<&2,Param>,+b: U32) -> U32:
   match a d:
     case True{} Con{Param{_,_,True{},True{}},c}: cb3(True{},c,U32.add(b,1))
-    case False{} Con{Param{_,_,e,_},t}: cb3(False{},t,Bool.pick(U32,e,b,U32.add(b,1)))
+    case False{} Con{Param{_,_,e,_},t}: cb3(False{},t,u32_sel(e,b,U32.add(b,1)))
     case _ _: b
-def cen(+a: SymTab,+i: RaVec<Maybe<&2,U32>>,+m: RaVec<Maybe<&2,LawDef>>,
-  +d: List<&2,Def>,o: List<&2,Def>,+j: U32,n: RaVec<Maybe<&2,KH>>) -> RaVec<Maybe<&2,KH>>:
+def cen(+a: SymTab,+i: RaVec<Maybe<&2,U32>>,+m: RaVec<Maybe<&2,LawDef>>,+d: List<&2,Def>,o: List<&2,
+  Def>,+j: U32,n: RaVec<Maybe<&2,KH>>) -> RaVec<Maybe<&2,KH>>:
   match o:
     case Nil{}: n
     case Con{Def{+g,+f,+ret,_,b,_},k}:
@@ -855,61 +789,63 @@ def cen(+a: SymTab,+i: RaVec<Maybe<&2,U32>>,+m: RaVec<Maybe<&2,LawDef>>,
       +h = cdq(f,ret,l)
       +p = Bool.and(Bool.not(b5k_chk_is_some(Expr,ret)),b5k_chk_is_some(LawDef,l))
       cen(a,i,m,d,k,U32.add(j,1),ct_set(KH,n,g,KH{cb3(False{},c,0),b5k_list_len(Param,c),
-          cb3(True{},c,0),chk_maybe(Expr,U32,h,16,e => cdw(i,e,0)),b,j,cb5(False{},a,i,c),cb5(True{},a,i,c),
-          cbw(False{},c),chj(a,i,d,c,p,chk_maybe(Expr,KA,h,MA{},e => cb2(a,i,e)))}))
+        cb3(True{},c,0),chk_maybe(Expr,U32,h,16,e => cdw(i,e,0)),b,j,cb5(False{},a,i,c),
+        cb5(True{},a,i,c),cbw(False{},c),chj(a,i,d,c,p,chk_maybe(Expr,KA,h,MA{},e => cb2(a,i,e)))}))
 def cho(a: SymTab,b: KD,m: RaVec<Maybe<&2,KE>>) -> RaVec<Maybe<&2,KE>>:
   KD{c,d,e} = b
   cgu(KE,symtab_lookup(a,c),KE{d,e,Nil{},Nil{},Nil{}},m)
 def cg2(+b: List<&2,TypeDef>,+c: List<&2,Def>,g: List<&2,LawDef>,+a: SymTab) -> KB:
-  e = chk_fold(~String,~RaVec<Maybe<&2,U32>>,~SymTab,~(o => p => m => cgu(U32,symtab_lookup(o,p),1,m)),a,
-    ["Empty","Unit","Bool","Cmp","Either","Sigma","Pair","Nat","Maybe","Result","Poll","List","Word",
-      "Word.Nil","Word.Con","U32","F32","Char","String","Array","Image","Tool","Event","Map","IO","IO.OP",
-      "App","File","Socket","Listener","Window","Audio","Chan","Quant","Type","Data","Kind","Set"],RVEmpty{})
-  h = chk_fold(~Def,~RaVec<Maybe<&2,U32>>,~Unit,~(_ => d => m => ct_set(U32,m,chk_def_sym(d),0)),Unit{},c,e)
-  +i = chk_fold(~TypeDef,~RaVec<Maybe<&2,U32>>,~Unit,~(_ => q => m => ct_set(U32,m,chv(q),2)),Unit{},b,h)
+  e = chk_fold(~String,~RaVec<Maybe<&2,U32>>,~SymTab,~(o => p => m =>
+    cgu(U32,symtab_lookup(o,p),1,m)),a,["Empty","Unit","Bool","Cmp","Either","Sigma","Pair","Nat",
+    "Maybe","Result","Poll","List","Word","Word.Nil","Word.Con","U32","F32","Char","String","Array",
+    "Image","Tool","Event","Map","IO","IO.OP","App","File","Socket","Listener","Window","Audio",
+    "Chan","Quant","Type","Data","Kind","Set"],RVEmpty{})
+  h = chk_fold(~Def,~RaVec<Maybe<&2,U32>>,~Unit,~(_ => d => m => ct_set(U32,m,chk_def_sym(d),0)),
+    Unit{},c,e)
+  +i = chk_fold(~TypeDef,~RaVec<Maybe<&2,U32>>,~Unit,~(_ => q => m => ct_set(U32,m,chv(q),2)),
+    Unit{},b,h)
   j = chk_fold(~KD,~RaVec<Maybe<&2,KE>>,~SymTab,~cho,a,cel(),RVEmpty{})
-  +n = chk_fold(~LawDef,~RaVec<Maybe<&2,LawDef>>,~Unit,~(_ => l => m => chl(RaVec<Maybe<&2,LawDef>>,l,+s => k => ret =>
-      ct_set(LawDef,m,s,LawDef{s,k,ret}))),Unit{},g,RVEmpty{})
-  f = chk_fold(~Def,~RaVec<Maybe<&2,Def>>,~Unit,~(_ => +d => m => ct_set(Def,m,chk_def_sym(d),d)),Unit{},c,RVEmpty{})
+  +n = chk_fold(~LawDef,~RaVec<Maybe<&2,LawDef>>,~Unit,
+    ~(_ => l => m => chl(RaVec<Maybe<&2,LawDef>>,l,+s => k => ret =>
+    ct_set(LawDef,m,s,LawDef{s,k,ret}))),Unit{},g,RVEmpty{})
+  f = chk_fold(~Def,~RaVec<Maybe<&2,Def>>,~Unit,~(_ => +d => m => ct_set(Def,m,chk_def_sym(d),d)),
+    Unit{},c,RVEmpty{})
   KB{a,i,ccx(a,i,b,j),cen(a,i,n,c,c,1,RVEmpty{}),n,f,b}
-def cd6(g: List<&2,TypeDef>,e: Bool,h: Maybe<&2,TypeDef>,+b: SymTab,+a: Bool,+c: U32,+f: String) -> Maybe<&2,TypeDef>:
+def cd6(g: List<&2,TypeDef>,e: Bool,h: Maybe<&2,TypeDef>,+b: SymTab,+a: Bool,+c: U32,
+  +f: String) -> Maybe<&2,TypeDef>:
   match g e:
     case _ True{}: h
     case Nil{} False{}: None{}
     case Con{TypeDef{+s,i,d,j},t} False{}:
       k = Bool.pick(Bool,a,U32.is_eq(s,c),String.eq(symtab_name(b,s),f))
       cd6(t,k,Some{TypeDef{s,i,d,j}},b,a,c,f)
-def b5k_chk_find_tdef(+b: SymTab,d: List<&2,TypeDef>,+a: Bool,+c: U32,+e: String) -> Maybe<&2,TypeDef>:
-  cd6(d,False{},None{},b,a,c,e)
+def b5k_chk_find_tdef(+b: SymTab,d: List<&2,TypeDef>,+a: Bool,+c: U32,
+  +e: String) -> Maybe<&2,TypeDef>: cd6(d,False{},None{},b,a,c,e)
 def cew(s: String,a: String) -> String:
   match s:
     case SNil{}: a
     case SCon{+c,t}: cew(t,Bool.pick(String,U32.is_eq(Char.to_u32(c),46),SNil{},SCon{c,a}))
 def cbh(e: KB,+c: U32) -> Maybe<&2,KE>:
   KB{+b,_,+a,d,_,_,_} = e
-  chk_maybe(KE,Maybe<&2,KE>,ct_get(KE,a,c),chk_maybe(KH,Maybe<&2,KE>,ct_get(KH,d,c),None{},
-      _ => chk_maybe(U32,Maybe<&2,KE>,symtab_lookup(b,String.reverse(cew(symtab_name(b,c),SNil{}))),None{},
-        f => ct_get(KE,a,f))),
-    g => Some{g})
+  chk_maybe(KE,Maybe<&2,KE>,ct_get(KE,a,c),chk_maybe(KH,Maybe<&2,KE>,ct_get(KH,d,c),None{},_ =>
+    chk_maybe(U32,Maybe<&2,KE>,symtab_lookup(b,String.reverse(cew(symtab_name(b,c),SNil{}))),None{},
+    f => ct_get(KE,a,f))),g => Some{g})
 def cbx(g: KB,+a: U32) -> Bool:
   KB{d,b,c,e,f,_,_} = g
   chk_maybe(KH,Bool,ct_get(KH,e,a),Bool.or(Bool.or(b5k_chk_is_some(KE,ct_get(KE,c,a)),
-      Bool.or(b5k_chk_is_some(U32,ct_get(U32,b,a)),b5k_chk_is_some(LawDef,ct_get(LawDef,f,a)))),cd3(symtab_name(d,a))),
-    _ => True{})
+    Bool.or(b5k_chk_is_some(U32,ct_get(U32,b,a)),b5k_chk_is_some(LawDef,ct_get(LawDef,f,a)))),
+    cd3(symtab_name(d,a))),_ => True{})
 def cds(e: List<&2,KC>,f: Bool,d: Bool,i: Bool,g: Bool,t: KA,+a: U32) -> KQ:
   match e f:
     case _ True{}: M6{d,i,g,t}
     case Nil{} False{}: MT{}
-    case Con{KC{s,j,h,b,_,k},c} False{}:
-      cds(c,U32.is_eq(s,a),j,h,b,k,a)
-def cao(a: List<&2,KC>,+b: U32) -> KQ:
-  cds(a,False{},False{},False{},False{},MA{},b)
+    case Con{KC{s,j,h,b,_,k},c} False{}: cds(c,U32.is_eq(s,a),j,h,b,k,a)
+def cao(a: List<&2,KC>,+b: U32) -> KQ: cds(a,False{},False{},False{},False{},MA{},b)
 def cfc(+a: String,c: List<&2,U32>,+b: List<&2,U32>) -> KK:
   match c:
     case Nil{}: MF{b}
-    case Con{+h,t}:
-      chk_if(KK,b5k_chk_u32_mem(b,h),_ => ME{"check: " ++ a ++ ": affine variable consumed more than allowed"},
-        _ => cfc(a,t,Con{h,b}))
+    case Con{+h,t}: chk_if(KK,b5k_chk_u32_mem(b,h),_ =>
+      ME{"check: " ++ a ++ ": affine variable consumed more than allowed"},_ => cfc(a,t,Con{h,b}))
 def ceu(c: List<&2,U32>,+b: List<&2,U32>,+a: List<&2,U32>) -> List<&2,U32>:
   match c:
     case Nil{}: a
@@ -924,9 +860,9 @@ def cev(+b: List<&2,KC>,u: List<&2,U32>,+a: List<&2,U32>) -> List<&2,U32>:
     case Con{+h,t}: cev(b,t,Bool.pick(List<&2,U32>,cbq(b,h),a,Con{h,a}))
 def ce8(a: RaVec<Maybe<&2,Def>>,e: Expr) -> Expr:
   match e:
-    case EApp{EVar{+s},Nil{}}:
-      chk_maybe(Def,Expr,ct_get(Def,a,s),EApp{EVar{s},Nil{}},d => cf7(Expr,d,_ => g => _ => c => f => _ =>
-          Bool.pick(Expr,Bool.and(U32.is_zero(b5k_list_len(Param,g)),Bool.not(f)),c,EApp{EVar{s},Nil{}})))
+    case EApp{EVar{+s},Nil{}}: chk_maybe(Def,Expr,ct_get(Def,a,s),EApp{EVar{s},Nil{}},d =>
+      cf7(Expr,d,_ => g => _ => c => f => _ => Bool.pick(Expr,
+      Bool.and(U32.is_zero(b5k_list_len(Param,g)),Bool.not(f)),c,EApp{EVar{s},Nil{}})))
     case b: b
 def cce(+j: KB,+a: Bool,p: List<&2,Param>) -> List<&2,KC>:
   KB{+c,+f,_,_,_,+g,_} = j
@@ -934,31 +870,29 @@ def cce(+j: KB,+a: Bool,p: List<&2,Param>) -> List<&2,KC>:
     case Nil{}: Nil{}
     case Con{Param{+k,n,+b,+h},l}:
       +d = cce(j,a,l)
-      i = Bool.or(a,Bool.or(b,h))
       m = Bool.and(b,Bool.and(Bool.not(h),Bool.not(a)))
       o = chk_maybe(Expr,KA,n,MA{},e => cb2(c,f,ce8(g,e)))
-      Bool.pick(List<&2,KC>,String.eq(symtab_name(c,k),"_"),d,Con{KC{k,i,m,False{},Bool.and(b,h),o},d})
+      Bool.pick(List<&2,KC>,String.eq(symtab_name(c,k),"_"),d,
+        Con{KC{k,Bool.or(a,Bool.or(b,h)),m,False{},Bool.and(b,h),o},d})
 def ccp(b: List<&2,KC>) -> List<&2,KC>:
   match b:
     case Nil{}: Nil{}
-    case Con{KC{s,_,_,c,d,t},a}:
-      Con{KC{s,True{},False{},c,d,t},ccp(a)}
+    case Con{KC{s,_,_,c,d,t},a}: Con{KC{s,True{},False{},c,d,t},ccp(a)}
 def cbn(b: List<&2,KC>) -> List<&2,KC>:
   match b:
     case Nil{}: Nil{}
-    case Con{KC{s,_,_,c,True{},t},a}:
-      Con{KC{s,True{},False{},c,True{},t},cbn(a)}
+    case Con{KC{s,_,_,c,True{},t},a}: Con{KC{s,True{},False{},c,True{},t},cbn(a)}
     case Con{_,a}: cbn(a)
 def cc3(+a: Bool,+b: Bool,e: List<&2,KC>) -> List<&2,KC>:
   match e:
     case Nil{}: Nil{}
-    case Con{KC{s,d,_,_,f,t},c}:
-      Con{KC{s,Bool.or(d,a),a,b,f,t},cc3(a,b,c)}
+    case Con{KC{s,d,_,_,f,t},c}: Con{KC{s,Bool.or(d,a),a,b,f,t},cc3(a,b,c)}
 def cfv(d: Maybe<&2,KE>,c: U32,e: KA) -> Bool:
   match d e:
     case None{} _: False{}
     case Some{KE{+a,b,_,_,_}} MH{+g,_}:
-      f = Bool.or(Bool.and(String.eq(a,"Sigma"),String.eq(g,"Pair")),Bool.and(String.eq(a,"Pair"),String.eq(g,"Sigma")))
+      f = Bool.or(Bool.and(String.eq(a,"Sigma"),String.eq(g,"Pair")),
+        Bool.and(String.eq(a,"Pair"),String.eq(g,"Sigma")))
       h = Bool.and(String.eq(g,"Word"),Bool.or(String.eq(a,"Word.Nil"),String.eq(a,"Word.Con")))
       Bool.and(U32.is_eq(c,b),Bool.or(String.eq(a,g),Bool.or(f,h)))
     case Some{KE{_,_,_,_,_}} MK{_,_,_,_}: False{}
@@ -973,11 +907,13 @@ def ccr(e: Maybe<&2,KE>,f: KA) -> List<&2,KA>:
     case None{} _: Nil{}
     case Some{KE{+c,+d,_,_,Nil{}}} MH{_,Con{+a,Nil{}}}:
       Bool.pick(List<&2,KA>,Bool.and(String.eq(c,"Array"),U32.is_eq(d,1)),[a],
-      Bool.pick(List<&2,KA>,Bool.and(String.eq(c,"Array"),U32.is_eq(d,2)),[MH{"Array",[a]},MH{"Array",[a]}],Nil{}))
+        Bool.pick(List<&2,KA>,Bool.and(String.eq(c,"Array"),U32.is_eq(d,2)),
+        [MH{"Array",[a]},MH{"Array",[a]}],Nil{}))
     case Some{KE{+c,+d,_,_,Nil{}}} MH{_,Con{+a,Con{+b,Nil{}}}}:
       Bool.pick(List<&2,KA>,Bool.and(String.eq(c,"Maybe"),U32.is_eq(d,1)),[b],
-      Bool.pick(List<&2,KA>,Bool.and(String.eq(c,"List"),U32.is_eq(d,2)),[b,MH{"List",[a,b]}],
-      Bool.pick(List<&2,KA>,Bool.and(Bool.or(String.eq(c,"Pair"),String.eq(c,"Sigma")),U32.is_eq(d,2)),[a,b],Nil{})))
+        Bool.pick(List<&2,KA>,Bool.and(String.eq(c,"List"),U32.is_eq(d,2)),[b,MH{"List",[a,b]}],
+        Bool.pick(List<&2,KA>,Bool.and(Bool.or(String.eq(c,"Pair"),String.eq(c,"Sigma")),
+        U32.is_eq(d,2)),[a,b],Nil{})))
     case Some{KE{_,_,_,_,g}} _: g
 def ceo(c: KA) -> List<&2,KA>:
   match c:
@@ -990,13 +926,11 @@ def cfl(c: List<&2,Expr>,b: KA) -> List<&2,KA>:
     case MH{h,Con{_,Con{a,Nil{}}}}:
       Bool.pick(List<&2,KA>,String.eq(h,"List"),cg1(KA,U32.to_nat(b5k_list_len(Expr,c)),a),Nil{})
     case _: Nil{}
-def ccj(d: List<&2,Pat>,+b: List<&2,Bool>,+c: List<&2,KA>,+a: Bool
-) -> List<&2,KN>:
+def ccj(d: List<&2,Pat>,+b: List<&2,Bool>,+c: List<&2,KA>,+a: Bool) -> List<&2,KN>:
   match d:
     case Nil{}: Nil{}
     case Con{p,e}:
-      Con{KN{p,Bool.or(chk_hd(Bool,b,False{}),a),chk_hd(KA,c,MA{})},ccj(e,ceq(Bool,b),ceq(KA,c),a)
-      }
+      Con{KN{p,Bool.or(chk_hd(Bool,b,False{}),a),chk_hd(KA,c,MA{})},ccj(e,ceq(Bool,b),ceq(KA,c),a)}
 def ceh(-A: Data,a: KQ,d: A,f: Bool -> KA -> A) -> A:
   match a:
     case M6{b,_,_,t}: f(b,t)
@@ -1025,7 +959,8 @@ def cc2(d: List<&2,Pat>,e: List<&2,U32>) -> List<&2,KC>:
   match d e:
     case Con{PWild{},b} Con{+s,c}:
       +a = cc2(b,c)
-      Bool.pick(List<&2,KC>,U32.is_zero(s),a,Con{KC{U32.sub(s,1),False{},False{},False{},False{},MA{}},a})
+      Bool.pick(List<&2,KC>,U32.is_zero(s),a,Con{KC{U32.sub(s,1),False{},False{},False{},False{},
+        MA{}},a})
     case Con{_,b} Con{_,c}: cc2(b,c)
     case _ _: Nil{}
 def ccs(e: List<&2,Pat>,f: List<&2,U32>,g: List<&2,KA>) -> List<&2,KC>:
@@ -1036,8 +971,7 @@ def ccs(e: List<&2,Pat>,f: List<&2,U32>,g: List<&2,KA>) -> List<&2,KC>:
       Bool.pick(List<&2,KC>,j,Con{KC{U32.sub(s,1),True{},False{},False{},False{},i},a},a)
     case Con{_,b} Con{_,c} Con{_,d}: ccs(b,c,d)
     case _ _ _: Nil{}
-def cbe(l: Nat,+g: KB,+a: String,q: List<&2,KN>,d: List<&2,KC>
-) -> KT:
+def cbe(l: Nat,+g: KB,+a: String,q: List<&2,KN>,d: List<&2,KC>) -> KT:
   match l q:
     case 0n _: MAC{b5k_list_rev(KC,d)}
     case _ Nil{}: MAC{b5k_list_rev(KC,d)}
@@ -1047,14 +981,11 @@ def cbe(l: Nat,+g: KB,+a: String,q: List<&2,KN>,d: List<&2,KC>
       +h = cbh(g,j)
       z = ccj(e,cep(True{},h),ccr(h,i),c)
       Bool.pick(KT,cfv(h,b5k_list_len(Pat,e),i),cbe(f,g,a,b5k_list_app(KN,z,b),d),
-        MAE{"check: " ++ a ++ ": constructor does not belong to goal or field count differs"}
-      )
+        MAE{"check: " ++ a ++ ": constructor does not belong to goal or field count differs"})
     case 1n+f Con{KN{PPair{o,p},+c,i},b}:
       +m = ceo(i)
-      cbe(f,g,a,Con{KN{o,c,chk_hd(KA,m,MA{})},Con{KN{p,c,chk_hd(KA,ceq(KA,m),MA{})},b}},d
-      )
-    case 1n+f Con{KN{PList{k},c,_},b}:
-      cbe(f,g,a,b5k_list_app(KN,ccj(k,Nil{},Nil{},c),b),d)
+      cbe(f,g,a,Con{KN{o,c,chk_hd(KA,m,MA{})},Con{KN{p,c,chk_hd(KA,ceq(KA,m),MA{})},b}},d)
+    case 1n+f Con{KN{PList{k},c,_},b}: cbe(f,g,a,b5k_list_app(KN,ccj(k,Nil{},Nil{},c),b),d)
     case 1n+f Con{KN{_,_,_},b}: cbe(f,g,a,b,d)
 def ca4(+d: KB,e: Expr) -> KA:
   KB{c,a,_,_,_,b,_} = d
@@ -1068,7 +999,7 @@ def cgr(h: KQ,+c: KB,b: String,+d: U32,+a: U32) -> String:
     case MT{} KB{_,_,_,e,_,_,_}:
       +f = caq(c,d)
       g = chk_maybe(KH,Bool,ct_get(KH,e,d),Bool.and(Bool.and(U32.is_gt(a,1),U32.is_zero(ccq(f,a))),
-          U32.is_gt(ccq(f,1),0)),i => cge(i,a,f))
+        U32.is_gt(ccq(f,1),0)),i => cge(i,a,f))
       cai(g,b,": call arity mismatch for " ++ f)
     case _ _: ""
 def cb4(n: Nat,d: KA,b: List<&2,KA>,c: List<&2,Bool>) -> KF:
@@ -1081,12 +1012,14 @@ def chn(h: Maybe<&2,KH>,d: SymTab,i: U32,+b: U32,+m: U32) -> KF:
     case None{}: cea(symtab_name(d,i),b)
     case Some{KH{+f,+a,_,_,_,_,+e,+j,+c,+g}}:
       Bool.pick(KF,Bool.and(U32.is_eq(b,2),String.eq(symtab_name(d,i),"String.append")),
-        KF{[cab("String"),cab("String")],Nil{},cab("String")},Bool.pick(KF,U32.is_eq(b,a),KF{e,c,g},
-          Bool.pick(KF,Bool.and(U32.is_eq(b,f),U32.is_zero(m)),KF{j,Nil{},g},chk_if(KF,U32.is_gt(b,a),
-              _ => cfu(KF,cb4(U32.to_nat(U32.sub(b,a)),g,Nil{},Nil{}),k => l => n => KF{b5k_list_app(KA,e,k),
-                b5k_list_app(Bool,c,l),n}),
-              _ => Bool.pick(KF,Bool.and(U32.is_gt(b,0),U32.is_lt(b,a)),
-                KF{Nil{},c,MK{False{},chk_nth(Bool,U32.to_nat(b),c,False{}),MA{},MA{}}},KF{Nil{},Nil{},MA{}})))))
+        KF{[cab("String"),cab("String")],Nil{},cab("String")},
+        Bool.pick(KF,U32.is_eq(b,a),KF{e,c,g},Bool.pick(KF,Bool.and(U32.is_eq(b,f),U32.is_zero(m)),
+        KF{j,Nil{},g},chk_if(KF,U32.is_gt(b,a),_ => cfu(KF,
+        cb4(U32.to_nat(U32.sub(b,a)),g,Nil{},Nil{}),k => l => n =>
+        KF{b5k_list_app(KA,e,k),b5k_list_app(Bool,c,l),n}),_ =>
+        Bool.pick(KF,Bool.and(U32.is_gt(b,0),U32.is_lt(b,a)),
+        KF{Nil{},c,MK{False{},chk_nth(Bool,U32.to_nat(b),c,False{}),MA{},MA{}}},
+        KF{Nil{},Nil{},MA{}})))))
 def cdd(h: KQ,g: KB,+c: U32,b: U32,i: U32) -> KF:
   match h g:
     case MT{} KB{e,_,_,f,_,_,_}: chn(ct_get(KH,f,c),e,c,b,i)
@@ -1100,29 +1033,28 @@ def cfg(+c: KB,d: List<&2,KC>,e: Expr,a: U32,g: U32) -> KF:
     case _: KF{Nil{},Nil{},MA{}}
 def caz(e: Expr) -> Bool:
   match e:
-    case EOp{+c,a,b}:
-      Bool.or(U32.is_ge(c,20),Bool.and(Bool.or(U32.is_eq(c,B5K_OP_AND()),U32.is_eq(c,B5K_OP_OR())),
-        Bool.or(caz(a),caz(b))))
+    case EOp{+c,a,b}: Bool.or(U32.is_ge(c,20),Bool.and(Bool.or(U32.is_eq(c,B5K_OP_AND()),
+      U32.is_eq(c,B5K_OP_OR())),Bool.or(caz(a),caz(b))))
     case _: False{}
 def cc4(e: Expr,c: KA) -> KA:
   match e:
     case EOp{+f,a,b}:
-      d = Bool.and(Bool.or(U32.is_eq(f,B5K_OP_AND()),U32.is_eq(f,B5K_OP_OR())),Bool.or(caz(a),caz(b)))
-      Bool.pick(KA,U32.is_ge(f,22),cab("Bool"),Bool.pick(KA,U32.is_ge(f,20),MA{},Bool.pick(KA,d,cab("Bool"),c)))
+      d = Bool.and(Bool.or(U32.is_eq(f,B5K_OP_AND()),U32.is_eq(f,B5K_OP_OR())),
+        Bool.or(caz(a),caz(b)))
+      Bool.pick(KA,U32.is_ge(f,22),cab("Bool"),Bool.pick(KA,U32.is_ge(f,20),MA{},
+        Bool.pick(KA,d,cab("Bool"),c)))
     case _: c
 def cdo(e: Bool,d: U32,f: KB,+a: Expr,+b: Expr,+c: Expr) -> Maybe<&2,KF>:
   match e d:
     case False{} _: None{}
     case True{} 0: Some{KF{[MM{},cab("Empty")],[True{},False{}],ca4(f,a)}}
-    case True{} 1:
-      Some{KF{[MM{},MA{},MA{},MO{a,b,MA{},False{}}],[True{},True{},True{},False{}],MO{b,a,MA{},False{}}}}
-    case True{} _:
-      Some{KF{[MM{},MA{},MA{},MA{},MO{a,b,MA{},False{}},MO{b,c,MA{},False{}}],
-        [True{},True{},True{},True{},False{},False{}],MO{a,c,MA{},False{}}}}
+    case True{} 1: Some{KF{[MM{},MA{},MA{},MO{a,b,MA{},False{}}],[True{},True{},True{},False{}],
+      MO{b,a,MA{},False{}}}}
+    case True{} _: Some{KF{[MM{},MA{},MA{},MA{},MO{a,b,MA{},False{}},MO{b,c,MA{},False{}}],
+      [True{},True{},True{},True{},False{},False{}],MO{a,c,MA{},False{}}}}
 def cd9(+d: KB,g: Expr,f: List<&2,Expr>) -> Maybe<&2,KF>:
   match g f:
-    case EVar{e} Con{t,Con{_,Nil{}}}:
-      cdo(String.eq(caq(d,e),"Empty.absurd"),0,d,t,EUnit{},EUnit{})
+    case EVar{e} Con{t,Con{_,Nil{}}}: cdo(String.eq(caq(d,e),"Empty.absurd"),0,d,t,EUnit{},EUnit{})
     case EVar{e} Con{_,Con{a,Con{b,Con{_,Nil{}}}}}:
       cdo(String.eq(caq(d,e),"Equal.sym"),1,d,a,b,EUnit{})
     case EVar{e} Con{_,Con{a,Con{b,Con{c,Con{_,Con{_,Nil{}}}}}}}:
@@ -1153,21 +1085,20 @@ def cbm(+a: KB,+d: List<&2,KC>,e: Expr) -> KA:
 def cgw(+k: KB,+a: U32,+b: String,+c: U32) -> Bool:
   KB{f,_,_,g,h,e,_} = k
   i = Bool.and(U32.is_gt(a,0),U32.is_gt(cc8(0,ct_get(KH,g,c)),a))
-  Bool.and(i,Bool.and(Bool.not(String.contains(b,".")),chk_maybe(LawDef,Bool,ct_get(LawDef,h,c),True{},
-      _ => chk_maybe(U32,Bool,symtab_lookup(f,b),True{},m => Bool.not(chk_maybe(Def,Bool,ct_get(Def,e,c),False{},
-          d => cf7(Bool,d,_ => _ => _ => j => l => _ =>
-            Bool.and(Bool.not(l),ca9(~U32,~(n => s => U32.is_eq(s,n)),1,128n,m,[j])))))))))
+  Bool.and(i,Bool.and(Bool.not(String.contains(b,".")),
+    chk_maybe(LawDef,Bool,ct_get(LawDef,h,c),True{},_ =>
+    chk_maybe(U32,Bool,symtab_lookup(f,b),True{},m => Bool.not(chk_maybe(Def,Bool,ct_get(Def,e,c),
+    False{},d => cf7(Bool,d,_ => _ => _ => j => l => _ =>
+    Bool.and(Bool.not(l),ca9(~U32,~(n => s => U32.is_eq(s,n)),1,128n,m,[j])))))))))
 def cfo(d: SymTab,f: U32,h: Maybe<&2,KH>) -> KA:
   match h:
     case Some{KH{_,a,_,_,_,_,Con{i,Nil{}},_,+b,c}}:
       +e = chk_nth(Bool,0n,b,False{})
       Bool.pick(KA,U32.is_eq(a,1),MK{False{},e,i,c},MK{False{},e,MA{},MA{}})
     case Some{KH{_,a,_,_,_,_,_,_,+b,c}}:
-      +e = chk_nth(Bool,0n,b,False{})
-      Bool.pick(KA,U32.is_gt(a,0),MK{False{},e,MA{},MA{}},c)
-    case None{}:
-      cfu(KA,cea(symtab_name(d,f),1),+g => _ => c => Bool.pick(KA,U32.is_eq(b5k_list_len(KA,g),1),
-          MK{False{},False{},chk_hd(KA,g,MA{}),c},MA{}))
+      Bool.pick(KA,U32.is_gt(a,0),MK{False{},chk_nth(Bool,0n,b,False{}),MA{},MA{}},c)
+    case None{}: cfu(KA,cea(symtab_name(d,f),1),+g => _ => c =>
+      Bool.pick(KA,U32.is_eq(b5k_list_len(KA,g),1),MK{False{},False{},chk_hd(KA,g,MA{}),c},MA{}))
 def cb8(+a: SymTab,b: List<&2,Param>) -> Bool:
   match b:
     case Nil{}: False{}
@@ -1175,8 +1106,8 @@ def cb8(+a: SymTab,b: List<&2,Param>) -> Bool:
     case Con{Param{_,Some{EVar{s}},_,_},t}: Bool.or(String.eq(symtab_name(a,s),"Quant"),cb8(a,t))
     case Con{_,t}: cb8(a,t)
 def ccf(+b: SymTab,c: List<&2,TypeDef>,a: Bool,e: U32,f: String) -> Bool:
-  chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(b,c,a,e,f),False{},
-    g => cc7(Bool,g,_ => h => d => _ => Bool.and(Bool.not(d),Bool.not(cb8(b,h)))))
+  chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(b,c,a,e,f),False{},g =>
+    cc7(Bool,g,_ => h => d => _ => Bool.and(Bool.not(d),Bool.not(cb8(b,h)))))
 def cgg(f: KA,+h: KB,+a: String,+c: U32) -> String:
   match f h:
     case MA{} _: ""
@@ -1185,24 +1116,21 @@ def cgg(f: KA,+h: KB,+a: String,+c: U32) -> String:
       d = b5k_chk_str_match(False{},["List","Maybe","Either","Result","Array","Map","Sigma","Pair",
         "Poll","Chan"],symtab_name(b,c))
       cai(d,a,": bare parametric datatype requires '<...>'")
-    case MH{+g,as} KB{+b,_,_,_,_,_,e}:
-      Bool.pick(String,b5k_chk_is_universe(symtab_name(b,c)),cbi(a,MM{},MH{g,as}),
-        cai(Bool.and(String.eq(g,"#Data"),ccf(b,e,True{},c,"")),
-          a,": Type-kinded datatype does not fit Data: " ++ symtab_name(b,c)))
+    case MH{+g,as} KB{+b,_,_,_,_,_,e}: Bool.pick(String,b5k_chk_is_universe(symtab_name(b,c)),
+      cbi(a,MM{},MH{g,as}),cai(Bool.and(String.eq(g,"#Data"),ccf(b,e,True{},c,"")),a,
+      ": Type-kinded datatype does not fit Data: " ++ symtab_name(b,c)))
     case g KB{b,_,_,_,_,_,_}:
       Bool.pick(String,b5k_chk_is_universe(symtab_name(b,c)),cbi(a,MM{},g),"")
 def cg5(c: Bool,d: KB,a: String,e: U32,b: Bool) -> KK:
   match c:
     case True{}: MF{Nil{}}
-    case False{}:
-      ME{"check: " ++ a ++ Bool.pick(String,b,": unbound reference: ",": unbound variable: ")
-        ++ caq(d,e)}
+    case False{}: ME{"check: " ++ a ++ Bool.pick(String,b,": unbound reference: ",
+      ": unbound variable: ") ++ caq(d,e)}
 def ces(p: KQ,+b: KB,+e: U32,+a: String,+c: KA,+d: U32,+f: Bool) -> KK:
   match p:
     case M6{m,q,_,+i}:
       +n = caf(i)
-      o = Bool.or(U32.is_eq(n,2),Bool.or(U32.is_eq(n,3),U32.is_eq(n,9)))
-      Bool.pick(KK,Bool.and(q,Bool.and(Bool.not(U32.is_eq(caf(c),2)),Bool.not(o))),
+      Bool.pick(KK,Bool.and(q,Bool.and(Bool.not(U32.is_eq(caf(c),2)),Bool.not(u32_eq3(n,2,3,9)))),
         ME{"check: " ++ a ++ ": erased variable used in live position"},
         cbk(b,a,i,c,MF{Bool.pick(List<&2,U32>,m,Nil{},Con{d,Nil{}})}))
     case MT{}:
@@ -1211,7 +1139,7 @@ def ces(p: KQ,+b: KB,+e: U32,+a: String,+c: KA,+d: U32,+f: Bool) -> KK:
       +l = cg5(cbx(b,d),b,a,d,f)
       g = Bool.pick(KK,U32.is_eq(caf(c),1),l,cbk(b,a,cfo(j,d,ct_get(KH,k,d)),c,l))
       Bool.pick(KK,Bool.not(String.is_empty(h)),ME{h},Bool.pick(KK,cgw(b,e,a,d),
-          ME{"check: " ++ a ++ ": forward reference to later def: " ++ caq(b,d)},g))
+        ME{"check: " ++ a ++ ": forward reference to later def: " ++ caq(b,d)},g))
 def cav(b: Bool,a: String,f: KK,g: KK) -> KK:
   match b f g:
     case _ ME{c} _: ME{c}
@@ -1239,38 +1167,35 @@ def cg9(+i: KB,b: Bool,j: Bool,k: KA,+a: String,+c: String,+d: Bool) -> KK:
     case False{} M1{_}: MF{Nil{}}
     case False{} MAD{_,_,_}: MF{Nil{}}
     case False{} MZ{}: MF{Nil{}}
-    case False{} M4{h,m}:
-      Bool.pick(KK,Bool.and(j,ccv(i,h,m)),ME{"check: " ++ a ++ ": literal does not match stuck type family"},MF{Nil{}})
+    case False{} M4{h,m}: Bool.pick(KK,Bool.and(j,ccv(i,h,m)),
+      ME{"check: " ++ a ++ ": literal does not match stuck type family"},MF{Nil{}})
     case False{} MM{}: MF{Nil{}}
     case False{} MH{+g,_}:
       +n = cex(chk_maybe(U32,Maybe<&2,KE>,symtab_lookup(l,"U32"),None{},o => ct_get(KE,f,o)))
       e = Bool.and(Bool.not(String.is_empty(n)),String.eq(n,g))
-      p = Bool.or(b5k_str_eq(g,c),Bool.and(d,Bool.or(b5k_str_eq(g,"Quant"),e)))
-      Bool.pick(KK,Bool.not(p),ME{"check: " ++ a ++ ": literal type mismatch (" ++ c ++ ")"},MF{Nil{}})
+      p = Bool.or(String.eq(g,c),Bool.and(d,Bool.or(String.eq(g,"Quant"),e)))
+      Bool.pick(KK,Bool.not(p),ME{"check: " ++ a ++ ": literal type mismatch (" ++ c ++ ")"},
+        MF{Nil{}})
     case False{} _: ME{"check: " ++ a ++ ": literal type mismatch (" ++ c ++ ")"}
 def cga(a: KA) -> Bool:
   match a:
-    case MH{+g,_}:
-      Bool.or(String.eq(g,"Sigma"),
-        Bool.or(String.eq(g,"Pair"),Bool.or(String.eq(g,"Tuple"),String.ends_with(g,".Tuple"))))
+    case MH{+g,_}: Bool.or(String.eq(g,"Sigma"),Bool.or(String.eq(g,"Pair"),
+      Bool.or(String.eq(g,"Tuple"),String.ends_with(g,".Tuple"))))
     case MO{_,_,_,_}: False{}
     case _: True{}
 def cgp(b: KA) -> KA:
   match b:
-    case MH{+h,+a}:
-      Bool.pick(KA,String.eq(h,"IO"),chk_nth(KA,0n,a,MA{}),Bool.pick(KA,String.eq(h,"Maybe"),chk_nth(KA,1n,a,MA{}),
-          Bool.pick(KA,String.eq(h,"Result"),chk_nth(KA,3n,a,MA{}),MA{})
-        )
-      )
+    case MH{+h,+a}: Bool.pick(KA,String.eq(h,"IO"),chk_nth(KA,0n,a,MA{}),
+      Bool.pick(KA,String.eq(h,"Maybe"),chk_nth(KA,1n,a,MA{}),
+      Bool.pick(KA,String.eq(h,"Result"),chk_nth(KA,3n,a,MA{}),MA{})))
     case _: MA{}
 def cg6(+f: KB,d: U32,e: Bool,c: String,i: KA) -> KK:
   match i:
-    case MO{a,b,_,k}:
-      Bool.pick(KK,cas(f,d,Bool.or(k,e),a,b),ME{"check: " ++ c ++ ": reflexivity mismatch"},MF{Nil{}})
-    case M4{h,j}:
-      Bool.pick(KK,ccv(f,h,j),ME{"check: " ++ c ++ ": cannot check refl against stuck type family"},MF{Nil{}})
-    case MH{+g,_}:
-      Bool.pick(KK,String.eq(g,"Equal"),MF{Nil{}},ME{cbi(c,cab("Equal"),MH{g,Nil{}})})
+    case MO{a,b,_,k}: Bool.pick(KK,cas(f,d,Bool.or(k,e),a,b),
+      ME{"check: " ++ c ++ ": reflexivity mismatch"},MF{Nil{}})
+    case M4{h,j}: Bool.pick(KK,ccv(f,h,j),ME{"check: " ++ c ++
+      ": cannot check refl against stuck type family"},MF{Nil{}})
+    case MH{+g,_}: Bool.pick(KK,String.eq(g,"Equal"),MF{Nil{}},ME{cbi(c,cab("Equal"),MH{g,Nil{}})})
     case MK{_,_,_,_}: ME{cbi(c,cab("Equal"),MK{False{},False{},MA{},MA{}})}
     case _: MF{Nil{}}
 def chm(a: KA) -> Bool:
@@ -1285,7 +1210,8 @@ def chi(a: KA) -> KA:
     case _: MA{}
 def cdk(+a: SymTab,e: Expr) -> Bool:
   match e:
-    case EVar{+b}: Bool.or(b5k_chk_is_universe(symtab_name(a,b)),String.eq(symtab_name(a,b),"Empty"))
+    case EVar{+b}:
+      Bool.or(b5k_chk_is_universe(symtab_name(a,b)),String.eq(symtab_name(a,b),"Empty"))
     case EApp{EVar{b},_}: b5k_chk_is_universe(symtab_name(a,b))
     case EAnn{v,_}: caz(v)
     case EEq{_,_}: True{}
@@ -1294,9 +1220,8 @@ def cdk(+a: SymTab,e: Expr) -> Bool:
 type KJ is Data:
   KJ{vsym: U32,psym: U32}
 type KI is Data:
-  KI{fn_sym: U32,cur_idx: U32,params: List<&2,U32>,sub: List<&2,KJ>,
-    sub2: List<&2,KJ>,lit_max: U32,after_let: Bool,in_match: Bool,banned: List<&2,U32>,lit_bad: U32
-  }
+  KI{fn_sym: U32,cur_idx: U32,params: List<&2,U32>,sub: List<&2,KJ>,sub2: List<&2,KJ>,lit_max: U32,
+    after_let: Bool,in_match: Bool,banned: List<&2,U32>,lit_bad: U32}
 def cej(d: U32,l: KI) -> KI:
   match d l:
     case 0 KI{i,_,b,c,a,e,j,f,g,h}: KI{i,0,b,c,a,e,j,f,g,h}
@@ -1317,7 +1242,7 @@ def cd5(b: List<&2,KJ>,+p: U32,+a: List<&2,U32>) -> List<&2,U32>:
 def ccu(a: List<&2,KJ>,+v: U32) -> U32:
   match a:
     case Nil{}: 0
-    case Con{KJ{b,c},t}: Bool.pick(U32,U32.is_eq(b,v),c,ccu(t,v))
+    case Con{KJ{b,c},t}: u32_sel(U32.is_eq(b,v),c,ccu(t,v))
 def cat(+d: Nat,e: List<&2,Pat>,c: List<&2,U32>) -> List<&2,U32>:
   match d e:
     case 0n _: c
@@ -1336,8 +1261,7 @@ def cax(e: Nat,g: List<&2,Pat>,c: List<&2,U32>) -> List<&2,U32>:
     case 1n++d Con{PCtr{_,f},t}: cax(1n+d,t,cax(d,f,c))
     case 1n++d Con{PPair{a,b},t}: cax(1n+d,t,cax(d,[a,b],c))
     case d Con{_,t}: cax(d,t,c)
-def cac(+c: Bool,+g: Nat,+e: List<&2,U32>,+d: List<&2,U32>,j: List<&2,Expr>
-) -> Bool:
+def cac(+c: Bool,+g: Nat,+e: List<&2,U32>,+d: List<&2,U32>,j: List<&2,Expr>) -> Bool:
   match g j:
     case 0n _: False{}
     case _ Nil{}: c
@@ -1345,8 +1269,7 @@ def cac(+c: Bool,+g: Nat,+e: List<&2,U32>,+d: List<&2,U32>,j: List<&2,Expr>
       +h = b5k_chk_u32_mem(e,s)
       Bool.pick(Bool,c,Bool.and(h,cac(c,f,e,d,t)),Bool.or(h,cac(c,f,e,d,t)))
     case 1n++f Con{ECtr{_,+i},+t}:
-      Bool.pick(Bool,c,Bool.and(cac(c,f,d,d,i),cac(c,f,e,d,t)),cac(c,f,e,d,b5k_list_app(Expr,i,t))
-      )
+      Bool.pick(Bool,c,Bool.and(cac(c,f,d,d,i),cac(c,f,e,d,t)),cac(c,f,e,d,b5k_list_app(Expr,i,t)))
     case 1n+f Con{EList{k},t}: cac(c,f,e,d,b5k_list_app(Expr,k,t))
     case 1n+f Con{EPair{a,b},t}: cac(c,f,e,d,Con{a,Con{b,t}})
     case 1n+f Con{EAnn{v,_},t}: cac(c,f,e,d,Con{v,t})
@@ -1355,23 +1278,21 @@ def cac(+c: Bool,+g: Nat,+e: List<&2,U32>,+d: List<&2,U32>,j: List<&2,Expr>
 def cet(+a: SymTab,p: Pat,+b: U32) -> U32:
   match p:
     case PCtr{s,Con{_,Con{c,Nil{}}}}:
-      Bool.pick(U32,String.eq(symtab_name(a,s),"SCon"),cet(a,c,U32.add(b,1)),b)
+      u32_sel(String.eq(symtab_name(a,s),"SCon"),cet(a,c,U32.add(b,1)),b)
     case _: b
 def cbs(+a: SymTab,f: List<&2,Pat>,+b: U32) -> U32:
   match f:
     case Nil{}: b
-    case Con{PNum{+v},t}: cbs(a,t,Bool.pick(U32,U32.is_gt(v,b),v,b))
+    case Con{PNum{+v},t}: cbs(a,t,u32_sel(U32.is_gt(v,b),v,b))
     case Con{PCtr{+s,g},t}:
       +e = cet(a,PCtr{s,g},0)
-      +c = Bool.pick(U32,U32.is_gt(e,b),e,b)
-      d = Bool.pick(U32,Bool.and(String.eq(symtab_name(a,s),"Succ"),U32.is_zero(c)),1,c)
-      cbs(a,t,d)
+      +c = u32_sel(U32.is_gt(e,b),e,b)
+      cbs(a,t,u32_sel(Bool.and(String.eq(symtab_name(a,s),"Succ"),U32.is_zero(c)),1,c))
     case Con{_,t}: cbs(a,t,b)
 def cer(+c: List<&2,U32>,+a: List<&2,U32>,+b: U32,e: Expr) -> Bool:
   match e:
     case EVar{s}: b5k_chk_u32_mem(c,s)
-    case ECtr{_,Con{+h,+t}}:
-      Bool.and(cac(True{},32n,c,a,Con{h,t}),cac(False{},32n,a,a,Con{h,t}))
+    case ECtr{_,Con{+h,+t}}: Bool.and(cac(True{},32n,c,a,Con{h,t}),cac(False{},32n,a,a,Con{h,t}))
     case EOp{0,ENum{1},v}: cac(True{},32n,a,a,[v])
     case EOp{0,EAnn{ENum{1},ESet{}},v}: cac(True{},32n,a,a,[v])
     case ENum{k}: U32.is_lt(k,b)
@@ -1382,14 +1303,12 @@ def cfr(+a: U32,c: List<&2,U32>,b: List<&2,KJ>) -> List<&2,KJ>:
   match c:
     case Nil{}: b
     case Con{v,t}: cfr(a,t,Con{KJ{v,a},b})
-def cc6(+d: Bool,g: List<&2,Pat>,c: List<&2,U32>,+a: List<&2,KJ>,e: List<&2,KJ>
-) -> List<&2,KJ>:
+def cc6(+d: Bool,g: List<&2,Pat>,c: List<&2,U32>,+a: List<&2,KJ>,e: List<&2,KJ>) -> List<&2,KJ>:
   match g c:
     case Con{+p,h} Con{+s,i}:
-      +b = Bool.pick(U32,U32.is_gt(s,0),ccu(a,U32.sub(s,1)),0)
-      +f = Bool.pick(U32,U32.is_gt(b,0),b,s)
-      j = cax(Bool.pick(Nat,Bool.and(d,U32.is_zero(b)),1n,0n),[p],Nil{})
-      cc6(d,h,i,a,cfr(f,j,e))
+      +b = u32_sel(U32.is_gt(s,0),ccu(a,U32.sub(s,1)),0)
+      +f = u32_sel(U32.is_gt(b,0),b,s)
+      cc6(d,h,i,a,cfr(f,cax(Bool.pick(Nat,Bool.and(d,U32.is_zero(b)),1n,0n),[p],Nil{}),e))
     case _ _: e
 def cee(+p: U32,+a: List<&2,U32>,+b: U32,e: Expr) -> Bool:
   match e:
@@ -1398,18 +1317,15 @@ def cee(+p: U32,+a: List<&2,U32>,+b: U32,e: Expr) -> Bool:
     case EOp{0,ENum{1},EVar{x}}: b5k_chk_u32_mem(a,x)
     case EOp{0,EAnn{ENum{1},ESet{}},EVar{x}}: b5k_chk_u32_mem(a,x)
     case ECtr{_,Nil{}}: True{}
-    case ECtr{_,Con{+h,+t}}:
-      Bool.and(cac(True{},32n,a,a,Con{h,t}),cac(False{},32n,a,a,Con{h,t}))
+    case ECtr{_,Con{+h,+t}}: Bool.and(cac(True{},32n,a,a,Con{h,t}),cac(False{},32n,a,a,Con{h,t}))
     case EAnn{v,_}: cee(p,a,b,v)
     case _: False{}
-def cf3(+d: List<&2,KJ>,+c: List<&2,KJ>,+b: U32,g: List<&2,U32>,e: List<&2,Expr>
-) -> Bool:
+def cf3(+d: List<&2,KJ>,+c: List<&2,KJ>,+b: U32,g: List<&2,U32>,e: List<&2,Expr>) -> Bool:
   match g e:
     case Con{+p,j} Con{+a,k}:
       +i = cd5(d,p,Nil{})
-      +h = cd5(c,p,Nil{})
       f = Bool.or(U32.is_zero(p),cee(U32.sub(p,1),i,b,a))
-      Bool.pick(Bool,cer(i,h,b,a),True{},Bool.pick(Bool,f,cf3(d,c,b,j,k),False{}))
+      Bool.pick(Bool,cer(i,cd5(c,p,Nil{}),b,a),True{},Bool.pick(Bool,f,cf3(d,c,b,j,k),False{}))
     case _ _: False{}
 def cbz(b: List<&2,Expr>) -> Bool:
   match b:
@@ -1422,40 +1338,46 @@ def cgf(j: KI,f: Expr,+b: List<&2,Expr>,+a: String) -> String:
   KI{c,_,g,h,d,e,_,_,_,_} = j
   match f:
     case EVar{i}:
-      chk_if(String,U32.is_eq(c,U32.add(i,1)),_ => Bool.pick(String,cbz(b),
-          "check: " ++ a ++ ": growing comptime '~' argument in recursive template",
-          cai(Bool.not(cf3(h,d,e,g,b)),a,": non-decreasing self-recursion")),_ => "")
+      chk_if(String,U32.is_eq(c,U32.add(i,1)),_ => Bool.pick(String,cbz(b),"check: " ++ a ++
+        ": growing comptime '~' argument in recursive template",
+        cai(Bool.not(cf3(h,d,e,g,b)),a,": non-decreasing self-recursion")),_ => "")
     case _: ""
 def cgd(p: KP<U32,U32>,a: KJ) -> KJ:
-  CP{o,n} = p;KJ{v,+x} = a;KJ{v,Bool.pick(U32,U32.is_eq(x,o),n,x)}
+  CP{o,n} = p
+  KJ{v,+x} = a
+  KJ{v,u32_sel(U32.is_eq(x,o),n,x)}
 def cd8(c: List<&2,Pat>,b: List<&2,U32>,+a: List<&2,U32>) -> List<&2,U32>:
   match c b:
     case Con{PVar{g,_},e} Con{+s,f}:
       d = Bool.pick(List<&2,U32>,U32.is_gt(s,0),chk_map(~U32,~U32,~KP<U32,U32>,
-          ~(p => +h => ccd(U32,U32,U32,p,o => n => Bool.pick(U32,U32.is_eq(h,o),n,h))),CP{s,U32.add(g,1)},a),a)
+        ~(p => +h => ccd(U32,U32,U32,p,o => n => u32_sel(U32.is_eq(h,o),n,h))),CP{s,U32.add(g,1)},
+        a),a)
       cd8(e,f,d)
     case Con{_,e} Con{_,f}: cd8(e,f,a)
     case _ _: a
 def ccw(c: List<&2,Pat>,b: List<&2,U32>,+a: List<&2,KJ>) -> List<&2,KJ>:
   match c b:
     case Con{PVar{g,_},e} Con{+s,f}:
-      d = Bool.pick(List<&2,KJ>,U32.is_gt(s,0),chk_map(~KJ,~KJ,~KP<U32,U32>,~cgd,CP{s,U32.add(g,1)},a),a)
+      d = Bool.pick(List<&2,KJ>,U32.is_gt(s,0),chk_map(~KJ,~KJ,~KP<U32,U32>,~cgd,CP{s,U32.add(g,1)},
+        a),a)
       ccw(e,f,d)
     case Con{_,e} Con{_,f}: ccw(e,f,a)
     case _ _: a
-def chp(k: KI,+b: List<&2,Pat>,+a: List<&2,U32>,d: List<&2,KJ>,c: List<&2,KJ>,+e: U32,f: List<&2,U32>) -> KI:
+def chp(k: KI,+b: List<&2,Pat>,+a: List<&2,U32>,d: List<&2,KJ>,c: List<&2,KJ>,+e: U32,f: List<&2,
+  U32>) -> KI:
   KI{l,m,h,i,g,+j,_,_,n,o} = k
-  KI{l,m,cd8(b,a,h),b5k_list_app(KJ,d,ccw(b,a,i)),b5k_list_app(KJ,c,ccw(b,a,g)),Bool.pick(U32,U32.is_gt(e,j),e,j),
-    False{},True{},b5k_list_app(U32,f,n),o}
+  KI{l,m,cd8(b,a,h),b5k_list_app(KJ,d,ccw(b,a,i)),b5k_list_app(KJ,c,ccw(b,a,g)),
+    u32_sel(U32.is_gt(e,j),e,j),False{},True{},b5k_list_app(U32,f,n),o}
 def cf0(v: KI,m: Pat,+q: Expr) -> KI:
   KI{+g,+i,+c,+b,+a,+j,+r,+t,+k,+l} = v
   match m:
     case PVar{+s,_}:
       +d = cb7(q)
-      +u = Bool.pick(U32,U32.is_gt(d,0),ccu(b,U32.sub(d,1)),0)
-      +e = Bool.pick(U32,U32.is_gt(d,0),ccu(a,U32.sub(d,1)),0)
+      +u = u32_sel(U32.is_gt(d,0),ccu(b,U32.sub(d,1)),0)
+      +e = u32_sel(U32.is_gt(d,0),ccu(a,U32.sub(d,1)),0)
       f = Bool.pick(List<&2,U32>,U32.is_gt(d,0),chk_map(~U32,~U32,~KP<U32,U32>,
-          ~(p => +h => ccd(U32,U32,U32,p,o => n => Bool.pick(U32,U32.is_eq(h,o),n,h))),CP{d,U32.add(s,1)},c),c)
+        ~(p => +h => ccd(U32,U32,U32,p,o => n => u32_sel(U32.is_eq(h,o),n,h))),CP{d,U32.add(s,1)},
+        c),c)
       KI{g,i,f,Bool.pick(List<&2,KJ>,U32.is_gt(u,0),Con{KJ{s,u},b},b),
         Bool.pick(List<&2,KJ>,U32.is_gt(e,0),Con{KJ{s,e},a},a),j,True{},t,k,l}
     case PPair{_,_}: KI{g,i,c,b,a,j,r,True{},k,l}
@@ -1477,11 +1399,9 @@ def cad(+g: Nat,+c: U32,+d: Expr,e: Expr) -> Expr:
   match g e:
     case 0n x: x
     case _ EVar{+s}: Bool.pick(Expr,U32.is_eq(s,c),d,EVar{s})
-    case 1n++f EApp{j,i}:
-      EApp{cad(f,c,d,j),b5k_chk_un_elist(cad(f,c,d,EList{i}))}
+    case 1n++f EApp{j,i}: EApp{cad(f,c,d,j),b5k_chk_un_elist(cad(f,c,d,EList{i}))}
     case 1n+f ECtr{s,k}: ECtr{s,b5k_chk_un_elist(cad(f,c,d,EList{k}))}
-    case 1n++f EList{Con{h,t}}:
-      EList{Con{cad(f,c,d,h),b5k_chk_un_elist(cad(f,c,d,EList{t}))}}
+    case 1n++f EList{Con{h,t}}: EList{Con{cad(f,c,d,h),b5k_chk_un_elist(cad(f,c,d,EList{t}))}}
     case 1n++f EOp{l,a,b}: EOp{l,cad(f,c,d,a),cad(f,c,d,b)}
     case 1n+f EAnn{v,m}: EAnn{cad(f,c,d,v),m}
     case 1n++f EPair{a,b}: EPair{cad(f,c,d,a),cad(f,c,d,b)}
@@ -1498,10 +1418,8 @@ def cck(+a: Nat,b: Pat) -> Maybe<&2,Expr>:
     case _ PCtr{s,Nil{}}: Some{ECtr{s,Nil{}}}
     case 1n+f PCtr{s,Con{c,Nil{}}}:
       chk_maybe(Expr,Maybe<&2,Expr>,cck(f,c),None{},d => Some{ECtr{s,[d]}})
-    case 1n++f PCtr{s,Con{c,Con{e,Nil{}}}}:
-      chk_maybe(Expr,Maybe<&2,Expr>,cck(f,c),None{},
-        d => chk_maybe(Expr,Maybe<&2,Expr>,cck(f,e),None{},g => Some{ECtr{s,[d,g]}})
-      )
+    case 1n++f PCtr{s,Con{c,Con{e,Nil{}}}}: chk_maybe(Expr,Maybe<&2,Expr>,cck(f,c),None{},d =>
+      chk_maybe(Expr,Maybe<&2,Expr>,cck(f,e),None{},g => Some{ECtr{s,[d,g]}}))
     case _ _: None{}
 def cgo(i: Maybe<&2,Expr>,+c: KA,+e: U32) -> KA:
   match i c:
@@ -1521,8 +1439,7 @@ def cgy(+b: KB,j: KA,i: Expr) -> Bool:
   match j i:
     case MH{h,_} _: Bool.not(String.eq(h,"Equal"))
     case MO{_,_,d,_} EAnn{EOp{20,e,f},g}:
-      c = Bool.or(cbv(a,e),cbv(a,f))
-      Bool.and(c,Bool.not(cfq(b,ca4(b,g),d)))
+      Bool.and(Bool.or(cbv(a,e),cbv(a,f)),Bool.not(cfq(b,ca4(b,g),d)))
     case _ _: False{}
 def cg0(+b: KB,c: List<&2,KC>,e: Expr,d: Expr) -> Bool:
   match e:
@@ -1531,8 +1448,8 @@ def cg0(+b: KB,c: List<&2,KC>,e: Expr,d: Expr) -> Bool:
     case a: cgy(b,cbm(b,c,a),d)
 def cbl(a: SymTab,c: Expr,+e: Expr) -> Expr:
   chk_maybe(U32,Expr,symtab_lookup(a,"_"),e,b => cad(64n,b,c,e))
-def cgc(+a: SymTab,j: Maybe<&2,Def>,k: Maybe<&2,LawDef>,e: List<&2,Expr>,f: Expr,g: Expr,b: Bool
-) -> KA:
+def cgc(+a: SymTab,j: Maybe<&2,Def>,k: Maybe<&2,LawDef>,e: List<&2,Expr>,f: Expr,g: Expr,
+  b: Bool) -> KA:
   match j k:
     case Some{Def{_,h,_,_,_,_}} Some{LawDef{_,i,EAnn{EOp{20,c,_},_}}}:
       +d = cdf(cbu(h,i),e,c)
@@ -1545,8 +1462,7 @@ def cf1(i: KB,k: Expr,j: Expr) -> KA:
   KB{+a,_,_,_,g,d,_} = i
   match k j:
     case EApp{EVar{+f},h} EAnn{EOp{20,+b,+c},_}:
-      e = Bool.or(cbv(a,b),cbv(a,c))
-      cgc(a,ct_get(Def,d,f),ct_get(LawDef,g,f),h,b,c,e)
+      cgc(a,ct_get(Def,d,f),ct_get(LawDef,g,f),h,b,c,Bool.or(cbv(a,b),cbv(a,c)))
     case _ _: MZ{}
 def cd4(c: KQ,a: Bool) -> Bool:
   match c:
@@ -1568,8 +1484,7 @@ def ca8(a: List<&2,KC>) -> Bool:
     case Nil{}: False{}
     case Con{KC{_,_,d,_,_,e},t}:
       +c = caf(e)
-      b = Bool.and(Bool.not(d),Bool.or(U32.is_zero(c),U32.is_eq(c,8)))
-      Bool.or(b,ca8(t))
+      Bool.or(Bool.and(Bool.not(d),Bool.or(U32.is_zero(c),U32.is_eq(c,8))),ca8(t))
 def cf4(a: SymTab,p: Pat) -> String:
   match p:
     case PCtr{s,_}: symtab_name(a,s)
@@ -1587,11 +1502,13 @@ def cdl(c: List<&2,KD>,+b: String) -> List<&2,String>:
       Bool.pick(List<&2,String>,String.eq(e,b),Con{d,a},a)
 def cby(e: KB,+a: String) -> Maybe<&2,List<&2,String>>:
   KB{+b,_,_,_,_,_,d} = e
-  chk_maybe(TypeDef,Maybe<&2,List<&2,String>>,b5k_chk_find_tdef(b,d,False{},0,a),(+f = cdl(cel(),a);
-      g = Bool.pick(Maybe<&2,List<&2,String>>,p_is_nil(String,f),None{},Some{f});
-      h = Bool.pick(Maybe<&2,List<&2,String>>,String.eq(a,"Pair"),Some{["Tuple"]},g);
-      Bool.pick(Maybe<&2,List<&2,String>>,String.eq(a,"Empty"),Some{Nil{}},h)),
-    i => Some{chk_map(~CtorDef,~String,~SymTab,~(j => c => symtab_name(j,chk_cd_sym(c))),b,chk_td_cs(i))})
+  +f = cdl(cel(),a)
+  g = Bool.pick(Maybe<&2,List<&2,String>>,p_is_nil(String,f),None{},Some{f})
+  h = Bool.pick(Maybe<&2,List<&2,String>>,String.eq(a,"Pair"),Some{["Tuple"]},g)
+  dflt = Bool.pick(Maybe<&2,List<&2,String>>,String.eq(a,"Empty"),Some{Nil{}},h)
+  chk_maybe(TypeDef,Maybe<&2,List<&2,String>>,b5k_chk_find_tdef(b,d,False{},0,a),dflt,i =>
+    Some{chk_map(~CtorDef,~String,~SymTab,~(j => c => symtab_name(j,chk_cd_sym(c))),b,
+    chk_td_cs(i))})
 def cg7(a: KB,p: Pat) -> String:
   match p:
     case PCtr{s,_}: cex(cbh(a,s))
@@ -1615,9 +1532,11 @@ def cde(+b: SymTab,+a: String,+g: U32,e: List<&2,List<&2,Pat>>) -> List<&2,List<
     case Con{Con{+h,+i},c}:
       +d = cde(b,a,g,c)
       +f = cf4(b,h)
-      j = Bool.or(String.eq(f,a),Bool.or(Bool.and(Bool.not(String.is_empty(f)),String.ends_with(a,"." ++ f)),
-        Bool.and(Bool.not(String.is_empty(a)),String.ends_with(f,"." ++ a))))
-      Bool.pick(List<&2,List<&2,Pat>>,p_pat_is_name(h),Con{b5k_list_app(Pat,cg1(Pat,U32.to_nat(g),PWild{}),i),d},
+      j = Bool.or(String.eq(f,a),Bool.or(Bool.and(Bool.not(String.is_empty(f)),
+        String.ends_with(a,"." ++ f)),Bool.and(Bool.not(String.is_empty(a)),
+        String.ends_with(f,"." ++ a))))
+      Bool.pick(List<&2,List<&2,Pat>>,p_pat_is_name(h),
+        Con{b5k_list_app(Pat,cg1(Pat,U32.to_nat(g),PWild{}),i),d},
         Bool.pick(List<&2,List<&2,Pat>>,j,Con{b5k_list_app(Pat,cgn(h),i),d},d))
     case Con{Nil{},c}: cde(b,a,g,c)
 def cb1(c: List<&2,List<&2,Pat>>) -> List<&2,List<&2,Pat>>:
@@ -1645,19 +1564,21 @@ def cbj(+j: Nat,+c: KB,w: KX) -> Bool:
   match j c w:
     case 0n _ _: True{}
     case 1n+_ _ M2{Nil{},Nil{}}: False{}
-    case 1n+_ _ M2{Con{MH{h,_},_},Nil{}}: chk_maybe(List<&2,String>,Bool,cby(c,h),False{},t => p_is_nil(String,t))
+    case 1n+_ _ M2{Con{MH{h,_},_},Nil{}}:
+      chk_maybe(List<&2,String>,Bool,cby(c,h),False{},t => p_is_nil(String,t))
     case 1n+_ _ M2{_,Nil{}}: False{}
     case 1n+_ _ M2{Nil{},Con{_,_}}: True{}
     case 1n+f _ M2{Con{d,b},+a}:
-      hw = chk_any(~List<&2,Pat>,~Unit,~(_ => r => chk_all(~Pat,~Unit,~(_ => p => p_pat_is_name(p)),Unit{},r)),Unit{},a)
-      u = chk_any(~List<&2,Pat>,~Unit,~(_ => r => Bool.not(p_pat_is_name(chk_hd(Pat,r,PWild{})))),Unit{},a)
+      hw = chk_any(~List<&2,Pat>,~Unit,~(_ => r => chk_all(~Pat,~Unit,~(_ => p => p_pat_is_name(p)),
+        Unit{},r)),Unit{},a)
+      u = chk_any(~List<&2,Pat>,~Unit,~(_ => r => Bool.not(p_pat_is_name(chk_hd(Pat,r,PWild{})))),
+        Unit{},a)
       cbj(f,c,MAB{hw,u,d,b,a})
     case 1n+_ _ MAB{True{},_,_,_,_}: True{}
     case 1n+f _ MAB{False{},False{},_,b,a}: cbj(f,c,M2{b,cb1(a)})
     case 1n+f _ MAB{False{},True{},+d,b,+a}:
       +o = cgz(c,d,a)
-      m = Bool.pick(Maybe<&2,List<&2,String>>,String.is_empty(o),None{},cby(c,o))
-      cbj(f,c,MAI{m,d,b,a})
+      cbj(f,c,MAI{Bool.pick(Maybe<&2,List<&2,String>>,String.is_empty(o),None{},cby(c,o)),d,b,a})
     case 1n+_ _ MAI{None{},_,_,_}: True{}
     case 1n+f _ MAI{Some{l},d,b,a}: cbj(f,c,M7{l,d,b,a})
     case 1n+_ _ M7{Nil{},_,_,_}: True{}
@@ -1666,8 +1587,7 @@ def cbj(+j: Nat,+c: KB,w: KX) -> Bool:
       +n = cgj(s)
       +g = ccr(s,d)
       k = Bool.pick(List<&2,KA>,U32.is_eq(b5k_list_len(KA,g),n),g,cg1(KA,U32.to_nat(n),MA{}))
-      Bool.and(cbj(f,c,M2{b5k_list_app(KA,k,b),cde(e,q,n,a)}),cbj(f,c,M7{v,d,b,a})
-      )
+      Bool.and(cbj(f,c,M2{b5k_list_app(KA,k,b),cde(e,q,n,a)}),cbj(f,c,M7{v,d,b,a}))
 def cct(b: List<&2,Pat>,+a: List<&2,U32>) -> List<&2,U32>:
   match b:
     case Nil{}: a
@@ -1693,8 +1613,7 @@ def cfn(d: KB,e: Expr,+h: U32) -> Bool:
       +c = U32.sub(f,1)
       +g = ct_get(KH,b,c)
       i = Bool.pick(Bool,b5k_chk_is_some(KH,g),U32.is_le(n,cc8(1,g)),
-        Bool.not(b5k_chk_str_match(True{},["Nat.","U32.","F32.","Bool.","Char."],symtab_name(a,c)))
-      )
+        Bool.not(b5k_chk_str_match(True{},["Nat.","U32.","F32.","Bool.","Char."],symtab_name(a,c))))
       Bool.and(U32.is_gt(f,0),Bool.not(i))
 def cfw(b: KB,a: List<&2,KA>) -> Bool:
   match a:
@@ -1709,8 +1628,7 @@ def cfy(b: Expr) -> U32:
 def ccb(a: List<&2,KC>) -> Bool:
   match a:
     case Nil{}: False{}
-    case Con{KC{_,_,b,_,_,c},t}:
-      Bool.or(Bool.and(b,U32.is_eq(caf(c),2)),ccb(t))
+    case Con{KC{_,_,b,_,_,c},t}: Bool.or(Bool.and(b,U32.is_eq(caf(c),2)),ccb(t))
 def cgh(+d: KB,+a: List<&2,KC>,e: Pat,f: Expr,g: KA) -> Bool:
   KB{c,_,_,_,_,_,b} = d
   match e:
@@ -1726,12 +1644,11 @@ def cgh(+d: KB,+a: List<&2,KC>,e: Pat,f: Expr,g: KA) -> Bool:
 def cg3(b: KB,c: Expr) -> U32:
   KB{_,_,_,a,_,_,_} = b
   +d = chk_expr_sym1(c)
-  Bool.pick(U32,U32.is_zero(d),0,cc8(1,ct_get(KH,a,U32.sub(d,1))))
+  u32_sel(U32.is_zero(d),0,cc8(1,ct_get(KH,a,U32.sub(d,1))))
 def cff(d: List<&2,KC>,+a: U32,+b: List<&2,U32>) -> List<&2,U32>:
   match d:
     case Nil{}: b
-    case Con{KC{+s,_,_,_,_,_},c}:
-      Bool.pick(List<&2,U32>,U32.is_eq(s,a),Con{s,b},cff(c,a,Con{s,b}))
+    case Con{KC{+s,_,_,_,_,_},c}: Bool.pick(List<&2,U32>,U32.is_eq(s,a),Con{s,b},cff(c,a,Con{s,b}))
 def cdz(b: List<&2,Param>) -> Bool:
   match b:
     case Nil{}: False{}
@@ -1742,7 +1659,8 @@ def chf(g: U32,c: KB,e: Expr,a: List<&2,Bool>) -> List<&2,Bool>:
     case _:
       KB{_,_,_,_,_,b,_} = c
       +f = chk_expr_sym1(e)
-      h = Bool.pick(Bool,U32.is_zero(f),True{},chk_maybe(Def,Bool,ct_get(Def,b,U32.sub(f,1)),True{},d => cdz(cha(d))))
+      h = Bool.pick(Bool,U32.is_zero(f),True{},chk_maybe(Def,Bool,ct_get(Def,b,U32.sub(f,1)),True{},
+        d => cdz(cha(d))))
       Con{h,ceq(Bool,a)}
 def cdt(b: Bool,t: KA) -> KA:
   match b t:
@@ -1757,17 +1675,21 @@ def cfa(c: Case) -> U32:
   match c:
     case Case{_,EAnn{_,ERef{s}}}: U32.add(s,1)
     case _: 0
+def cfa_hit(r: KP<SymTab,String>,c: Case) -> Bool:
+  CP{l,+a} = r
+  +m = cfa(c)
+  +h = Bool.pick(String,U32.is_gt(m,0),symtab_name(l,U32.sub(m,1)),"")
+  Bool.and(U32.is_gt(m,0),Bool.or(String.eq(h,a),Bool.or(Bool.and(Bool.not(String.is_empty(h)),
+    String.ends_with(a,"." ++ h)),Bool.and(Bool.not(String.is_empty(a)),
+    String.ends_with(h,"." ++ a)))))
 def cfi(+d: KB,e: KA,f: Expr) -> Bool:
   match e f:
     case MK{_,_,MH{n,_},_} EMat{_,+g}:
       b = chk_any(~Case,~Unit,~(_ => c => U32.is_zero(cfa(c))),Unit{},g)
-      i = chk_maybe(List<&2,String>,Bool,cby(d,n),True{},j => chk_all(~String,~KP<SymTab,List<&2,Case>>,
-          ~(p => o => ccd(SymTab,List<&2,Case>,Bool,p,q => k => chk_any(~Case,~KP<SymTab,String>,
-            ~(r => c => ccd(SymTab,String,Bool,r,l => +a => (+m = cfa(c);
-              Bool.and(U32.is_gt(m,0),(+h = symtab_name(l,U32.sub(m,1));Bool.or(String.eq(h,a),
-                Bool.or(Bool.and(Bool.not(String.is_empty(h)),String.ends_with(a,"." ++ h)),
-                Bool.and(Bool.not(String.is_empty(a)),String.ends_with(h,"." ++ a))))))))),
-            CP{q,o},k))),CP{cfe(d),g},j))
+      i = chk_maybe(List<&2,String>,Bool,cby(d,n),True{},j =>
+        chk_all(~String,~KP<SymTab,List<&2,Case>>,~(p => o =>
+        ccd(SymTab,List<&2,Case>,Bool,p,q => k => chk_any(~Case,~KP<SymTab,String>,~cfa_hit,CP{q,o},
+        k))),CP{cfe(d),g},j))
       Bool.or(cbr(g,Nil{}),Bool.and(Bool.not(b),Bool.not(i)))
     case _ EMat{_,g}: cbr(g,Nil{})
     case _ _: False{}
@@ -1779,76 +1701,69 @@ def cgb(k: List<&2,KC>,f: KA) -> List<&2,KC>:
       Con{KC{s,Bool.or(d,i),Bool.or(g,Bool.and(c,Bool.not(U32.is_eq(caf(r),2)))),b,h,l},a}
     case e _: e
 def cau(+a: SymTab,b: RaVec<Maybe<&2,U32>>,g: List<&2,TypeDef>,+f: String,+h: String) -> Bool:
-  d = chk_maybe(U32,Bool,symtab_lookup(a,f),False{},i => U32.is_eq(Maybe.default(&2,U32,ct_get(U32,b,i),0),2))
-  Bool.and(d,chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(a,g,False{},0,f),False{},
-    j => Bool.not(chk_any(~CtorDef,~KP<SymTab,String>,
-      ~(k => c => ccd(SymTab,String,Bool,k,l => e => String.eq(symtab_name(l,chk_cd_sym(c)),e))),
-      CP{a,h},chk_td_cs(j)))))
+  d = chk_maybe(U32,Bool,symtab_lookup(a,f),False{},i =>
+    U32.is_eq(Maybe.default(&2,U32,ct_get(U32,b,i),0),2))
+  Bool.and(d,chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(a,g,False{},0,f),False{},j =>
+    Bool.not(chk_any(~CtorDef,~KP<SymTab,String>,~(k => c =>
+    ccd(SymTab,String,Bool,k,l => e => String.eq(symtab_name(l,chk_cd_sym(c)),e))),CP{a,h},
+    chk_td_cs(j)))))
 def ca1(f: KB,+d: String,e: Bool) -> Bool:
   KB{+c,+a,_,_,_,_,+b} = f
   match e:
     case True{}: Bool.or(cau(c,a,b,"U32","U32"),cau(c,a,b,"Nat","Zero"))
     case False{}:
-      Bool.pick(Bool,String.eq(d,"String"),Bool.or(cau(c,a,b,"String","SCon"),cau(c,a,b,"String","SNil")),Bool.pick(
-          Bool,String.eq(d,"Char"),cau(c,a,b,"Char","Chr"),Bool.pick(Bool,String.eq(d,"F32"),cau(c,a,b,"F32","F32"),
-            Bool.pick(Bool,String.eq(d,"List"),cau(c,a,b,"List","Con"),False{})
-          )
-        )
-      )
+      Bool.pick(Bool,String.eq(d,"String"),Bool.or(cau(c,a,b,"String","SCon"),
+        cau(c,a,b,"String","SNil")),Bool.pick(Bool,String.eq(d,"Char"),cau(c,a,b,"Char","Chr"),
+        Bool.pick(Bool,String.eq(d,"F32"),cau(c,a,b,"F32","F32"),
+        Bool.pick(Bool,String.eq(d,"List"),cau(c,a,b,"List","Con"),False{}))))
 def cft(d: List<&2,KC>,+a: U32,+b: U32) -> U32:
   match d:
     case Nil{}: 0
-    case Con{KC{s,_,_,_,_,_},c}:
-      Bool.pick(U32,U32.is_eq(s,a),U32.add(b,1),cft(c,a,U32.add(b,1)))
+    case Con{KC{s,_,_,_,_,_},c}: u32_sel(U32.is_eq(s,a),U32.add(b,1),cft(c,a,U32.add(b,1)))
 def cc0(+c: List<&2,KC>,g: List<&2,Expr>,+a: U32) -> Bool:
   match g:
     case Nil{}: False{}
     case Con{e,t}:
       +f = cb7(e)
-      +b = Bool.pick(U32,U32.is_gt(f,0),cft(c,U32.sub(f,1),0),0)
-      d = Bool.and(U32.is_gt(a,0),Bool.and(U32.is_gt(b,0),U32.is_le(b,a)))
-      Bool.or(d,cc0(c,t,b))
+      +b = u32_sel(U32.is_gt(f,0),cft(c,U32.sub(f,1),0),0)
+      Bool.or(Bool.and(U32.is_gt(a,0),Bool.and(U32.is_gt(b,0),U32.is_le(b,a))),cc0(c,t,b))
 def cdr(+b: KI,d: List<&2,Expr>) -> Bool:
   KI{_,_,_,_,_,_,_,_,f,_} = b
   match d:
     case Nil{}: False{}
     case Con{e,t}:
       +c = cb7(e)
-      a = Bool.and(U32.is_gt(c,0),b5k_chk_u32_mem(f,U32.sub(c,1)))
-      Bool.or(a,cdr(b,t))
+      Bool.or(Bool.and(U32.is_gt(c,0),b5k_chk_u32_mem(f,U32.sub(c,1))),cdr(b,t))
 def cbp(+all: Bool,+d: Nat,e: Expr,+c: List<&2,Expr>) -> List<&2,Expr>:
   match d e:
     case 0n x: Con{x,c}
-    case 1n+f EOp{+g,+a,+b}:
-      Bool.pick(List<&2,Expr>,Bool.or(all,U32.is_lt(g,20)),cbp(all,f,a,cbp(all,f,b,c)),Con{EOp{g,a,b},c}
-      )
+    case 1n+f EOp{+g,+a,+b}: Bool.pick(List<&2,Expr>,Bool.or(all,U32.is_lt(g,20)),
+      cbp(all,f,a,cbp(all,f,b,c)),Con{EOp{g,a,b},c})
     case _ x: Con{x,c}
 def cfp(c: List<&2,Param>,b: List<&2,U32>) -> List<&2,U32>:
   match c:
     case Nil{}: b
-    case Con{Param{s,_,_,_},t}:
-      cfp(t,chk_fold(~U32,~List<&2,U32>,~U32,
-        ~(v => +h => +a => Bool.pick(List<&2,U32>,U32.is_eq(h,v),a,Con{h,a})),s,b,Nil{}))
+    case Con{Param{s,_,_,_},t}: cfp(t,chk_fold(~U32,~List<&2,U32>,~U32,
+      ~(v => +h => +a => Bool.pick(List<&2,U32>,U32.is_eq(h,v),a,Con{h,a})),s,b,Nil{}))
 def ca7(+b: Nat,+a: List<&2,U32>,g: List<&2,Expr>) -> Bool:
   match b g:
     case 0n _: False{}
     case _ Nil{}: False{}
     case 1n+f Con{EVar{s},t}: Bool.or(b5k_chk_u32_mem(a,s),ca7(f,a,t))
-    case 1n+f Con{ELam{d,c},t}:
-      Bool.or(ca7(f,cfp(d,a),[c]),ca7(f,a,t))
+    case 1n+f Con{ELam{d,c},t}: Bool.or(ca7(f,cfp(d,a),[c]),ca7(f,a,t))
     case 1n+f Con{e,t}: ca7(f,a,ccn(e,0,t))
 def cfd(d: KB,e: List<&2,KC>,f: Expr) -> Bool:
   KB{_,a,b,c,_,_,_} = d
   match f:
     case EVar{+s}:
       chk_maybe(KE,Bool,ct_get(KE,b,s),False{},_ => Bool.and(Bool.not(cbq(e,s)),
-          Bool.and(Bool.not(b5k_chk_is_some(KH,ct_get(KH,c,s))),Bool.not(caj(ct_get(U32,a,s))))))
+        Bool.and(Bool.not(b5k_chk_is_some(KH,ct_get(KH,c,s))),Bool.not(caj(ct_get(U32,a,s))))))
     case _: False{}
 def cdp(+g: Nat,e: Expr,+c: KA,+d: List<&2,KA>) -> List<&2,KA>:
   match g e:
     case 0n _: Con{c,d}
     case 1n++f EOp{+i,+a,+b}:
-      h = Bool.pick(KA,Bool.or(U32.is_eq(i,8),U32.is_eq(i,9)),MA{},c)
+      h = Bool.pick(KA,u32_eq2(i,8,9),MA{},c)
       Bool.pick(List<&2,KA>,U32.is_lt(i,20),cdp(f,a,c,cdp(f,b,h,d)),Con{c,d})
     case _ _: Con{c,d}
 def ccl(+a: KB,+b: List<&2,KC>,e: Expr) -> Maybe<&2,U32>:
@@ -1864,11 +1779,9 @@ def cd2(+h: Nat,+b: KB,+c: List<&2,KC>,+j: Expr,t: KA) -> KA:
       m = Maybe.or(&2,U32,ccl(b,c,g),ccl(b,c,e))
       chk_maybe(U32,KA,m,MO{e,g,i,n},+k => MO{cad(16n,k,j,e),cad(16n,k,j,g),i,True{}})
     case _ x: x
-def cfm(+e: KB,+f: List<&2,KC>,a: List<&2,KA>,c: List<&2,Expr>
-) -> List<&2,KA>:
+def cfm(+e: KB,+f: List<&2,KC>,a: List<&2,KA>,c: List<&2,Expr>) -> List<&2,KA>:
   match a c:
-    case Con{g,Con{h,d}} Con{ELam{+i,+b},Con{_,_}}:
-      Con{g,Con{cd2(8n,e,f,ELam{i,b},h),d}}
+    case Con{g,Con{h,d}} Con{ELam{+i,+b},Con{_,_}}: Con{g,Con{cd2(8n,e,f,ELam{i,b},h),d}}
     case j _: j
 def cf2(+a: List<&2,KC>,b: Pat,c: Expr) -> Bool:
   match b c:
@@ -1877,38 +1790,35 @@ def cf2(+a: List<&2,KC>,b: Pat,c: Expr) -> Bool:
     case _ _: False{}
 def cfk(+a: U32,+b: Nat,p: Pat) -> Bool:
   match b p:
-    case _ PCtr{s,c}:
-      Bool.and(U32.is_eq(s,a),Bool.not(p_pat_is_name(chk_nth(Pat,b,c,PWild{}))))
+    case _ PCtr{s,c}: Bool.and(U32.is_eq(s,a),Bool.not(p_pat_is_name(chk_nth(Pat,b,c,PWild{}))))
     case 1n PList{Con{_,Con{_,_}}}: True{}
     case _ _: False{}
 def cdb(+a: U32,+c: Nat,+b: Nat,d: List<&2,Case>) -> Bool:
   match d:
     case Nil{}: False{}
-    case Con{Case{e,_},t}:
-      Bool.or(cfk(a,b,chk_nth(Pat,c,e,PWild{})),cdb(a,c,b,t))
-def ccg(g: List<&2,Pat>,+a: U32,+e: Nat,+b: Nat,+c: List<&2,Case>,+d: List<&2,U32>
-) -> List<&2,U32>:
+    case Con{Case{e,_},t}: Bool.or(cfk(a,b,chk_nth(Pat,c,e,PWild{})),cdb(a,c,b,t))
+def ccg(g: List<&2,Pat>,+a: U32,+e: Nat,+b: Nat,+c: List<&2,Case>,+d: List<&2,U32>) -> List<&2,U32>:
   match g:
     case Nil{}: d
-    case Con{PVar{s,_},t}:
-      f = cdb(a,e,b,c)
-      ccg(t,a,e,Succ{b},c,Bool.pick(List<&2,U32>,f,Con{s,d},d))
+    case Con{PVar{s,_},t}: ccg(t,a,e,Succ{b},c,Bool.pick(List<&2,U32>,cdb(a,e,b,c),Con{s,d},d))
     case Con{_,t}: ccg(t,a,e,Succ{b},c,d)
 def cb0(e: List<&2,Pat>,+b: Nat,+a: List<&2,Case>,+c: List<&2,U32>) -> List<&2,U32>:
   match e:
     case Nil{}: c
     case Con{PCtr{d,f},t}: cb0(t,Succ{b},a,ccg(f,d,b,0n,a,c))
     case Con{_,t}: cb0(t,Succ{b},a,c)
-def cf5(+a: SymTab,p: Param) -> Bool:
+def cf5_e(a: SymTab,+e: Expr) -> Bool:
+  Bool.and(U32.is_eq(cag(e),2),String.eq(symtab_name(a,U32.sub(chk_expr_sym1(e),1)),"Type"))
+def cf5(a: SymTab,p: Param) -> Bool:
   Param{_,b,_,_} = p
-  chk_maybe(Expr,Bool,b,False{},+e => (+c = chk_expr_sym1(e);
-    Bool.and(U32.is_eq(cag(e),2),String.eq(symtab_name(a,U32.sub(c,1)),"Type"))))
+  chk_maybe(Expr,Bool,b,False{},e => cf5_e(a,e))
 def cgv(h: KB,+a: String,+c: U32) -> Bool:
   KB{+b,_,_,_,_,e,f} = h
-  chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(b,f,False{},0,a),False{},i => cc7(Bool,i,_ => j => _ => _ =>
-      Bool.and(U32.is_gt(b5k_list_len(Param,j),c),chk_maybe(U32,Bool,symtab_lookup(b,a ++ ".pure"),False{},
-          g => chk_maybe(Def,Bool,ct_get(Def,e,g),False{},
-            d => cf5(b,chk_hd(Param,cha(d),Param{0,None{},False{},False{}})))))))
+  chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(b,f,False{},0,a),False{},i =>
+    cc7(Bool,i,_ => j => _ => _ => Bool.and(U32.is_gt(b5k_list_len(Param,j),c),
+    chk_maybe(U32,Bool,symtab_lookup(b,a ++ ".pure"),False{},g =>
+    chk_maybe(Def,Bool,ct_get(Def,e,g),False{},d => cf5(b,
+    chk_hd(Param,cha(d),Param{0,None{},False{},False{}})))))))
 def cda(c: KB,d: Expr) -> Bool:
   KB{_,a,_,b,_,_,_} = c
   match d:
@@ -1931,37 +1841,35 @@ def cbd(c: U32,a: String) -> String:
     case 12: "check: " ++ a ++ ": bare constructor in let requires type annotation"
     case 13: "check: " ++ a ++ ": '+' let binder requires Data type"
     case _: ""
-def cgs(+d: KB,k: KI,+h: List<&2,KC>,+a: String,+b: Expr,+f: List<&2,Expr>,+e: U32,+l: U32
-) -> String:
+def cgs(+d: KB,k: KI,+h: List<&2,KC>,+a: String,+b: Expr,+f: List<&2,Expr>,+e: U32,
+  +l: U32) -> String:
   +i = caf(cbm(d,h,b))
-  m = Bool.pick(U32,Bool.or(cca(f,False{}),cfn(d,b,l)),4,0)
-  n = Bool.pick(U32,cda(d,b),3,m)
-  o = Bool.pick(U32,cfd(d,h,b),2,n)
-  +c = Bool.pick(U32,Bool.and(U32.is_gt(e,0),Bool.or(U32.is_eq(i,3),Bool.or(U32.is_eq(i,4),U32.is_ge(i,8)))),1,o)
+  o = u32_sel(cfd(d,h,b),2,u32_sel(cda(d,b),3,u32_sel(Bool.or(cca(f,False{}),cfn(d,b,l)),4,0)))
+  +c = u32_sel(Bool.and(U32.is_gt(e,0),Bool.or(U32.is_eq(i,3),
+    Bool.or(U32.is_eq(i,4),U32.is_ge(i,8)))),1,o)
   +j = chk_expr_sym1(b)
   +g = Bool.pick(String,U32.is_zero(j),"",cgr(cao(h,U32.sub(j,1)),d,a,U32.sub(j,1),e))
-  p = Bool.pick(String,String.is_empty(g),cgf(k,b,f,a),g)
-  Bool.pick(String,U32.is_zero(c),p,cbd(c,a))
+  Bool.pick(String,U32.is_zero(c),Bool.pick(String,String.is_empty(g),cgf(k,b,f,a),g),cbd(c,a))
 def cgq(e: KB,f: List<&2,KC>,b: String,h: KA,c: List<&2,Param>,i: Expr) -> String:
   match h c i:
     case MO{_,_,_,_} _ _: cbd(5,b)
-    case MA{} Con{Param{0,None{},False{},True{}},Nil{}} EMat{Con{EVar{0},Nil{}},_}:
-      cbd(6,b)
+    case MA{} Con{Param{0,None{},False{},True{}},Nil{}} EMat{Con{EVar{0},Nil{}},_}: cbd(6,b)
     case MK{d,True{},a,+r} Con{Param{0,None{},False{},True{}},Nil{}} EMat{Con{EVar{0},Nil{}},j}:
-      k = Bool.pick(U32,Bool.and(Bool.not(ca8(f)),cfi(e,MK{d,True{},a,r},EMat{Con{EVar{0},Nil{}},j})),8,0)
-      cbd(Bool.pick(U32,Bool.not(U32.is_eq(caf(r),2)),7,k),b)
+      k = u32_sel(Bool.and(Bool.not(ca8(f)),cfi(e,MK{d,True{},a,r},EMat{Con{EVar{0},Nil{}},j})),8,0)
+      cbd(u32_sel(Bool.not(U32.is_eq(caf(r),2)),7,k),b)
     case g Con{Param{0,None{},False{},True{}},Nil{}} EMat{Con{EVar{0},Nil{}},j}:
-      k = Bool.pick(U32,Bool.and(Bool.not(ca8(f)),cfi(e,g,EMat{Con{EVar{0},Nil{}},j})),8,0)
-      cbd(k,b)
+      cbd(u32_sel(Bool.and(Bool.not(ca8(f)),cfi(e,g,EMat{Con{EVar{0},Nil{}},j})),8,0),b)
     case _ _ _: ""
-def cgm(+m: KB,+o: KI,+l: List<&2,KC>,+b: String,n: KA,+a: List<&2,Expr>,+e: List<&2,KA>,+f: List<&2,Case>) -> String:
+def cgm(+m: KB,+o: KI,+l: List<&2,KC>,+b: String,n: KA,+a: List<&2,Expr>,+e: List<&2,KA>,
+  +f: List<&2,Case>) -> String:
   +g = p_is_nil(Case,f)
   +d = ca8(l)
   j = Bool.and(U32.is_ne(cbb(3,o),0),Bool.not(g))
   h = Bool.or(cc0(l,a,0),cdr(o,a))
   i = Bool.and(g,Bool.not(Bool.pick(Bool,d,True{},cfw(m,e))))
-  +c = Bool.pick(U32,Bool.or(j,Bool.or(h,cdi(l,U32.is_eq(caf(n),2),a,e))),9,Bool.pick(U32,i,10,0))
-  k = Bool.or(d,cbj(64n,m,M2{e,chk_map(~Case,~List<&2,Pat>,~Unit,~(_ => p => chk_case_ps(p)),Unit{},f)}))
+  +c = u32_sel(Bool.or(j,Bool.or(h,cdi(l,U32.is_eq(caf(n),2),a,e))),9,u32_sel(i,10,0))
+  k = Bool.or(d,cbj(64n,m,M2{e,chk_map(~Case,~List<&2,Pat>,~Unit,~(_ => p => chk_case_ps(p)),Unit{},
+    f)}))
   Bool.pick(String,U32.is_zero(c),cai(Bool.not(k),b,": non-exhaustive match"),cbd(c,b))
 def cdy(b: Bool,c: Bool,a: List<&2,KC>) -> List<&2,KC>:
   match b c:
@@ -1971,16 +1879,16 @@ def cdy(b: Bool,c: Bool,a: List<&2,KC>) -> List<&2,KC>:
 def cem(+b: List<&2,KC>,c: List<&2,U32>,+a: List<&2,U32>) -> List<&2,U32>:
   match c:
     case Nil{}: a
-    case Con{+s,t}:
-      cem(b,t,Bool.pick(List<&2,U32>,U32.is_gt(s,0),cff(b,U32.sub(s,1),a),a))
+    case Con{+s,t}: cem(b,t,Bool.pick(List<&2,U32>,U32.is_gt(s,0),cff(b,U32.sub(s,1),a),a))
 def chs(c: Unit,b: KC,a: List<&2,U32>) -> List<&2,U32>:
   match b:
     case KC{_,_,_,_,True{},_}: a
     case KC{s,_,_,_,False{},_}: Con{s,a}
-def cb9(e: KB,+h: KI,+c: U32,d: KA,a: String,f: String,b: Bool
-) -> KK:
-  g = Bool.and(U32.is_gt(c,0),U32.is_ne(U32.and(cbb(2,h),c),0))
-  cg9(e,g,U32.is_ne(cbb(4,h),0),d,a,f,b)
+def cb9(e: KB,+h: KI,+c: U32,d: KA,a: String,f: String,b: Bool) -> KK:
+  cg9(e,Bool.and(U32.is_gt(c,0),U32.is_ne(U32.and(cbb(2,h),c),0)),U32.is_ne(cbb(4,h),0),d,a,f,b)
+def caf_is_ty(t: KA) -> Bool:
+  +tg = caf(t)
+  Bool.and(U32.is_ge(tg,3),Bool.and(U32.is_ne(tg,5),U32.is_ne(tg,7)))
 def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
   match ba:
     case 0n: MF{Nil{}}
@@ -1991,61 +1899,52 @@ def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
         case MN{ab,_}: ME{ab}
         case M8{b0,g,w2}: cbk(j,d,b0,g,co(f,j,m,d,w2))
         case MAM{+i,+g,+a2,+x,a3,+nt}:
-          cfu(KK,Maybe.default(&2,KF,cd9(j,a2,x),cfg(j,i,a2,a3,nt)),an => b1 => b2 => (
-            b3 = Bool.pick(KI,U32.is_eq(cag(a2),2),cej(1,m),m);
-            bb = co(f,j,b3,d,MD{i,MA{},a2});
-            bc = co(f,j,m,d,MP{i,cfm(j,i,an,x),chf(nt,j,a2,b1),cg3(j,a2),x});
-            cbk(j,d,b2,g,cav(False{},d,bb,bc))))
+          bb = co(f,j,Bool.pick(KI,U32.is_eq(cag(a2),2),cej(1,m),m),d,MD{i,MA{},a2})
+          cfu(KK,Maybe.default(&2,KF,cd9(j,a2,x),cfg(j,i,a2,a3,nt)),an => b1 => b2 =>
+            cbk(j,d,b2,g,cav(False{},d,bb,co(f,j,m,d,MP{i,cfm(j,i,an,x),chf(nt,j,a2,b1),cg3(j,a2),
+            x}))))
         case MAK{i,+g,z,n}:
           +bs = cgb(cce(j,chm(g),z),g)
           cdg(bs,co(f,j,cej(2,m),d,MD{b5k_list_app(KC,bs,i),chi(g),n}))
         case MAL{+i,g,+q,v,a4}:
-          bd = co(f,j,m,d,MP{i,Nil{},Nil{},0,q})
           a5 = chk_map(~Expr,~Bool,~List<&2,KC>,~(ev => e => ca6(ev,e)),i,q)
-          o = chk_map(~Expr,~U32,~Unit,~(_ => +e => Bool.pick(U32,U32.is_eq(cag(e),2),chk_expr_sym1(e),0)),Unit{},q)
-          be = co(f,j,m,d,MAA{i,g,a5,v,o,a4})
-          cav(False{},d,bd,be)
+          o = chk_map(~Expr,~U32,~Unit,~(_ => +e => u32_sel(U32.is_eq(cag(e),2),chk_expr_sym1(e),
+            0)),Unit{},q)
+          cav(False{},d,co(f,j,m,d,MP{i,Nil{},Nil{},0,q}),co(f,j,m,d,MAA{i,g,a5,v,o,a4}))
         case MP{_,_,_,_,Nil{}}: MF{Nil{}}
         case MP{+i,+gs,+ac,+nc,Con{EUnOp{1,+h},t}}:
           ad = chk_fold(~KC,~List<&2,U32>,~Unit,~chs,Unit{},i,Nil{})
           g1 = cdt(chk_hd(Bool,ac,True{}),chk_hd(KA,gs,MA{}))
-          r1 = cba(True{},co(f,j,m,d,MN{cai(ca7(64n,ad,[h]),d,": comptime '~' argument captures runtime variable"),
-              MD{cbn(i),g1,h}
-            })
-          )
-          b4 = Bool.pick(U32,U32.is_gt(nc,0),U32.sub(nc,1),0)
+          r1 = cba(True{},co(f,j,m,d,MN{cai(ca7(64n,ad,[h]),d,
+            ": comptime '~' argument captures runtime variable"),MD{cbn(i),g1,h}}))
+          b4 = u32_sel(U32.is_gt(nc,0),U32.sub(nc,1),0)
           cav(False{},d,r1,co(f,j,m,d,MP{i,ceq(KA,gs),ceq(Bool,ac),b4,t}))
         case MP{+i,+gs,+ac,+nc,Con{h,t}}:
           +ae = U32.is_gt(nc,0)
           +er = chk_hd(Bool,ac,False{})
           +af = Bool.or(ae,er)
-          bo = Bool.pick(KI,er,cej(0,m),m)
           g1 = Bool.pick(KA,af,cdt(True{},chk_hd(KA,gs,MA{})),chk_hd(KA,gs,MA{}))
-          r1 = cba(af,co(f,j,bo,d,MD{cdy(ae,er,i),g1,h}))
-          b4 = Bool.pick(U32,ae,U32.sub(nc,1),0)
-          cav(False{},d,r1,co(f,j,m,d,MP{i,ceq(KA,gs),ceq(Bool,ac),b4,t}))
+          r1 = cba(af,co(f,j,Bool.pick(KI,er,cej(0,m),m),d,MD{cdy(ae,er,i),g1,h}))
+          cav(False{},d,r1,co(f,j,m,d,MP{i,ceq(KA,gs),ceq(Bool,ac),u32_sel(ae,U32.sub(nc,1),0),t}))
         case MAA{_,_,_,_,_,Nil{}}: MF{Nil{}}
         case MAA{+i,+g,+a5,+v,+o,Con{Case{+r,n},+p}}:
           bp = cb0(r,0n,p,cct(r,cem(i,o,Nil{})))
-          br = chp(m,r,o,cc6(False{},r,o,au,Nil{}),cc6(True{},r,o,au,Nil{}),cbs(cfe(j),r,0),bp
-          )
+          br = chp(m,r,o,cc6(False{},r,o,au,Nil{}),cc6(True{},r,o,au,Nil{}),cbs(cfe(j),r,0),bp)
           aa = Bool.pick(KK,cgi(r,p),MF{Nil{}},co(f,j,m,d,MAA{i,g,a5,v,o,p}))
           pr = cbe(U32.to_nat(1024),j,d,ccj(r,a5,v,False{}),Nil{})
           b5 = co(f,j,br,d,M9{b5k_list_app(KC,ccs(r,o,v),i),cg8(g,r,o),pr,cc2(r,o),n})
           Bool.pick(KK,U32.is_eq(b5k_list_len(Pat,r),b5k_list_len(KA,v)),cav(True{},d,b5,aa),
-            ME{"check: " ++ d ++ ": match case pattern count mismatch"}
-          )
+            ME{"check: " ++ d ++ ": match case pattern count mismatch"})
         case M9{_,_,MAE{ab},_,_}: ME{ab}
         case M9{i,g,MAC{+bs},ws,n}:
           cdg(b5k_list_app(KC,bs,ws),co(f,j,m,d,MD{b5k_list_app(KC,bs,i),g,n}))
         case M0{_,_,MAE{ab},_,_}: ME{ab}
         case M0{+i,g,MAC{+bf},+l,p}:
           +bs = cc3(U32.is_eq(cag(l),4),U32.is_eq(b5k_list_len(KC,bf),1),bf)
-          bt = co(f,j,m,d,MD{i,MA{},l})
-          b6 = cdg(bs,co(f,j,m,d,MQ{b5k_list_app(KC,bs,i),g,p}))
-          cav(False{},d,bt,b6)
+          cav(False{},d,co(f,j,m,d,MD{i,MA{},l}),cdg(bs,co(f,j,m,d,MQ{b5k_list_app(KC,bs,i),g,p})))
         case MQ{_,_,Nil{}}: MF{Nil{}}
-        case MQ{_,_,Con{StBind{_,_},Nil{}}}: ME{"check: " ++ d ++ ": do-block bind requires continuation"}
+        case MQ{_,_,Con{StBind{_,_},Nil{}}}:
+          ME{"check: " ++ d ++ ": do-block bind requires continuation"}
         case MQ{i,g,Con{StBind{y,l},p}}:
           co(f,j,m,d,M0{i,g,cbe(U32.to_nat(1024),j,d,[KN{y,False{},MA{}}],Nil{}),l,p})
         case MQ{+i,g,Con{StLet{+y,+l},p}}:
@@ -2056,8 +1955,7 @@ def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
         case MQ{+i,g,Con{StExpr{l},p}}:
           cav(False{},d,co(f,j,m,d,MD{i,MA{},l}),co(f,j,m,d,MQ{i,g,p}))
         case MQ{i,g,Con{StRet{l},Nil{}}}: co(f,j,m,d,MD{i,cgp(g),l})
-        case MQ{+i,g,Con{StRet{l},p}}:
-          cav(False{},d,co(f,j,m,d,MD{i,MA{},l}),co(f,j,m,d,MQ{i,g,p}))
+        case MQ{+i,g,Con{StRet{l},p}}: cav(False{},d,co(f,j,m,d,MD{i,MA{},l}),co(f,j,m,d,MQ{i,g,p}))
         case MD{_,_,EHole{}}: ME{"check: " ++ d ++ ": unfilled hole"}
         case MD{_,_,EAnn{ENum{_},EUnit{}}}: MF{Nil{}}
         case MD{_,g,EAnn{ENum{_},ESet{}}}:
@@ -2067,47 +1965,41 @@ def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
         case MD{_,g,EChr{_}}: cb9(j,m,4,g,d,"Char",False{})
         case MD{_,g,EStr{_}}: cb9(j,m,8,g,d,"String",False{})
         case MD{_,g,EUnit{}}: cb9(j,m,0,g,d,"Unit",False{})
-        case MD{_,g,ERefl{}}:
-          cg6(j,aw,Bool.and(Bool.not(ax),Bool.not(p_is_nil(U32,am))),d,g)
-        case MD{i,g,EVar{+a0}}:
-          Bool.pick(KK,U32.is_eq(cbb(0,m),U32.add(a0,1)),ME{"check: " ++ d ++ ": non-decreasing 0-arg self-recursion"},
-            ces(cao(i,a0),j,cbb(1,m),d,g,a0,False{}))
-        case MD{i,g,ERef{+a0}}:
-          ces(cao(i,a0),j,cbb(1,m),d,g,a0,True{})
+        case MD{_,g,ERefl{}}: cg6(j,aw,Bool.and(Bool.not(ax),Bool.not(p_is_nil(U32,am))),d,g)
+        case MD{i,g,EVar{+a0}}: Bool.pick(KK,U32.is_eq(cbb(0,m),U32.add(a0,1)),
+          ME{"check: " ++ d ++ ": non-decreasing 0-arg self-recursion"},
+          ces(cao(i,a0),j,cbb(1,m),d,g,a0,False{}))
+        case MD{i,g,ERef{+a0}}: ces(cao(i,a0),j,cbb(1,m),d,g,a0,True{})
         case MD{+i,+g,EApp{+a2,+x}}:
           +a3 = b5k_list_len(Expr,x)
           +nt = ccz(x,0)
-          k = cgs(j,m,i,d,a2,x,a3,nt)
-          co(f,j,m,d,MN{k,MAM{i,g,a2,x,a3,nt}})
-        case MD{+i,+g,ELam{+z,+n}}:
-          co(f,j,m,d,MN{cgq(j,i,d,g,z,n),MAK{i,g,z,n}})
+          co(f,j,m,d,MN{cgs(j,m,i,d,a2,x,a3,nt),MAM{i,g,a2,x,a3,nt}})
+        case MD{+i,+g,ELam{+z,+n}}: co(f,j,m,d,MN{cgq(j,i,d,g,z,n),MAK{i,g,z,n}})
         case MD{+i,_,ELet{PWild{},EAnn{ERefl{},EEq{+eq,+bh}},n}}:
           bi = cba(True{},co(f,j,m,d,MN{cai(cg0(j,i,eq,bh),d,
-                ": rewrite premise must be a matching equation"),MD{ccp(i),MA{},eq}}))
+            ": rewrite premise must be a matching equation"),MD{ccp(i),MA{},eq}}))
           cav(False{},d,bi,co(f,j,m,d,MD{i,cf1(j,eq,bh),n}))
         case MD{+i,+g,ELet{+y,+l,n}}:
           +bk = cbm(j,i,l)
-          lc = Bool.pick(U32,cf2(i,y,l),11,Bool.pick(U32,U32.is_eq(cag(l),3),12,Bool.pick(U32,cgh(j,i,y,l,bk),13,0))
-          )
+          lc = u32_sel(cf2(i,y,l),11,u32_sel(U32.is_eq(cag(l),3),12,u32_sel(cgh(j,i,y,l,bk),13,0)))
           pr = cbe(U32.to_nat(1024),j,d,[KN{y,ca6(i,l),bk}],Nil{})
           g2 = Bool.pick(KA,U32.is_eq(cag(l),1),MA{},g)
           co(f,j,cf0(m,y,l),d,MN{cbd(lc,d),M0{i,g2,pr,l,[StExpr{n}]}})
         case MD{+i,+g,EMat{+q,+a4}}:
           +v = chk_map2(~Expr,~KA,~KB,~List<&2,KC>,~(c => ev => e => cbm(c,ev,e)),j,i,q)
-          k = cgm(j,m,i,d,g,q,v,a4)
-          co(f,j,m,d,MN{k,MAL{i,g,q,v,a4}})
+          co(f,j,m,d,MN{cgm(j,m,i,d,g,q,v,a4),MAL{i,g,q,v,a4}})
         case MD{i,+g,ECtr{a0,+a9}}:
           +ag = cbh(j,a0)
           k = cai(Bool.not(cfv(ag,b5k_list_len(Expr,a9),g)),d,
             ": constructor does not belong to goal or field count differs")
           co(f,j,m,d,MN{k,MP{i,ccr(ag,g),cep(False{},ag),0,a9}})
-        case MD{+i,+g,EAnn{ELet{y,l,n},+a6}}:
-          co(f,j,m,d,MD{i,g,ELet{y,l,EAnn{n,a6}}})
+        case MD{+i,+g,EAnn{ELet{y,l,n},+a6}}: co(f,j,m,d,MD{i,g,ELet{y,l,EAnn{n,a6}}})
         case MD{+i,+g,EAnn{EOp{+op,+a,+b},+a6}}:
           +u = U32.is_eq(cag(a6),1)
           +s = caz(EOp{op,a,b})
           +ah = cc4(EOp{op,a,b},ca4(j,a6))
-          ao = Bool.and(Bool.not(u),Bool.and(U32.is_le(op,9),Bool.and(Bool.not(U32.is_eq(op,5)),Bool.not(s))))
+          ao = Bool.and(Bool.not(u),Bool.and(U32.is_le(op,9),
+            Bool.and(Bool.not(U32.is_eq(op,5)),Bool.not(s))))
           bu = Bool.pick(List<&2,KA>,ao,cdp(32n,EOp{op,a,b},ah,Nil{}),Nil{})
           bl = co(f,j,m,d,MP{cdy(False{},Bool.or(u,s),i),bu,Nil{},0,cbp(s,32n,EOp{op,a,b},Nil{})})
           cbk(j,d,ah,g,cba(u,bl))
@@ -2116,11 +2008,9 @@ def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
           k = cai(cgv(j,aj,b5k_list_len(Expr,b7)),d,": do-block header quantity padding mismatch")
           co(f,j,m,d,MN{k,M8{cab(aj),g,MQ{i,g,a8}}})
         case MD{+i,+g,EAnn{l,EAnn{EVar{+a0},ESet{}}}}:
-          ap = ceh(Bool,cao(i,a0),False{},
-            _ => t => (+tg = caf(t);Bool.and(U32.is_ge(tg,3),Bool.and(U32.is_ne(tg,5),U32.is_ne(tg,7)))))
+          ap = ceh(Bool,cao(i,a0),False{},_ => t => caf_is_ty(t))
           k = cai(ap,d,": expected Type in do-block bind")
-          bv = cba(True{},co(f,j,m,d,MN{k,MD{i,MA{},EVar{a0}}}))
-          cav(False{},d,bv,co(f,j,m,d,MD{i,g,l}))
+          cav(False{},d,cba(True{},co(f,j,m,d,MN{k,MD{i,MA{},EVar{a0}}})),co(f,j,m,d,MD{i,g,l}))
         case MD{+i,+g,EAnn{+l,+a6}}:
           +av = cfy(a6)
           +a1 = U32.is_gt(av,0)
@@ -2129,11 +2019,10 @@ def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
           +s = caz(l)
           +ah = Bool.pick(KA,a1,MA{},cc4(l,ca4(j,a6)))
           bw = Bool.pick(KA,Bool.or(u,Bool.and(a1,U32.is_gt(cgj(al),0))),MA{},
-            Bool.pick(KA,Bool.or(a1,cgx(a6,l)),g,Bool.pick(KA,s,MA{},ah))
-          )
-          k = cai(Bool.and(a1,Bool.not(b5k_chk_is_some(KE,al))),d,": unknown constructor in match lambda")
-          by = co(f,j,m,d,MN{k,MD{cdy(False{},Bool.or(u,s),i),bw,l}})
-          cbk(j,d,ah,g,cba(u,by))
+            Bool.pick(KA,Bool.or(a1,cgx(a6,l)),g,Bool.pick(KA,s,MA{},ah)))
+          k = cai(Bool.and(a1,Bool.not(b5k_chk_is_some(KE,al))),d,
+            ": unknown constructor in match lambda")
+          cbk(j,d,ah,g,cba(u,co(f,j,m,d,MN{k,MD{cdy(False{},Bool.or(u,s),i),bw,l}})))
         case MD{i,_,EEq{a,b}}: co(f,j,m,d,MP{i,Nil{},Nil{},0,[a,b]})
         case MD{i,g,EOp{+op,a,b}}:
           k = cai(U32.is_le(op,4),d,": binary operator requires '(a op b : T)' type annotation")
@@ -2142,16 +2031,14 @@ def co(+ba: Nat,+j: KB,+m: KI,+d: String,w: KU) -> KK:
         case MD{i,_,EUnOp{+op,l}}:
           k = cai(U32.is_eq(op,1),d,": '~' only allowed in template call arguments")
           co(f,j,m,d,MN{k,MD{i,MA{},l}})
-        case MD{i,g,EArrNew{a7}}:
-          cbk(j,d,cab("Array"),g,co(f,j,m,d,MP{i,Nil{},Nil{},0,a7}))
+        case MD{i,g,EArrNew{a7}}: cbk(j,d,cab("Array"),g,co(f,j,m,d,MP{i,Nil{},Nil{},0,a7}))
         case MD{i,_,EArrGet{b8,b9}}:
           co(f,j,m,d,MP{i,Nil{},Nil{},0,Con{b8,cbp(False{},32n,b9,Nil{})}})
         case MD{i,_,EArrSet{b8,b9,l}}:
           co(f,j,m,d,MP{i,Nil{},Nil{},0,Con{b8,Con{l,cbp(False{},32n,b9,Nil{})}}})
         case MD{+i,+g,EIf{bn,ar,at}}:
           c0 = co(f,j,m,d,MD{i,cab("Bool"),bn})
-          b6 = cav(True{},d,co(f,j,m,d,MD{i,g,ar}),co(f,j,m,d,MD{i,g,at}))
-          cav(False{},d,c0,b6)
+          cav(False{},d,c0,cav(True{},d,co(f,j,m,d,MD{i,g,ar}),co(f,j,m,d,MD{i,g,at})))
         case MD{i,g,EDo{a8}}: co(f,j,m,d,MQ{i,g,a8})
         case MD{i,+g,EPair{a,b}}:
           k = Bool.pick(String,cga(g),"",cbi(d,cab("Sigma"),g))
@@ -2179,11 +2066,10 @@ def chh(f: KB,h: List<&2,KC>,c: Bool,g: KA) -> KA:
   match c g:
     case True{} MO{+a,+b,i,j}:
       d = ca9(~KP<KB,List<&2,KC>>,~(k => +s => ccd(KB,List<&2,KC>,Bool,k,l => m =>
-          Bool.and(Bool.not(cbq(m,s)),Bool.not(cbx(l,s))))),3,32n,CP{f,h},[a,b])
+        Bool.and(Bool.not(cbq(m,s)),Bool.not(cbx(l,s))))),3,32n,CP{f,h},[a,b])
       Bool.pick(KA,d,cab("Sigma"),MO{a,b,i,j})
     case _ e: e
-def cdv(+c: SymTab,+b: String,+a: Bool,g: List<&2,Param>,+d: List<&2,U32>
-) -> String:
+def cdv(+c: SymTab,+b: String,+a: Bool,g: List<&2,Param>,+d: List<&2,U32>) -> String:
   match g:
     case Nil{}: ""
     case Con{Param{+s,_,_,_},t}:
@@ -2204,14 +2090,14 @@ def cbo(+c: SymTab,+g: List<&2,U32>,k: Expr) -> Bool:
   match k:
     case EAll{_,_}: True{}
     case EOp{5,a,b}: Bool.or(cbo(c,g,a),cbo(c,g,b))
-    case EVar{+s}: Bool.or(b5k_chk_u32_mem(g,s),b5k_chk_str_match(False{},["Type","Kind"],symtab_name(c,s)))
+    case EVar{+s}:
+      Bool.or(b5k_chk_u32_mem(g,s),b5k_chk_str_match(False{},["Type","Kind"],symtab_name(c,s)))
     case EApp{+f,+d}:
       +i = chk_expr_sym1(f)
-      +j = cgk(chk_hd(Expr,d,EUnit{}))
       l = Bool.and(U32.is_gt(i,0),b5k_chk_str_match(False{},
         ["List","Maybe","Either","Result","Map","Sigma","Pair"],symtab_name(c,U32.sub(i,1))))
       h = chk_any(~Expr,~Unit,~(_ => e => U32.is_eq(cgk(e),3)),Unit{},d)
-      Bool.or(Bool.and(l,Bool.or(U32.is_eq(j,1),U32.is_eq(j,2))),Bool.and(Bool.not(h),cbo(c,g,f)))
+      Bool.or(Bool.and(l,u32_eq2(cgk(chk_hd(Expr,d,EUnit{})),1,2)),Bool.and(Bool.not(h),cbo(c,g,f)))
     case _: False{}
 def cfb(+b: SymTab,+a: String,i: List<&2,Param>,+d: List<&2,U32>) -> String:
   match i:
@@ -2228,19 +2114,22 @@ def cay(+g: KB,+l: Nat,+d: Bool,+c: String,p: List<&2,Expr>) -> String:
     case 1n+f Con{ECtr{+s,q},t}:
       h = Bool.and(caj(ct_get(U32,i,s)),Bool.not(b5k_chk_is_some(KE,ct_get(KE,j,s))))
       Bool.pick(String,h,"check: " ++ c ++ ": datatype arguments require '<...>', not '{...}'",
-        cay(g,f,d,c,b5k_list_app(Expr,q,t))
-      )
+        cay(g,f,d,c,b5k_list_app(Expr,q,t)))
     case 1n+f Con{EApp{+m,Con{EAnn{ENum{2},EUnit{}},Con{EOp{5,_,_},Nil{}}}},t}:
       +o = cey(m)
       n = Bool.and(U32.is_gt(o,0),String.eq(caq(g,U32.sub(o,1)),"List"))
-      Bool.pick(String,n,"check: " ++ c ++ ": datatype arguments require '<...>', not '{...}'",cay(g,f,d,c,t))
-    case 1n+_ Con{EAnn{_,EHole{}},_}: "check: " ++ c ++ ": datatype arguments require '<...>', not '{...}'"
+      Bool.pick(String,n,"check: " ++ c ++ ": datatype arguments require '<...>', not '{...}'",
+        cay(g,f,d,c,t))
+    case 1n+_ Con{EAnn{_,EHole{}},_}:
+      "check: " ++ c ++ ": datatype arguments require '<...>', not '{...}'"
     case 1n+f Con{EAnn{EOp{_,+a,+b},EVar{r}},t}:
-      k = Bool.and(d,Bool.and(String.eq(caq(g,r),"U32"),Bool.or(U32.is_eq(cag(a),5),U32.is_eq(cag(b),5))))
+      k = Bool.and(d,Bool.and(String.eq(caq(g,r),"U32"),
+        Bool.or(U32.is_eq(cag(a),5),U32.is_eq(cag(b),5))))
       Bool.pick(String,k,"check: U32 operator given Nat literal",cay(g,f,d,c,t))
     case 1n+f Con{EOp{+u,a,b},t}:
       k = Bool.and(d,U32.is_le(u,4))
-      Bool.pick(String,k,"check: binary operator in type requires '(a op b : T)'",cay(g,f,d,c,Con{a,Con{b,t}}))
+      Bool.pick(String,k,"check: binary operator in type requires '(a op b : T)'",
+        cay(g,f,d,c,Con{a,Con{b,t}}))
     case 1n+f Con{e,t}: cay(g,f,d,c,ccn(e,2,t))
 def cdj(+c: SymTab,+b: List<&2,TypeDef>,+a: List<&2,U32>,e: Expr) -> Bool:
   match e:
@@ -2251,8 +2140,8 @@ def cdj(+c: SymTab,+b: List<&2,TypeDef>,+a: List<&2,U32>,e: Expr) -> Bool:
       Bool.and(U32.is_gt(f,0),ccf(c,b,True{},U32.sub(f,1),""))
     case EAnn{v,_}: cdj(c,b,a,v)
     case _: False{}
-def cek(+d: SymTab,+c: List<&2,TypeDef>,+b: List<&2,U32>,h: List<&2,Param>,e: List<&2,Expr>
-) -> Bool:
+def cek(+d: SymTab,+c: List<&2,TypeDef>,+b: List<&2,U32>,h: List<&2,Param>,e: List<&2,
+  Expr>) -> Bool:
   match h e:
     case Con{Param{_,Some{EVar{s}},_,_},f} Con{a,g}:
       Bool.or(Bool.and(String.eq(symtab_name(d,s),"Data"),cdj(d,c,b,a)),cek(d,c,b,f,g))
@@ -2264,8 +2153,9 @@ def cb6(+g: Nat,+c: SymTab,+b: List<&2,TypeDef>,+a: List<&2,U32>,l: List<&2,Expr
     case _ Nil{}: False{}
     case 1n+f Con{EApp{h,+d},t}:
       +k = cey(h)
-      i = Bool.and(U32.is_gt(k,0),chk_maybe(TypeDef,Bool,b5k_chk_find_tdef(c,b,True{},U32.sub(k,1),""),False{},
-          m => cc7(Bool,m,_ => j => _ => _ => cek(c,b,a,j,d))))
+      i = Bool.and(U32.is_gt(k,0),chk_maybe(TypeDef,Bool,
+        b5k_chk_find_tdef(c,b,True{},U32.sub(k,1),""),False{},m =>
+        cc7(Bool,m,_ => j => _ => _ => cek(c,b,a,j,d))))
       Bool.or(i,cb6(f,c,b,a,b5k_list_app(Expr,d,t)))
     case 1n+f Con{e,t}: cb6(f,c,b,a,ccn(e,2,t))
 def cbf(+a: SymTab,d: List<&2,Param>,+b: List<&2,U32>) -> List<&2,U32>:
@@ -2282,48 +2172,52 @@ def cei(m: Maybe<&2,Expr>,a: List<&2,Expr>) -> List<&2,Expr>:
     case None{}: a
     case Some{e}: Con{e,a}
 def chr(b: Unit,p: Param) -> U32:
-  Param{s,_,a,_} = p;Bool.pick(U32,a,0,U32.add(s,1))
+  Param{s,_,a,_} = p
+  u32_sel(a,0,U32.add(s,1))
+def chu_body(+b: KB,+c: SymTab,a: String,+f: Maybe<&2,Expr>,+k: List<&2,Param>,j: String,
+  ret: Maybe<&2,Expr>,ld: Maybe<&2,LawDef>,o: U32,n: U32,m: U32,u: Expr) -> String:
+  +p = chk_maybe(Expr,Bool,f,False{},e => cdk(c,e))
+  +z = cce(b,p,k)
+  +h = String.eq(j,"@unsafe")
+  l = Bool.and(Bool.not(b5k_chk_is_some(Expr,ret)),b5k_chk_is_some(LawDef,ld))
+  +gg = chk_maybe(Expr,KA,f,MA{},e => ca4(b,e))
+  a0 = chh(b,z,l,Bool.pick(KA,Bool.and(p,U32.is_eq(caf(gg),1)),MM{},gg))
+  q = chk_map(~Param,~U32,~Unit,~chr,Unit{},k)
+  ki: KI = KI{u32_sel(h,0,U32.add(o,1)),u32_sel(h,0,n),q,Nil{},Nil{},0,False{},False{},Nil{},m}
+  chd(co(U32.to_nat(4096),b,ki,a,MD{z,a0,u}))
 def chu(+b: KB,i: List<&2,U32>,+m: U32,+n: U32,d: Def) -> String:
   KB{+c,_,_,_,t,_,s} = b
   match d:
     case Def{+o,_,_,_,True{},_}:
       +a = caq(b,o)
-      ok = b5k_chk_str_match(False{},["IO.args","IO.args_bytes","IO.print","IO.now","IO.print_err","File.open",
-        "File.open_bytes","File.read","File.read_line","File.read_bytes","File.read_at","File.size","File.write",
-        "File.write_at","File.write_bytes","File.close","NativeHost.read","NativeHost.path","NativeHost.publish"],a)
+      ok = b5k_chk_str_match(False{},["IO.args","IO.args_bytes","IO.print","IO.now","IO.print_err",
+        "File.open","File.open_bytes","File.read","File.read_line","File.read_bytes","File.read_at",
+        "File.size","File.write","File.write_at","File.write_bytes","File.close","NativeHost.read",
+        "NativeHost.path","NativeHost.publish"],a)
       Bool.pick(String,ok,"","compile: foreign provider unavailable in fixed runtime: " ++ a)
     case Def{+o,+g,+ret,u,False{},j}:
       +a = caq(b,o)
       +ld = ct_get(LawDef,t,o)
       +k = cc1(g,ld)
       +f = cdq(g,ret,ld)
-      +r = cai(cb6(64n,c,s,cbf(c,k,Nil{}),cei(f,Nil{})),a,": non-Data argument for Data-bounded type parameter")
-      +v = cay(b,64n,True{},a,cei(f,Nil{}))
-      +w = cai(Bool.and(Bool.not(b5k_chk_is_some(Expr,ret)),Bool.not(b5k_chk_is_some(LawDef,ld))),
-        a,": untyped def without matching law")
-      +x = cay(b,U32.to_nat(128),False{},a,cco(k,Nil{}))
+      +r = cai(cb6(64n,c,s,cbf(c,k,Nil{}),cei(f,Nil{})),a,
+        ": non-Data argument for Data-bounded type parameter")
+      +w = cai(Bool.and(Bool.not(b5k_chk_is_some(Expr,ret)),Bool.not(b5k_chk_is_some(LawDef,ld))),a,
+        ": untyped def without matching law")
       +y = cai(cf8(b,f),a,": '<...>' type arguments only allowed on datatypes")
-      +e1 = Bool.pick(String,String.is_empty(r),v,r)
+      +e1 = Bool.pick(String,String.is_empty(r),cay(b,64n,True{},a,cei(f,Nil{})),r)
       +e2 = Bool.pick(String,String.is_empty(e1),w,e1)
-      +e3 = Bool.pick(String,String.is_empty(e2),x,e2)
+      +e3 = Bool.pick(String,String.is_empty(e2),cay(b,U32.to_nat(128),False{},a,cco(k,Nil{})),e2)
       +e4 = Bool.pick(String,String.is_empty(e3),y,e3)
       +e5 = Bool.pick(String,String.is_empty(e4),cdv(c,a,False{},k,Nil{}),e4)
       a1 = Bool.pick(String,String.is_empty(e5),cfb(c,a,k,i),e5)
-      ca2(a1,_ => (+p = chk_maybe(Expr,Bool,f,False{},e => cdk(c,e));
-        +z = cce(b,p,k);
-        +h = String.eq(j,"@unsafe");
-        l = Bool.and(Bool.not(b5k_chk_is_some(Expr,ret)),b5k_chk_is_some(LawDef,ld));
-        a0 = chh(b,z,l,
-          (+gg = chk_maybe(Expr,KA,f,MA{},e => ca4(b,e));Bool.pick(KA,Bool.and(p,U32.is_eq(caf(gg),1)),MM{},gg)));
-        q = chk_map(~Param,~U32,~Unit,~chr,Unit{},k);
-        chd(co(U32.to_nat(4096),b,KI{Bool.pick(U32,h,0,U32.add(o,1)),Bool.pick(U32,h,0,n),q,Nil{},
-            Nil{},0,False{},False{},Nil{},m},a,MD{z,a0,u}))))
+      ca2(a1,_ => chu_body(b,c,a,f,k,j,ret,ld,o,n,m,u))
 def b5k_chk_has_tdef(+a: SymTab,b: List<&2,TypeDef>,+c: String) -> Bool:
   b5k_chk_is_some(TypeDef,b5k_chk_find_tdef(a,b,False{},0,c))
 def b5k_chk_is_reserved_def(+a: SymTab,+b: List<&2,TypeDef>,+c: String) -> Bool:
-  Bool.pick(Bool,b5k_chk_str_match(False{},["Nat.add","Nat.sub","Nat.mul"],c),Bool.not(b5k_chk_has_tdef(a,b,"Nat")),
-    Bool.pick(Bool,String.eq(c,"U32"),Bool.not(b5k_chk_has_tdef(a,b,"U32")),False{})
-  )
+  Bool.pick(Bool,b5k_chk_str_match(False{},["Nat.add","Nat.sub","Nat.mul"],c),
+    Bool.not(b5k_chk_has_tdef(a,b,"Nat")),Bool.pick(Bool,String.eq(c,"U32"),
+    Bool.not(b5k_chk_has_tdef(a,b,"U32")),False{}))
 def ceb(e: List<&2,Def>,d: Bool,a: U32,+b: SymTab,+c: RaVec<Bool>) -> String:
   match e d:
     case _ True{}: "check: duplicate declaration: " ++ symtab_name(b,a)
@@ -2334,8 +2228,8 @@ def ce7(+b: SymTab,+c: String,d: List<&2,CtorDef>,+a: List<&2,U32>) -> String:
   match d:
     case Nil{}: ""
     case Con{CtorDef{+s,_,e},t}:
-      f = Bool.pick(String,b5k_chk_u32_mem(a,s),"check: duplicate constructor: " ++ symtab_name(b,s),
-        cdv(b,c,True{},e,Nil{}))
+      f = Bool.pick(String,b5k_chk_u32_mem(a,s),"check: duplicate constructor: " ++
+        symtab_name(b,s),cdv(b,c,True{},e,Nil{}))
       ca2(f,_ => ce7(b,c,t,Con{s,a}))
 def ce6(+e: SymTab,i: List<&2,TypeDef>,+b: List<&2,U32>,+d: List<&2,U32>) -> String:
   match i:
@@ -2345,80 +2239,82 @@ def ce6(+e: SymTab,i: List<&2,TypeDef>,+b: List<&2,U32>,+d: List<&2,U32>) -> Str
       j = Bool.pick(String,b5k_chk_u32_mem(b,s),"check: duplicate type: " ++ h,ce7(e,h,g,d))
       f = chk_fold(~CtorDef,~List<&2,U32>,~Unit,~(_ => c => a => Con{chk_cd_sym(c),a}),Unit{},g,d)
       ca2(j,_ => ce6(e,t,Con{s,b},f))
-def cfs(e: List<&2,Def>,+c: KB,+a: List<&2,U32>,+b: U32,+d: U32
-) -> String:
+def cfs(e: List<&2,Def>,+c: KB,+a: List<&2,U32>,+b: U32,+d: U32) -> String:
   match e:
     case Nil{}: ""
     case Con{h,t}: ca2(chu(c,a,b,d,h),_ => cfs(t,c,a,b,U32.add(d,1)))
 def cht(+b: KB,g: List<&2,Def>,f: U32) -> String:
   KB{_,_,_,_,_,_,c} = b
-  h = U32.or(U32.or(Bool.pick(U32,ca1(b,"U32",True{}),1,0),Bool.pick(U32,ca1(b,"F32",False{}),2,0)),
-    U32.or(Bool.pick(U32,ca1(b,"Char",False{}),4,0),U32.or(Bool.pick(U32,ca1(b,"String",False{}),8,0),
-        Bool.pick(U32,ca1(b,"List",False{}),16,0))))
-  d = chk_fold(~TypeDef,~List<&2,U32>,~Unit,~(_ => i => +a => cc7(List<&2,U32>,i,s => j => e => _ =>
-      Bool.pick(List<&2,U32>,Bool.and(p_is_nil(Param,j),Bool.not(e)),Con{s,a},a))),Unit{},c,Nil{})
+  h = U32.or(U32.or(Bool.to_u32(ca1(b,"U32",True{})),u32_sel(ca1(b,"F32",False{}),2,0)),
+    U32.or(u32_sel(ca1(b,"Char",False{}),4,0),U32.or(u32_sel(ca1(b,"String",False{}),8,0),
+    u32_sel(ca1(b,"List",False{}),16,0))))
+  d = chk_fold(~TypeDef,~List<&2,U32>,~Unit,~(_ => i => +a =>
+    cc7(List<&2,U32>,i,s => j => e => _ => Bool.pick(List<&2,U32>,
+    Bool.and(p_is_nil(Param,j),Bool.not(e)),Con{s,a},a))),Unit{},c,Nil{})
   cfs(g,b,d,h,f)
 def cbg(+a: Bool,+d: List<&2,U32>,f: List<&2,Param>) -> Bool:
   match f:
     case Nil{}: False{}
-    case Con{Param{_,Some{EAll{_,_}},b,c},t}:
-      Bool.or(Bool.and(Bool.not(b),Bool.or(a,c)),cbg(a,d,t))
+    case Con{Param{_,Some{EAll{_,_}},b,c},t}: Bool.or(Bool.and(Bool.not(b),Bool.or(a,c)),cbg(a,d,t))
     case Con{Param{_,Some{EVar{e}},b,c},t}:
       Bool.or(Bool.and(Bool.not(b),Bool.and(Bool.or(a,c),b5k_chk_u32_mem(d,e))),cbg(a,d,t))
     case Con{_,t}: cbg(a,d,t)
 def cdm(+a: Bool,+b: SymTab,+c: List<&2,U32>,e: List<&2,CtorDef>) -> Bool:
   match e:
     case Nil{}: False{}
-    case Con{CtorDef{_,_,+d},t}:
-      Bool.or(cbg(a,cbf(b,d,c),d),cdm(a,b,c,t))
+    case Con{CtorDef{_,_,+d},t}: Bool.or(cbg(a,cbf(b,d,c),d),cdm(a,b,c,t))
 def ca5(+d: Nat,+c: U32,g: List<&2,Expr>) -> String:
   match d g:
     case 0n _: ""
     case _ Nil{}: ""
-    case 1n+f Con{EList{_},t}:
-      Bool.pick(String,U32.is_ne(U32.and(c,1),0),ca5(f,c,t),"check: list literal requires List (import Base)")
-    case 1n+f Con{EPair{a,b},t}:
-      Bool.pick(String,U32.is_ne(U32.and(c,4),0),ca5(f,c,Con{a,Con{b,t}}),
-        "check: tuple literal requires Sigma/Pair (import Base)")
-    case 1n+f Con{ENum{v},t}:
-      Bool.pick(String,Bool.or(U32.is_ne(U32.and(c,8),0),U32.is_le(v,1)),ca5(f,c,t),
-        "check: numeric literal requires Nat/U32 (import Base)")
-    case 1n+f Con{EOp{21,a,b},t}:
-      Bool.pick(String,U32.is_ne(U32.and(c,2),0),ca5(f,c,Con{a,Con{b,t}}),"check: '!=' requires Empty (import Base)")
-    case 1n+f Con{EAnn{EAll{_,_},ESet{}},t}:
-      Bool.pick(String,U32.is_ne(U32.and(c,16),0),ca5(f,c,t),"check: inline exists '&' requires Exists (import Base)")
+    case 1n+f Con{EList{_},t}: Bool.pick(String,U32.is_ne(U32.and(c,1),0),ca5(f,c,t),
+      "check: list literal requires List (import Base)")
+    case 1n+f Con{EPair{a,b},t}: Bool.pick(String,U32.is_ne(U32.and(c,4),0),
+      ca5(f,c,Con{a,Con{b,t}}),"check: tuple literal requires Sigma/Pair (import Base)")
+    case 1n+f Con{ENum{v},t}: Bool.pick(String,Bool.or(U32.is_ne(U32.and(c,8),0),U32.is_le(v,1)),
+      ca5(f,c,t),"check: numeric literal requires Nat/U32 (import Base)")
+    case 1n+f Con{EOp{21,a,b},t}: Bool.pick(String,U32.is_ne(U32.and(c,2),0),
+      ca5(f,c,Con{a,Con{b,t}}),"check: '!=' requires Empty (import Base)")
+    case 1n+f Con{EAnn{EAll{_,_},ESet{}},t}: Bool.pick(String,U32.is_ne(U32.and(c,16),0),ca5(f,c,t),
+      "check: inline exists '&' requires Exists (import Base)")
     case 1n+f Con{EApp{EAnn{_,ESet{}},_},t}: ca5(f,c,t)
     case 1n+f Con{e,t}: ca5(f,c,ccn(e,1,t))
 def cf6(+b: SymTab,+a: List<&2,TypeDef>,i: List<&2,Def>) -> String:
-  c = Bool.or(b5k_chk_has_tdef(b,a,"Sigma"),Bool.or(b5k_chk_has_tdef(b,a,"Pair"),b5k_chk_has_tdef(b,a,"Tuple")))
-  e = Bool.or(b5k_chk_has_tdef(b,a,"Nat"),Bool.or(b5k_chk_has_tdef(b,a,"U32"),b5k_chk_has_tdef(b,a,"Word")))
-  j = U32.or(U32.or(Bool.pick(U32,b5k_chk_has_tdef(b,a,"List"),1,0),Bool.pick(U32,b5k_chk_has_tdef(b,a,"Empty"),2,0)),
-    U32.or(Bool.pick(U32,c,4,0),U32.or(Bool.pick(U32,e,8,0),Bool.pick(U32,b5k_chk_has_tdef(b,a,"Exists"),16,0))))
-  ccm(~Def,~U32,~(f => d => cf7(String,d,_ => _ => _ => g => h => _ => Bool.pick(String,h,"",ca5(256n,f,[g])))),j,i)
+  c = Bool.or(b5k_chk_has_tdef(b,a,"Sigma"),Bool.or(b5k_chk_has_tdef(b,a,"Pair"),
+    b5k_chk_has_tdef(b,a,"Tuple")))
+  e = Bool.or(b5k_chk_has_tdef(b,a,"Nat"),Bool.or(b5k_chk_has_tdef(b,a,"U32"),
+    b5k_chk_has_tdef(b,a,"Word")))
+  j = U32.or(U32.or(Bool.to_u32(b5k_chk_has_tdef(b,a,"List")),
+    u32_sel(b5k_chk_has_tdef(b,a,"Empty"),2,0)),U32.or(u32_sel(c,4,0),
+    U32.or(u32_sel(e,8,0),u32_sel(b5k_chk_has_tdef(b,a,"Exists"),16,0))))
+  ccm(~Def,~U32,~(f => d => cf7(String,d,_ => _ => _ => g => h => _ =>
+    Bool.pick(String,h,"",ca5(256n,f,[g])))),j,i)
 def chq(+a: SymTab,d: Def) -> Bool:
   match d:
     case Def{_,e,b,c,False{},f}:
-      Bool.or(String.eq(f,"@unsafe"),ca9(~SymTab,~(g => s => b5k_chk_str_match(False{},["Array.join","Array.fork",
-        "Array.get_unchecked"],symtab_name(g,s))),2,U32.to_nat(256),a,
-        Con{c,cco(e,cei(b,Nil{}))}))
+      Bool.or(String.eq(f,"@unsafe"),ca9(~SymTab,~(g => s =>
+        b5k_chk_str_match(False{},["Array.join","Array.fork","Array.get_unchecked"],
+        symtab_name(g,s))),2,U32.to_nat(256),a,Con{c,cco(e,cei(b,Nil{}))}))
     case _: False{}
 def cf9(+a: SymTab,f: List<&2,TypeDef>,+e: List<&2,Def>) -> String:
   b = chk_any(~Def,~SymTab,~(c => d => String.eq(symtab_name(c,chk_def_sym(d)),"main")),a,e)
-  chk_if(String,b,_ => "",_ => Bool.pick(String,Bool.or(chk_any(~Def,~SymTab,~(c => d => chq(c,d)),a,e),
-      chk_any(~TypeDef,~SymTab,~(c => g => cc7(Bool,g,_ => h => _ => i =>
-        ca9(~SymTab,~(c => s => b5k_chk_str_match(False{},["Array.join","Array.fork","Array.get_unchecked"],
-          symtab_name(c,s))),2,U32.to_nat(256),c,cco(h,cez(i,Nil{}))))),
-        a,f)),"check: proof module relies on @unsafe",""))
+  chk_if(String,b,_ => "",_ => Bool.pick(String,Bool.or(chk_any(~Def,~SymTab,~(c => d => chq(c,d)),
+    a,e),chk_any(~TypeDef,~SymTab,~(c => g => cc7(Bool,g,_ => h => _ => i =>
+    ca9(~SymTab,~(c => s => b5k_chk_str_match(False{},["Array.join","Array.fork",
+    "Array.get_unchecked"],symtab_name(c,s))),2,U32.to_nat(256),c,cco(h,cez(i,Nil{}))))),a,f)),
+    "check: proof module relies on @unsafe",""))
 def b5k_check_ex(e: Bool,+g: Book) -> CheckRes:
   Book{+a,+c,+h,+b} = g
-  +j = ca2(ce6(b,a,Nil{},Nil{}),_ => ca2(ceb(c,False{},0,b,RVEmpty{}),_ => ca2(ccm(~LawDef,~KP<SymTab,List<&2,Def>>,
-        ~(p => l => ccd(SymTab,List<&2,Def>,String,p,f => q => chl(String,l,+s => _ => _ =>
-          Bool.pick(String,chk_any(~Def,~U32,~(k => d => U32.is_eq(chk_def_sym(d),k)),s,q),"",
-            "check: law without def (TODO): " ++ symtab_name(f,s))))),CP{b,c},h),_ => ca2(ccm(~TypeDef,~SymTab,
-        ~(+f => n => cc7(String,n,s => i => m => o => cai(cdm(m,f,cbf(f,i,Nil{}),o),
-            symtab_name(f,s),": non-Data field in Data type"))),b,a),_ => ca2(ccm(~TypeDef,~KP<SymTab,List<&2,TypeDef>>,
-        ~(p => n => ccd(SymTab,List<&2,TypeDef>,String,p,+f => r => cc7(String,n,
-          s => i => _ => o => cai(cb6(U32.to_nat(256),f,r,cbf(f,i,Nil{}),cez(o,Nil{})),symtab_name(f,s),
-            ": non-Data argument for Data-bounded type parameter")))),CP{b,a},a),_ =>
-      ca2(Bool.pick(String,e,"",cf6(b,a,c)),_ => ca2(cf9(b,a,c),_ => cht(cg2(a,c,h,b),c,1))))))))
+  +j = ca2(ce6(b,a,Nil{},Nil{}),_ => ca2(ceb(c,False{},0,b,RVEmpty{}),_ =>
+    ca2(ccm(~LawDef,~KP<SymTab,List<&2,Def>>,~(p => l =>
+    ccd(SymTab,List<&2,Def>,String,p,f => q => chl(String,l,+s => _ => _ =>
+    Bool.pick(String,chk_any(~Def,~U32,~(k => d => U32.is_eq(chk_def_sym(d),k)),s,q),"",
+    "check: law without def (TODO): " ++ symtab_name(f,s))))),CP{b,c},h),_ =>
+    ca2(ccm(~TypeDef,~SymTab,~(+f => n => cc7(String,n,s => i => m => o =>
+    cai(cdm(m,f,cbf(f,i,Nil{}),o),symtab_name(f,s),": non-Data field in Data type"))),b,a),_ =>
+    ca2(ccm(~TypeDef,~KP<SymTab,List<&2,TypeDef>>,~(p => n =>
+    ccd(SymTab,List<&2,TypeDef>,String,p,+f => r => cc7(String,n,s => i => _ => o =>
+    cai(cb6(U32.to_nat(256),f,r,cbf(f,i,Nil{}),cez(o,Nil{})),symtab_name(f,s),
+    ": non-Data argument for Data-bounded type parameter")))),CP{b,a},a),_ =>
+    ca2(Bool.pick(String,e,"",cf6(b,a,c)),_ => ca2(cf9(b,a,c),_ => cht(cg2(a,c,h,b),c,1))))))))
   CheckRes{String.is_empty(j),j,g}

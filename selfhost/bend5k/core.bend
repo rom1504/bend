@@ -9,7 +9,10 @@ def B5K_CMP_EQ() -> U32: 0
 def B5K_CMP_LT() -> U32: 2
 def B5K_CMP_GT() -> U32: 4
 def B5K_CMP_GE() -> U32: 5
-def b5k_str_eq(a: String,b: String) -> Bool: String.eq(a,b)
+def u32_in(+x: U32,lo: U32,hi: U32) -> Bool: Bool.and(U32.is_ge(x,lo),U32.is_le(x,hi))
+def u32_eq2(+x: U32,a: U32,b: U32) -> Bool: Bool.or(U32.is_eq(x,a),U32.is_eq(x,b))
+def u32_eq3(+x: U32,a: U32,b: U32,c: U32) -> Bool: Bool.or(U32.is_eq(x,a),u32_eq2(x,b,c))
+def u32_sel(c: Bool,a: U32,b: U32) -> U32: Bool.pick(U32,c,a,b)
 def b5k_list_len_go(-A: Data,xs: List<&2,A>,acc: U32) -> U32:
   match xs:
     case Nil{}: acc
@@ -29,38 +32,29 @@ def b5k_u32_to_str_go(fuel: Nat,+n: U32,acc: String,z: Bool) -> String:
       +q = U32.div(n,10)
       b5k_u32_to_str_go(p,q,SCon{Char.from_u32(U32.add(48,U32.mod(n,10))),acc},U32.is_zero(q))
     case _ _: acc
-def b5k_u32_to_str(+n: U32) -> String: Bool.pick(String,U32.is_zero(n),"0",b5k_u32_to_str_go(12n,n,"",False{}))
+def b5k_u32_to_str(+n: U32) -> String:
+  Bool.pick(String,U32.is_zero(n),"0",b5k_u32_to_str_go(12n,n,"",False{}))
 type RaVec<-A: Data> is Data:
   RVEmpty{}
   RVLeaf{val: A}
   RVNode{c0: RaVec<A>,c1: RaVec<A>,c2: RaVec<A>,c3: RaVec<A>}
+def rv_s(idx: U32) -> U32: U32.shrn(idx,2n)
+def rv_q(idx: U32) -> U32: U32.and(U32.shrn(idx,2n),3)
 def ra_vec_set_q(-A: Data,d: Nat,+idx: U32,val: A,t: RaVec<A>,q: U32) -> RaVec<A>:
   match d t q:
     case 0n _ _: RVLeaf{val}
-    case 1n+p RVNode{c0,c1,c2,c3} 0:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{ra_vec_set_q(A,p,i2,val,c0,U32.and(i2,3)),c1,c2,c3}
-    case 1n+p RVNode{c0,c1,c2,c3} 1:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{c0,ra_vec_set_q(A,p,i2,val,c1,U32.and(i2,3)),c2,c3}
-    case 1n+p RVNode{c0,c1,c2,c3} 2:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{c0,c1,ra_vec_set_q(A,p,i2,val,c2,U32.and(i2,3)),c3}
-    case 1n+p RVNode{c0,c1,c2,c3} _:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{c0,c1,c2,ra_vec_set_q(A,p,i2,val,c3,U32.and(i2,3))}
+    case 1n+p RVNode{c0,c1,c2,c3} 0: RVNode{ra_vec_set_q(A,p,rv_s(idx),val,c0,rv_q(idx)),c1,c2,c3}
+    case 1n+p RVNode{c0,c1,c2,c3} 1: RVNode{c0,ra_vec_set_q(A,p,rv_s(idx),val,c1,rv_q(idx)),c2,c3}
+    case 1n+p RVNode{c0,c1,c2,c3} 2: RVNode{c0,c1,ra_vec_set_q(A,p,rv_s(idx),val,c2,rv_q(idx)),c3}
+    case 1n+p RVNode{c0,c1,c2,c3} _: RVNode{c0,c1,c2,ra_vec_set_q(A,p,rv_s(idx),val,c3,rv_q(idx))}
     case 1n+p _ 0:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{ra_vec_set_q(A,p,i2,val,RVEmpty{},U32.and(i2,3)),RVEmpty{},RVEmpty{},RVEmpty{}}
+      RVNode{ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx)),RVEmpty{},RVEmpty{},RVEmpty{}}
     case 1n+p _ 1:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{RVEmpty{},ra_vec_set_q(A,p,i2,val,RVEmpty{},U32.and(i2,3)),RVEmpty{},RVEmpty{}}
+      RVNode{RVEmpty{},ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx)),RVEmpty{},RVEmpty{}}
     case 1n+p _ 2:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,i2,val,RVEmpty{},U32.and(i2,3)),RVEmpty{}}
+      RVNode{RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx)),RVEmpty{}}
     case 1n+p _ _:
-      +i2 = U32.shrn(idx,2n)
-      RVNode{RVEmpty{},RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,i2,val,RVEmpty{},U32.and(i2,3))}
+      RVNode{RVEmpty{},RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx))}
 def ra_vec_set(-A: Data,d: Nat,+idx: U32,val: A,t: RaVec<A>) -> RaVec<A>:
   ra_vec_set_q(A,d,idx,val,t,U32.and(idx,3))
 def ra_vec_get_q(-A: Data,d: Nat,+idx: U32,defv: A,t: RaVec<A>,q: U32) -> A:
@@ -68,10 +62,10 @@ def ra_vec_get_q(-A: Data,d: Nat,+idx: U32,defv: A,t: RaVec<A>,q: U32) -> A:
     case _ RVEmpty{} _: defv
     case _ RVLeaf{v} _: v
     case 0n RVNode{_,_,_,_} _: defv
-    case 1n+p RVNode{c0,_,_,_} 0: (+i2 = U32.shrn(idx,2n); ra_vec_get_q(A,p,i2,defv,c0,U32.and(i2,3)))
-    case 1n+p RVNode{_,c1,_,_} 1: (+i2 = U32.shrn(idx,2n); ra_vec_get_q(A,p,i2,defv,c1,U32.and(i2,3)))
-    case 1n+p RVNode{_,_,c2,_} 2: (+i2 = U32.shrn(idx,2n); ra_vec_get_q(A,p,i2,defv,c2,U32.and(i2,3)))
-    case 1n+p RVNode{_,_,_,c3} _: (+i2 = U32.shrn(idx,2n); ra_vec_get_q(A,p,i2,defv,c3,U32.and(i2,3)))
+    case 1n+p RVNode{c0,_,_,_} 0: ra_vec_get_q(A,p,rv_s(idx),defv,c0,rv_q(idx))
+    case 1n+p RVNode{_,c1,_,_} 1: ra_vec_get_q(A,p,rv_s(idx),defv,c1,rv_q(idx))
+    case 1n+p RVNode{_,_,c2,_} 2: ra_vec_get_q(A,p,rv_s(idx),defv,c2,rv_q(idx))
+    case 1n+p RVNode{_,_,_,c3} _: ra_vec_get_q(A,p,rv_s(idx),defv,c3,rv_q(idx))
 def ra_vec_get(-A: Data,d: Nat,defv: A,+idx: U32,t: RaVec<A>) -> A:
   ra_vec_get_q(A,d,idx,defv,t,U32.and(idx,3))
 type StrEnt is Data:
@@ -86,7 +80,8 @@ def strmap_find_go(xs: List<&2,StrEnt>,hit: Bool,v: U32,+k: String) -> U32:
     case Nil{} False{}: 0
     case Con{StrEnt{ek,ev},t} False{}: strmap_find_go(t,String.eq(ek,k),ev,k)
 def strmap_get(m: RaVec<List<&2,StrEnt>>,+k: String) -> U32:
-  strmap_find_go(ra_vec_get(List<&2,StrEnt>,7n,Nil{},U32.and(str_hash_go(k,5381),16383),m),False{},0,k)
+  h = U32.and(str_hash_go(k,5381),16383)
+  strmap_find_go(ra_vec_get(List<&2,StrEnt>,7n,Nil{},h,m),False{},0,k)
 def strmap_set(+m: RaVec<List<&2,StrEnt>>,+k: String,v: U32) -> RaVec<List<&2,StrEnt>>:
   +h = U32.and(str_hash_go(k,5381),16383)
   ra_vec_set(List<&2,StrEnt>,7n,h,Con{StrEnt{k,v},ra_vec_get(List<&2,StrEnt>,7n,Nil{},h,m)},m)
@@ -101,9 +96,8 @@ def symtab_name(st: SymTab,+id: U32) -> String:
 def symtab_intern_got(+next: U32,by_name: RaVec<List<&2,StrEnt>>,by_id: RaVec<String>,+name: String,
   found: U32) -> SymRes:
   match found:
-    case 0:
-      SymRes{SymTab{U32.add(next,1),strmap_set(by_name,name,U32.add(next,1)),
-        ra_vec_set(String,8n,next,name,by_id)},next}
+    case 0: SymRes{SymTab{U32.add(next,1),strmap_set(by_name,name,U32.add(next,1)),
+      ra_vec_set(String,8n,next,name,by_id)},next}
     case f: SymRes{SymTab{next,by_name,by_id},U32.sub(f,1)}
 def symtab_intern(st: SymTab,+name: String) -> SymRes:
   SymTab{next,+by_name,by_id} = st
@@ -205,7 +199,8 @@ type CtorDef is Data:
 type TypeDef is Data:
   TypeDef{sym: U32,params: List<&2,Param>,is_data: Bool,ctors: List<&2,CtorDef>}
 type Def is Data:
-  Def{sym: U32,params: List<&2,Param>,ret: Maybe<&2,Expr>,body: Expr,is_import: Bool,import_path: String}
+  Def{sym: U32,params: List<&2,Param>,ret: Maybe<&2,Expr>,body: Expr,is_import: Bool,
+    import_path: String}
 type LawDef is Data:
   LawDef{sym: U32,params: List<&2,Param>,ret: Expr}
 type Book is Data:
@@ -248,11 +243,11 @@ type IrBlock is Data:
 type IrCtor is Data:
   IrCtor{cid: U32,name: String,arity: U32,hot: Bool}
 type IrFn is Data:
-  IrFn{fid: U32,name: String,arity: U32,nregs: U32,is_escaping: Bool,is_effectful: Bool,is_main: Bool,
-    blocks: List<&2,IrBlock>}
+  IrFn{fid: U32,name: String,arity: U32,nregs: U32,is_escaping: Bool,is_effectful: Bool,
+    is_main: Bool,blocks: List<&2,IrBlock>}
 type IrProg is Data:
-  IrProg{fns: List<&2,IrFn>,ctors: List<&2,IrCtor>,statics: List<&2,U32>,main_fid: U32,main_pure: Bool,
-    effects: List<&2,String>,show_desc: List<&2,U32>,show_names: List<&2,String>}
+  IrProg{fns: List<&2,IrFn>,ctors: List<&2,IrCtor>,statics: List<&2,U32>,main_fid: U32,
+    main_pure: Bool,effects: List<&2,String>,show_desc: List<&2,U32>,show_names: List<&2,String>}
 type X64Inst is Data:
   XMovRR{dst: U32,src: U32}
   XMovRI32{dst: U32,imm: U32}

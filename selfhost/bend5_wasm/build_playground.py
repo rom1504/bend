@@ -222,18 +222,19 @@ if (!valid) {{
 const uncachedHello = await compileAndRunBend(compMod, BEND5_EXAMPLES["Hello World"], "-O2", {{ useBaseCache: false }});
 console.log(`[verify] Hello World uncached: compile=${{uncachedHello.compileMs.toFixed(1)}}ms  size=${{uncachedHello.wasmBytes.length}}B`);
 
-// 2. All 5 presets: Cold vs Warm with Base Cache enabled
+// 2. All 6 presets (including Mandelbrot Canvas): Cold vs Warm with Base Cache enabled
 const checks = [
-  ["Hello World", "Hello from Bend5 WebAssembly! (len=29)", false],
-  ["Fibonacci", "fib(35) = 9227465", false],
-  ["Queens", "8-Queens solutions = 92", false],
-  ["N-Body", "N-Body (16 systems x 300 steps, SIMD128) =", true],
-  ["Mandelbrot", "#", false],
+  ["Hello World", "Hello from Bend5 WebAssembly! (len=29)", false, false],
+  ["Fibonacci", "fib(35) = 9227465", false, false],
+  ["Queens", "8-Queens solutions = 92", false, false],
+  ["N-Body", "N-Body (16 systems x 300 steps, SIMD128) =", true, false],
+  ["Mandelbrot", "#", false, false],
+  ["Mandelbrot Canvas", "BEND_CANVAS 320 200", false, true],
 ];
 
 let pass = 0;
 let sharedCache = null;
-for (const [name, expectSub, needSimd] of checks) {{
+for (const [name, expectSub, needSimd, needCanvas] of checks) {{
   const src = BEND5_EXAMPLES[name];
   const cold = await compileAndRunBend(compMod, src, "-O2", {{ useBaseCache: true, baseCacheBytes: null }});
   const warm = await compileAndRunBend(compMod, src, "-O2", {{ useBaseCache: true, baseCacheBytes: cold.baseCacheBytes }});
@@ -242,12 +243,15 @@ for (const [name, expectSub, needSimd] of checks) {{
   const shaWarm = warm.wasmBytes ? await sha256Hex(warm.wasmBytes) : "";
   const bitMatch = shaCold.length === 64 && shaCold === shaWarm;
   const outMatch = cold.stdout === warm.stdout && (name !== "Hello World" || warm.stdout === uncachedHello.stdout);
+  const cv = needCanvas ? parseBendCanvasOutput(warm.stdout) : null;
+  const canvasOk = !needCanvas || (cv && cv.width === 320 && cv.height === 200 && cv.rgba.length === 256000 && cv.nonBlack > 10000);
   const ok = cold.ok && warm.ok && warm.valid && warm.stdout.includes(expectSub)
-    && (!needSimd || warm.simd128) && bitMatch && outMatch;
+    && (!needSimd || warm.simd128) && canvasOk && bitMatch && outMatch;
+  const cvTag = needCanvas ? `  canvas=${{cv ? `${{cv.width}}x${{cv.height}}(${{cv.nonBlack}}px)` : "NONE"}}` : "";
   console.log(
-    `${{ok ? "PASS" : "FAIL"}}  [${{name.padEnd(11)}}]  cold=${{cold.compileMs.toFixed(1).padStart(5)}}ms  ` +
-    `warm=${{warm.compileMs.toFixed(1).padStart(5)}}ms  run=${{(warm.runMs || 0).toFixed(2).padStart(5)}}ms  ` +
-    `size=${{(warm.wasmBytes ? warm.wasmBytes.length : 0)}}B  simd=${{warm.simd128}}  cold==warm=${{bitMatch}}  outMatch=${{outMatch}}`
+    `${{ok ? "PASS" : "FAIL"}}  [${{name.padEnd(17)}}]  cold=${{cold.compileMs.toFixed(1).padStart(5)}}ms  ` +
+    `warm=${{warm.compileMs.toFixed(1).padStart(5)}}ms  run=${{(warm.runMs || 0).toFixed(2).padStart(6)}}ms  ` +
+    `size=${{(warm.wasmBytes ? warm.wasmBytes.length : 0)}}B  simd=${{warm.simd128}}  cold==warm=${{bitMatch}}  outMatch=${{outMatch}}${{cvTag}}`
   );
   if (ok) pass++;
 }}

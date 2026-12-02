@@ -60,6 +60,14 @@
     flex: 1; margin: 0; padding: 14px; overflow: auto; white-space: pre-wrap; word-break: break-word;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45;
   }
+  .canvas-wrap {
+    display: none; padding: 14px; border-bottom: 1px solid var(--border);
+    background: #080b12; text-align: center;
+  }
+  .canvas-wrap canvas {
+    max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px;
+    image-rendering: pixelated; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  }
   .stats {
     padding: 10px 14px; border-top: 1px solid var(--border); background: var(--panel);
     display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted);
@@ -75,6 +83,7 @@
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <span id="compilerStatus" class="pill">Loading bend5_wasm.wasm...</span>
+    <span id="workerBadge" class="pill">Worker: Init</span>
     <span id="stageBadge" class="pill">Stage 1 (s1.wasm)</span>
     <label class="btn" title="Load a local bend5_wasm.wasm file">
       Load .wasm<input id="wasmFileInput" type="file" accept=".wasm" style="display:none">
@@ -109,7 +118,8 @@
   </section>
   <section>
     <div class="pane-hdr"><span>Output</span><span id="exitBadge"></span></div>
-    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser (with Base Cache enabled for &lt;0.5s warm compiles), or click "Self-Host Compiler" to compile bend5_wasm itself inside WebAssembly and verify SHA-256(s1) == SHA-256(s2)!</pre>
+    <div id="canvasWrap" class="canvas-wrap"><canvas id="outputCanvas"></canvas></div>
+    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser (with Base Cache enabled for &lt;0.5s warm compiles), try "Mandelbrot Canvas" for live HTML5 &lt;canvas&gt; graphics, or click "Self-Host Compiler" to compile bend5_wasm itself off the main thread in a Web Worker!</pre>
     <div class="stats">
       <span>Compile: <strong id="statCompile">—</strong></span>
       <span>Run: <strong id="statRun">—</strong></span>
@@ -277,6 +287,41 @@ def mand_rows(ny: Nat, +y: U32) -> IO(Unit):
 
 def main() -> IO(Unit):
   mand_rows(16n, 0)
+`,
+  "Mandelbrot Canvas": `import Base
+def mand_iter(n: Nat, esc: Bool, +cr: F32, +ci: F32, +zr: F32, +zi: F32, +it: U32) -> U32:
+  match n esc:
+    case _ True{}: it
+    case 0n False{}: 0
+    case 1n+p False{}:
+      +zr2 = F32.mul(zr, zr)
+      +zi2 = F32.mul(zi, zi)
+      mand_iter(p, F32.is_gt(F32.add(zr2, zi2), 4.0), cr, ci,
+        F32.add(F32.sub(zr2, zi2), cr), F32.add(F32.mul(F32.mul(2.0, zr), zi), ci), U32.add(it, 1))
+
+def pal_char(+it: U32) -> Char:
+  Bool.pick(Char, U32.is_zero(it), '.',
+    Bool.pick(Char, U32.is_le(it, 10), Char.from_u32(U32.add(47, it)),
+      Bool.pick(Char, U32.is_le(it, 36), Char.from_u32(U32.add(54, it)),
+        Char.from_u32(U32.add(60, U32.min(it, 62))))))
+
+def mand_row(nx: Nat, +x: U32, +ci: F32, acc: String) -> String:
+  match nx:
+    case 0n: String.reverse(acc)
+    case 1n+p:
+      cr = F32.sub(F32.div(F32.mul(U32.to_f32(x), 3.2), 320.0), 2.2)
+      ch = pal_char(mand_iter(62n, False{}, cr, ci, 0.0, 0.0, 0))
+      mand_row(p, U32.add(x, 1), ci, SCon{ch, acc})
+
+def mand_rows(ny: Nat, +y: U32) -> IO(Unit):
+  match ny:
+    case 0n: IO.pure(Unit, Unit{})
+    case 1n+p:
+      ci = F32.sub(F32.div(F32.mul(U32.to_f32(y), 2.0), 200.0), 1.0)
+      IO.bind(Unit, Unit, IO.print(mand_row(320n, 0, ci, "")), _ => mand_rows(p, U32.add(y, 1)))
+
+def main() -> IO(Unit):
+  IO.bind(Unit, Unit, IO.print("BEND_CANVAS 320 200"), _ => mand_rows(200n, 0))
 `,
 };
 
@@ -771,6 +816,67 @@ async function runSelfHostInVfs(compilerInput, compilerRawBytes, sourceFiles, op
     stderr: comp.stderr,
   };
 }
+function parseBendCanvasOutput(stdout) {
+  if (typeof stdout !== "string" || stdout.length === 0) return null;
+  const trimmed = stdout.trimStart();
+  if (trimmed.startsWith("BEND_CANVAS ")) {
+    const lines = trimmed.split(/\r?\n/);
+    const hdr = lines[0].trim().split(/\s+/);
+    const width = Number(hdr[1]);
+    const height = Number(hdr[2]);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || width * height > 4_000_000) {
+      return null;
+    }
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    let nonBlack = 0;
+    for (let y = 0; y < height; y++) {
+      const row = lines[y + 1] || "";
+      for (let x = 0; x < width; x++) {
+        const ch = row.charCodeAt(x) || 46;
+        let idx = 0;
+        if (ch >= 48 && ch <= 57) idx = ch - 47;
+        else if (ch >= 65 && ch <= 90) idx = ch - 54;
+        else if (ch >= 97 && ch <= 122) idx = ch - 60;
+        const off = (y * width + x) * 4;
+        if (idx === 0) {
+          rgba[off] = 8; rgba[off + 1] = 11; rgba[off + 2] = 18; rgba[off + 3] = 255;
+        } else {
+          const t = idx / 62;
+          const r = Math.round(127.5 + 127.5 * Math.cos(6.28318 * (t * 1.15 + 0.00)));
+          const g = Math.round(127.5 + 127.5 * Math.cos(6.28318 * (t * 1.15 + 0.33)));
+          const b = Math.round(127.5 + 127.5 * Math.cos(6.28318 * (t * 1.15 + 0.67)));
+          rgba[off] = r; rgba[off + 1] = g; rgba[off + 2] = b; rgba[off + 3] = 255;
+          nonBlack++;
+        }
+      }
+    }
+    return { format: "BEND_CANVAS", width, height, rgba, nonBlack };
+  }
+  if (trimmed.startsWith("P3") && /\s/.test(trimmed[2] || "")) {
+    const tokens = trimmed.replace(/#[^\n]*/g, " ").trim().split(/\s+/);
+    if (tokens.length < 4) return null;
+    const width = Number(tokens[1]);
+    const height = Number(tokens[2]);
+    const maxv = Number(tokens[3]) || 255;
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || width * height > 4_000_000) {
+      return null;
+    }
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    const scale = 255 / maxv;
+    let nonBlack = 0;
+    let ti = 4;
+    for (let i = 0; i < width * height && ti + 2 < tokens.length; i++, ti += 3) {
+      const r = Math.round(Number(tokens[ti]) * scale);
+      const g = Math.round(Number(tokens[ti + 1]) * scale);
+      const b = Math.round(Number(tokens[ti + 2]) * scale);
+      const off = i * 4;
+      rgba[off] = r; rgba[off + 1] = g; rgba[off + 2] = b; rgba[off + 3] = 255;
+      if (r || g || b) nonBlack++;
+    }
+    return { format: "PPM-P3", width, height, rgba, nonBlack };
+  }
+  return null;
+}
 </script>
 
 <script>
@@ -779,6 +885,8 @@ if (typeof document !== "undefined") {
   const editor = document.getElementById("editor");
   const editorTitle = document.getElementById("editorTitle");
   const output = document.getElementById("output");
+  const canvasWrap = document.getElementById("canvasWrap");
+  const outputCanvas = document.getElementById("outputCanvas");
   const exampleSelect = document.getElementById("exampleSelect");
   const optSelect = document.getElementById("optSelect");
   const baseCacheToggle = document.getElementById("baseCacheToggle");
@@ -788,6 +896,7 @@ if (typeof document !== "undefined") {
   const promoteBtn = document.getElementById("promoteBtn");
   const dlBtn = document.getElementById("dlBtn");
   const statusEl = document.getElementById("compilerStatus");
+  const workerBadge = document.getElementById("workerBadge");
   const stageBadge = document.getElementById("stageBadge");
   const validBadge = document.getElementById("validBadge");
   const simdBadge = document.getElementById("simdBadge");
@@ -808,6 +917,139 @@ if (typeof document !== "undefined") {
   let lastWasm = null;
   let lastWasmName = "program.wasm";
   let lastSelfHostWasm = null;
+
+  // --- Inline Blob Web Worker (100% file:// compatible, graceful main-thread fallback) ---
+  let compilerWorker = null;
+  let workerReady = false;
+  let workerReqId = 1;
+  const workerPending = new Map();
+
+  function disableWorker(reason) {
+    if (compilerWorker) {
+      try { compilerWorker.terminate(); } catch {}
+      compilerWorker = null;
+    }
+    workerReady = false;
+    workerBadge.textContent = "Main Thread";
+    workerBadge.className = "pill";
+    if (reason) workerBadge.title = reason;
+    for (const [, p] of workerPending) p.reject(new Error(reason || "Worker unavailable"));
+    workerPending.clear();
+  }
+
+  function ensureCompilerWorker() {
+    if (compilerWorker) return compilerWorker;
+    if (typeof Worker === "undefined" || typeof Blob === "undefined" || typeof URL === "undefined") {
+      disableWorker("Web Worker API unavailable");
+      return null;
+    }
+    try {
+      const coreEl = document.getElementById("bend5-runtime-core");
+      const coreSrc = coreEl ? coreEl.textContent : "";
+      const workerTail = `
+let _wMod = null;
+let _wBytes = null;
+self.onmessage = async (ev) => {
+  const msg = ev.data || {};
+  const id = msg.id;
+  try {
+    if (msg.type === "init") {
+      const bytes = msg.wasmBytes instanceof Uint8Array ? msg.wasmBytes : new Uint8Array(msg.wasmBytes);
+      if (!WebAssembly.validate(bytes)) throw new Error("Invalid bend5_wasm.wasm");
+      _wBytes = bytes;
+      _wMod = await WebAssembly.compile(bytes);
+      self.postMessage({ id, ok: true, res: { ready: true } });
+      return;
+    }
+    if (!_wMod) throw new Error("Worker compiler not initialized");
+    if (msg.type === "compileRun") {
+      const res = await compileAndRunBend(_wMod, msg.sourceText, msg.optFlag, {
+        useBaseCache: msg.useBaseCache,
+        baseCacheBytes: msg.baseCacheBytes || null,
+      });
+      self.postMessage({ id, ok: true, res });
+      return;
+    }
+    if (msg.type === "selfHost") {
+      const res = await runSelfHostInVfs(_wMod, _wBytes, msg.sourceFiles, msg.optFlag);
+      self.postMessage({ id, ok: true, res });
+      return;
+    }
+    throw new Error("Unknown worker message: " + msg.type);
+  } catch (err) {
+    self.postMessage({ id, ok: false, error: (err && err.message) ? err.message : String(err) });
+  }
+};
+`;
+      const blob = new Blob([coreSrc + "\n" + workerTail], { type: "application/javascript" });
+      const url = URL.createObjectURL(blob);
+      const w = new Worker(url);
+      URL.revokeObjectURL(url);
+      w.onmessage = (ev) => {
+        const { id, ok, res, error } = ev.data || {};
+        const p = workerPending.get(id);
+        if (!p) return;
+        workerPending.delete(id);
+        if (ok) p.resolve(res);
+        else p.reject(new Error(error || "Worker error"));
+      };
+      w.onerror = (err) => {
+        disableWorker("Worker runtime error: " + (err && err.message ? err.message : "fallback to main thread"));
+      };
+      compilerWorker = w;
+      return w;
+    } catch (e) {
+      disableWorker("Worker init blocked: " + (e && e.message ? e.message : String(e)));
+      return null;
+    }
+  }
+
+  function callCompilerWorker(payload) {
+    const w = ensureCompilerWorker();
+    if (!w) return Promise.reject(new Error("Worker unavailable"));
+    const id = workerReqId++;
+    return new Promise((resolve, reject) => {
+      workerPending.set(id, { resolve, reject });
+      w.postMessage({ ...payload, id });
+    });
+  }
+
+  function startLiveTimer(prefix) {
+    const t0 = performance.now();
+    const id = setInterval(() => {
+      const sec = ((performance.now() - t0) / 1000).toFixed(2);
+      exitBadge.textContent = `${prefix} ${sec}s`;
+      statCompile.textContent = `${sec} s...`;
+    }, 50);
+    return () => clearInterval(id);
+  }
+
+  function clearCanvas() {
+    canvasWrap.style.display = "none";
+  }
+
+  function renderCanvasIfPresent(stdout, runMs) {
+    const parsed = parseBendCanvasOutput(stdout);
+    if (!parsed) {
+      clearCanvas();
+      return null;
+    }
+    outputCanvas.width = parsed.width;
+    outputCanvas.height = parsed.height;
+    const ctx = outputCanvas.getContext("2d");
+    if (!ctx) {
+      clearCanvas();
+      return null;
+    }
+    const img = ctx.createImageData(parsed.width, parsed.height);
+    img.data.set(parsed.rgba);
+    ctx.putImageData(img, 0, 0);
+    canvasWrap.style.display = "block";
+    return (
+      `Rendered ${parsed.width}x${parsed.height} live HTML5 <canvas> (${parsed.format}) in ${runMs.toFixed(2)} ms\n` +
+      `Pixels: ${(parsed.width * parsed.height).toLocaleString()} total, ${parsed.nonBlack.toLocaleString()} colored`
+    );
+  }
 
   for (const name of Object.keys(BEND5_EXAMPLES)) {
     const opt = document.createElement("option");
@@ -901,6 +1143,14 @@ if (typeof document !== "undefined") {
     compilerModule = await WebAssembly.compile(bytes);
     compilerStage = stageNum;
     baseCacheBytes = null;
+    try {
+      await callCompilerWorker({ type: "init", wasmBytes: bytes });
+      workerReady = true;
+      workerBadge.textContent = "Worker: Active";
+      workerBadge.className = "pill ok";
+    } catch (e) {
+      disableWorker(e && e.message ? e.message : "Worker fallback");
+    }
     statusEl.textContent = `${label} (${(bytes.length / 1024).toFixed(0)} KiB)`;
     statusEl.className = "pill ok";
     stageBadge.textContent = `Stage ${stageNum} (s${stageNum}.wasm)`;
@@ -990,15 +1240,21 @@ if (typeof document !== "undefined") {
     validBadge.style.display = "none";
     simdBadge.style.display = "none";
     selfHostBadge.style.display = "none";
+    clearCanvas();
     const inStage = compilerStage;
     const outStage = compilerStage + 1;
     exitBadge.textContent = `Self-hosting s${inStage} -> s${outStage}...`;
     output.textContent =
-      `Compiling bend5_wasm.manifest (8 pure-Bend modules, ~895 KiB) with s${inStage}.wasm (${optSelect.value}) inside WebAssembly...\n` +
+      `Compiling bend5_wasm.manifest (8 pure-Bend modules, ~895 KiB) with s${inStage}.wasm (${optSelect.value}) ` +
+      (workerReady ? "in a non-blocking Web Worker...\n" : "on the main thread...\n") +
       "This runs the full Bend5 compiler inside your browser's Wasm engine and computes SHA-256 of input vs output.";
+    const stopTimer = startLiveTimer(`Self-hosting s${inStage}->s${outStage}`);
     await new Promise((r) => setTimeout(r, 25));
     try {
-      const res = await runSelfHostInVfs(compilerModule, compilerBytes, compilerSources, optSelect.value);
+      const res = workerReady
+        ? await callCompilerWorker({ type: "selfHost", sourceFiles: compilerSources, optFlag: optSelect.value })
+        : await runSelfHostInVfs(compilerModule, compilerBytes, compilerSources, optSelect.value);
+      stopTimer();
       statCompile.textContent = `${(res.compileMs / 1000).toFixed(2)} s`;
       statRun.textContent = "—";
       statMem.textContent = `${res.peakMib.toFixed(2)} MiB`;
@@ -1047,6 +1303,7 @@ if (typeof document !== "undefined") {
       output.textContent = `Self-host runtime exception: ${e.message || e}`;
       exitBadge.textContent = "EXCEPTION";
     } finally {
+      stopTimer();
       updateReadyButtons();
     }
   }
@@ -1080,14 +1337,27 @@ if (typeof document !== "undefined") {
     validBadge.style.display = "none";
     simdBadge.style.display = "none";
     selfHostBadge.style.display = "none";
+    clearCanvas();
     exitBadge.textContent = "Compiling...";
-    output.textContent = "Compiling Bend -> WebAssembly in-browser...";
+    output.textContent = workerReady
+      ? "Compiling & running Bend -> WebAssembly in Web Worker..."
+      : "Compiling Bend -> WebAssembly in-browser...";
+    const stopTimer = startLiveTimer("Compiling");
     await new Promise((r) => setTimeout(r, 20));
     try {
-      const res = await compileAndRunBend(compilerModule, editor.value, optSelect.value, {
-        useBaseCache: baseCacheToggle.checked,
-        baseCacheBytes,
-      });
+      const res = workerReady
+        ? await callCompilerWorker({
+            type: "compileRun",
+            sourceText: editor.value,
+            optFlag: optSelect.value,
+            useBaseCache: baseCacheToggle.checked,
+            baseCacheBytes,
+          })
+        : await compileAndRunBend(compilerModule, editor.value, optSelect.value, {
+            useBaseCache: baseCacheToggle.checked,
+            baseCacheBytes,
+          });
+      stopTimer();
       if (res.baseCacheBytes) baseCacheBytes = res.baseCacheBytes;
       updateCacheBadge(res.cacheStatus, res.compileMs);
       statCompile.textContent = `${res.compileMs.toFixed(1)} ms`;
@@ -1103,7 +1373,9 @@ if (typeof document !== "undefined") {
         dlBtn.textContent = "Download .wasm";
         dlBtn.disabled = false;
         const sha = await sha256Hex(res.wasmBytes);
-        output.textContent = res.stdout + (res.stderr ? `\n[stderr]\n${res.stderr}` : "");
+        const canvasSummary = renderCanvasIfPresent(res.stdout, res.runMs);
+        output.textContent = (canvasSummary !== null ? canvasSummary : res.stdout) +
+          (res.stderr ? `\n[stderr]\n${res.stderr}` : "");
         exitBadge.textContent = `exit ${res.exitCode}`;
         statRun.textContent = `${res.runMs.toFixed(2)} ms`;
         statSize.textContent = `${res.wasmBytes.length.toLocaleString()} B (${(res.wasmBytes.length / 1024).toFixed(1)} KiB)`;
@@ -1119,6 +1391,7 @@ if (typeof document !== "undefined") {
       output.textContent = `Runtime exception: ${e.message || e}`;
       exitBadge.textContent = "EXCEPTION";
     } finally {
+      stopTimer();
       updateReadyButtons();
     }
   });

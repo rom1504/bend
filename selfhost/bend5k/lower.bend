@@ -1,27 +1,23 @@
-# bend5k/lower.bend — Direct-First ANF/CFG Lowerer (Book -> IrProg)
-# ==================================================================
 type LowerRes is Data:
-  LowerRes{ok: Bool, err: String, prog: IrProg}
-# Dense U32 -> U32 Map via Core RaVec<U32> (0 = absent)
+  LowerRes{ok: Bool,err: String,prog: IrProg}
 type U32Map is Data:
   UM0{}
-  UMV{v: RaVec<U32>}
-def um_set(m: U32Map, +k: U32, v: U32) -> U32Map:
+  WA1{v: RaVec<U32>}
+def um_set(m: U32Map,+k: U32,v: U32) -> U32Map:
   match m:
-    case UM0{}: UMV{ra_vec_set(U32, 8n, k, v, RVEmpty{})}
-    case UMV{t}: UMV{ra_vec_set(U32, 8n, k, v, t)}
-def um_get(m: U32Map, +k: U32) -> U32:
+    case UM0{}: WA1{ra_vec_set(U32,8n,k,v,RVEmpty{})}
+    case WA1{t}: WA1{ra_vec_set(U32,8n,k,v,t)}
+def um_get(m: U32Map,+k: U32) -> U32:
   match m:
     case UM0{}: 0
-    case UMV{t}: ra_vec_get(U32, 8n, 0, k, t)
-def um_get0(m: U32Map, k: U32) -> U32:
-  +v = um_get(m, k); Bool.pick(U32, U32.is_zero(v), 0, U32.sub(v, 1))
-# Embedded Base/Runtime Prelude (parsed into Book before Pass 1)
+    case WA1{t}: ra_vec_get(U32,8n,0,k,t)
+def lbb(m: U32Map,k: U32) -> U32:
+  +v = um_get(m,k);Bool.pick(U32,U32.is_zero(v),0,U32.sub(v,1))
 def b5k_prelude_src() -> String:
   "def Bool.not(b: Bool) -> Bool:\n  if b: False{} else: True{}\ndef Bool.and(a: Bool, b: Bool) -> Bool:\n  if a: b else: False{}\ndef Bool.or(a: Bool, b: Bool) -> Bool:\n  if a: True{} else: b\ndef Bool.xor(a: Bool, b: Bool) -> Bool:\n  if a: Bool.not(b) else: b\ndef Bool.full_add(a: Bool, b: Bool, c: Bool) -> Bool & Bool:\n  if a: Tuple{Bool.not(Bool.xor(b, c)), Bool.or(b, c)} else: Tuple{Bool.xor(b, c), Bool.and(b, c)}\ndef Word.to_nat(n: Nat, w: Word) -> Nat:\n  if U32.is_ge(n, 32): w else: U32.and(w, U32.sub(U32.shln(1, n), 1))\ndef Word.add(n: Nat, a: Word, b: Word) -> Word:\n  Word.to_nat(n, U32.add(a, b))\ndef Word.add_comm(-n: Nat, -a: Word, -b: Word) -> U32:\n  0\ndef U32.add_comm(-a: U32, -b: U32) -> U32:\n  0\ndef Equal.sym(-T: Data, -a: U32, -b: U32, e: U32) -> U32:\n  e\ndef Equal.trans(-T: Data, -a: U32, -b: U32, -c: U32, e1: U32, e2: U32) -> U32:\n  e2\ndef Equal.cong(-A: Data, -B: Data, -f: U32, -a: U32, -b: U32, e: U32) -> U32:\n  e\ndef Bool.to_u32(b: Bool) -> U32:\n  if b: 1 else: 0\ndef Bool.pick(-T: Data, b: Bool, t: T, f: T) -> T:\n  if b: t else: f\ndef Char.to_u32(c: Char) -> U32:\n  c\ndef Char.from_u32(n: U32) -> Char:\n  n\ndef Char.show(c: Char) -> String:\n  SCon{c, SNil{}}\ndef Char.cmp(a: Char, b: Char) -> Cmp:\n  Tuple{Tuple{a, b}, if U32.is_lt(a, b): LT{} else: if U32.is_gt(a, b): GT{} else: EQ{}}\ndef Cmp.is_eq(c: Cmp) -> Bool:\n  match c:\n    case EQ{}: True{}\n    case _: False{}\ndef Maybe.default(-q: Data, -A: Data, m: Maybe<A>, d: A) -> A:\n  match m:\n    case None{}: d\n    case Some{v}: v\ndef List.append(-q: Data, -T: Data, a: List<T>, b: List<T>) -> List<T>:\n  match a:\n    case Nil{}: b\n    case Con{h, t}: Con{h, List.append(q, T, t, b)}\ndef String.is_empty(s: String) -> Bool:\n  match s:\n    case SNil{}: True{}\n    case SCon{_, _}: False{}\ndef String.length.go(s: String, acc: Nat) -> Nat:\n  match s:\n    case SNil{}: acc\n    case SCon{_, t}: String.length.go(t, U32.add(acc, 1))\ndef String.length(s: String) -> Nat:\n  String.length.go(s, 0)\n" ++
   "def String.starts_with(s: String, p: String) -> Bool:\n  match p s:\n    case SNil{} _: True{}\n    case SCon{_, _} SNil{}: False{}\n    case SCon{c1, t1} SCon{c2, t2}: if U32.is_eq(c1, c2): String.starts_with(t2, t1) else: False{}\ndef String.drop(s: String, n: Nat) -> String:\n  match n s:\n    case 0n _: s\n    case _ SNil{}: SNil{}\n    case 1n+p SCon{_, t}: String.drop(t, p)\ndef __b5k_str_append(a: String, b: String) -> String:\n  String.reverse.go(String.reverse(a), b)\ndef String.append(a: String, b: String) -> String:\n  __b5k_str_append(a, b)\ndef String.reverse.go(s: String, acc: String) -> String:\n  match s:\n    case SNil{}: acc\n    case SCon{h, t}: String.reverse.go(t, SCon{h, acc})\ndef String.reverse(s: String) -> String:\n  String.reverse.go(s, SNil{})\ndef String.order(a: String, b: String) -> Cmp:\n  match a b:\n    case SNil{} SNil{}: EQ{}\n    case SNil{} SCon{_, _}: LT{}\n    case SCon{_, _} SNil{}: GT{}\n    case SCon{x, t1} SCon{y, t2}:\n      if U32.is_lt(x, y): LT{} else: if U32.is_gt(x, y): GT{} else: String.order(t1, t2)\ndef String.cmp(a: String, b: String) -> (String & String) & Cmp:\n  Tuple{Tuple{a, b}, String.order(a, b)}\ndef String.eq(a: String, b: String) -> Bool:\n  match String.order(a, b):\n    case EQ{}: True{}\n    case _: False{}\ndef U32.show.go(n: U32, acc: String) -> String:\n  if U32.is_zero(n): acc else: U32.show.go(U32.div(n, 10), SCon{U32.add(48, U32.mod(n, 10)), acc})\ndef U32.show(n: U32) -> String:\n  if U32.is_zero(n): \"0\" else: U32.show.go(n, SNil{})\ndef U32.read.go(s: String, acc: U32) -> Maybe<U32>:\n  match s:\n    case SNil{}: Some{acc}\n    case SCon{c, t}:\n      d = U32.sub(c, 48)\n      n = U32.add(U32.mul(acc, 10), d)\n      if Bool.and(U32.is_lt(d, 10), U32.is_eq(U32.div(n, 10), acc)): U32.read.go(t, n) else: None{}\ndef U32.read(s: String) -> Maybe<U32>:\n  match s:\n    case SNil{}: None{}\n    case SCon{c, t}: U32.read.go(SCon{c, t}, 0)\ndef U32.max(a: U32, b: U32) -> U32:\n  if U32.is_gt(a, b): a else: b\ndef U32.min(a: U32, b: U32) -> U32:\n  if U32.is_lt(a, b): a else: b\n" ++
   "def U32.log2.go(k: Nat, n: U32, b: Nat) -> Nat:\n  match k:\n    case 0n: b\n    case 1n+p:\n      s = U32.shln(1, p)\n      t = if U32.is_ne(U32.shrn(n, s), 0): s else: 0\n      U32.log2.go(p, U32.shrn(n, t), U32.add(b, t))\ndef U32.log2(n: U32) -> Nat:\n  U32.log2.go(5n, n, 0)\ndef U32.cmp(a: U32, b: U32) -> Cmp:\n  if U32.is_lt(a, b): LT{} else: if U32.is_eq(a, b): EQ{} else: GT{}\ndef Nat.min(a: Nat, b: Nat) -> Nat:\n  if Nat.is_lt(a, b): a else: b\ndef Nat.max(a: Nat, b: Nat) -> Nat:\n  if Nat.is_lt(b, a): a else: b\ndef Nat.is_le(a: Nat, b: Nat) -> Bool:\n  Bool.not(Nat.is_lt(b, a))\ndef Nat.is_gt(a: Nat, b: Nat) -> Bool:\n  Nat.is_lt(b, a)\ndef Nat.is_ge(a: Nat, b: Nat) -> Bool:\n  Bool.not(Nat.is_lt(a, b))\ndef Nat.is_eq(a: Nat, b: Nat) -> Bool:\n  Cmp.is_eq(Nat.cmp(a, b))\ndef Nat.is_ne(a: Nat, b: Nat) -> Bool:\n  Bool.not(Cmp.is_eq(Nat.cmp(a, b)))\ndef Nat.show.go(n: Nat, acc: String) -> String:\n  if U32.is_zero(n): acc else:\n    (q, r) = Nat.divmod(n, 10)\n    Nat.show.go(q, SCon{U32.add(48, r), acc})\ndef Nat.show(n: Nat) -> String:\n  if U32.is_zero(n): \"0\" else: Nat.show.go(n, SNil{})\ndef Nat.read.trim(s: String) -> String:\n  match s:\n    case SCon{c, t}: if U32.is_eq(c, 48): Nat.read.trim(t) else: SCon{c, t}\n    case SNil{}: SNil{}\ndef Nat.read.go(s: String, acc: Nat) -> Maybe<Nat>:\n  match s:\n    case SNil{}: Some{acc}\n    case SCon{c, t}:\n      d = U32.sub(c, 48)\n      if U32.is_lt(d, 10): Nat.read.go(t, __nat_add(__nat_mul(acc, 10), d)) else: None{}\ndef Nat.read(s: String) -> Maybe<Nat>:\n  match s:\n    case SNil{}: None{}\n    case SCon{h, t}:\n      u = Nat.read.trim(SCon{h, t})\n      n = String.length(u)\n      if Bool.or(U32.is_lt(n, 15), Bool.and(U32.is_eq(n, 15), String.is_le(u, \"281474976710655\"))): Nat.read.go(u, 0) else: None{}\ndef IO.pure(-A: Data, x: A) -> IO(A):\n  k => k(x)\ndef IO.bind(-A: Data, -B: Data, m: IO(A), f: A -> IO(B)) -> IO(B):\n  k => m(x => f(x)(k))\ndef IO.print(s: String) -> IO(Unit):\n  k => __io_print(s, k)\ndef IO.print_err(s: String) -> IO(Unit):\n" ++
-  "  k => __io_print_err(s, k)\ndef IO.exit(c: U32) -> IO(Unit):\n  k => Exit{c}\ndef __b5k_seal_args(xs: List<String>) -> List<String>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{s, t}: Con{String.reverse(String.reverse(s)), __b5k_seal_args(t)}\ndef IO.args() -> IO(List<String>):\n  IO.bind(List<String>, List<String>, k => __io_args(k), xs => IO.pure(List<String>, __b5k_seal_args(xs)))\ndef IO.now() -> IO(U32):\n  k => __io_now(k)\ndef File.open(p: String, m: String) -> IO(U32):\n  k => __file_open(p, m, k)\ndef File.read(f: U32, n: U32) -> IO(U32):\n  k => __file_read(f, n, k)\ndef File.size(f: U32) -> IO(U32):\n  k => __file_size(f, k)\ndef File.write(f: U32, s: String) -> IO(U32):\n  k => __file_write(f, s, k)\ndef File.write_bytes(f: U32, bs: List<U32>) -> IO(U32):\n  k => __file_write_bytes(f, bs, k)\ndef File.close(f: U32) -> IO(Unit):\n  k => __file_close(f, k)\ndef __arr_len(n: U32, v: U32) -> Array<U32>:\n  d = if U32.is_le(n, 1): 0 else: U32.log2(n)\n  Array.new(U32, d, v)\ndef Array.fork(-T: Data, +a: Array<T>) -> Array<T>:\n  Tuple{a, a}\ndef Array.join(-T: Data, a: Array<T>, b: Array<T>) -> Array<T>:\n  a\ndef __arr_toli_go(n: Nat, i: U32, a: Array<U32>, acc: List<U32>) -> List<U32>:\n  match n:\n    case 0n: acc\n    case 1n+p:\n      (a2, v) = Array.get(U32, a, i)\n      __arr_toli_go(p, U32.sub(i, 1), a2, Con{v, acc})\ndef Array.to_list(-T: Data, a: Array<T>) -> List<T>:\n  (a2, n) = Array.size(T, a)\n  __arr_toli_go(U32.to_nat(n), U32.sub(n, 1), a2, Nil{})\ndef Map.new(-q: Data, -V: Data) -> Map<V>:\n  MTip{}\ndef Map.set(-q: Data, -V: Data, m: Map<V>, k: String, v: V) -> Map<V>:\n  match m:\n    case MTip{}: MLeaf{k, v}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case LT{}: MNode{k, MLeaf{k, v}, MLeaf{k0, v0}}\n        case GT{}: MNode{k0, MLeaf{k0, v0}, MLeaf{k, v}}\n        case EQ{}: MLeaf{k, v}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}: MNode{k0, l, Map.set(q, V, r, k, v)}\n        case _: MNode{k0, Map.set(q, V, l, k, v), r}\n" ++
+  "  k => __io_print_err(s, k)\ndef IO.exit(c: U32) -> IO(Unit):\n  k => Exit{c}\ndef __b5k_seal_args(xs: List<String>) -> List<String>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{s, t}: Con{String.reverse(String.reverse(s)), __b5k_seal_args(t)}\ndef IO.args() -> IO(List<String>):\n  IO.bind(List<String>, List<String>, k => __io_args(k), xs => IO.pure(List<String>, __b5k_seal_args(xs)))\ndef IO.now() -> IO(U32):\n  k => __io_now(k)\ndef File.open(p: String, m: String) -> IO(U32):\n  k => __file_open(p, m, k)\ndef File.read(f: U32, n: U32) -> IO(U32):\n  k => __file_read(f, n, k)\ndef File.read_bytes(f: U32, n: U32) -> IO(U32):\n  k => __file_read_bytes(f, n, k)\ndef File.size(f: U32) -> IO(U32):\n  k => __file_size(f, k)\ndef File.write(f: U32, s: String) -> IO(U32):\n  k => __file_write(f, s, k)\ndef File.write_bytes(f: U32, bs: List<U32>) -> IO(U32):\n  k => __file_write_bytes(f, bs, k)\ndef File.close(f: U32) -> IO(Unit):\n  k => __file_close(f, k)\ndef __arr_len(n: U32, v: U32) -> Array<U32>:\n  d = if U32.is_le(n, 1): 0 else: U32.log2(n)\n  Array.new(U32, d, v)\ndef Array.fork(-T: Data, +a: Array<T>) -> Array<T>:\n  Tuple{a, a}\ndef Array.join(-T: Data, a: Array<T>, b: Array<T>) -> Array<T>:\n  a\ndef __arr_toli_go(n: Nat, i: U32, a: Array<U32>, acc: List<U32>) -> List<U32>:\n  match n:\n    case 0n: acc\n    case 1n+p:\n      (a2, v) = Array.get(U32, a, i)\n      __arr_toli_go(p, U32.sub(i, 1), a2, Con{v, acc})\ndef Array.to_list(-T: Data, a: Array<T>) -> List<T>:\n  (a2, n) = Array.size(T, a)\n  __arr_toli_go(U32.to_nat(n), U32.sub(n, 1), a2, Nil{})\ndef Map.new(-q: Data, -V: Data) -> Map<V>:\n  MTip{}\ndef Map.set(-q: Data, -V: Data, m: Map<V>, k: String, v: V) -> Map<V>:\n  match m:\n    case MTip{}: MLeaf{k, v}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case LT{}: MNode{k, MLeaf{k, v}, MLeaf{k0, v0}}\n        case GT{}: MNode{k0, MLeaf{k0, v0}, MLeaf{k, v}}\n        case EQ{}: MLeaf{k, v}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}: MNode{k0, l, Map.set(q, V, r, k, v)}\n        case _: MNode{k0, Map.set(q, V, l, k, v), r}\n" ++
   "def Map.get(-V: Data, d: V, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: Tuple{MTip{}, d}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: Tuple{MLeaf{k0, v0}, v0}\n        case _: Tuple{MLeaf{k0, v0}, d}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          (r2, res) = Map.get(V, d, r, k)\n          Tuple{MNode{k0, l, r2}, res}\n        case _:\n          (l2, res) = Map.get(V, d, l, k)\n          Tuple{MNode{k0, l2, r}, res}\ndef Map.del(-q: Data, -V: Data, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: MTip{}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: MTip{}\n        case _: MLeaf{k0, v0}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          r2 = Map.del(q, V, r, k)\n          match r2:\n            case MTip{}: l\n            case _: MNode{k0, l, r2}\n        case _:\n          l2 = Map.del(q, V, l, k)\n          match l2:\n            case MTip{}: r\n            case _: MNode{k0, l2, r}\ndef Map.to_list.go(m: Map<U32>, acc: List<U32>) -> List<U32>:\n  match m:\n    case MTip{}: acc\n    case MLeaf{k, v}: Con{Tuple{k, v}, acc}\n    case MNode{_, l, r}: Map.to_list.go(l, Map.to_list.go(r, acc))\ndef Map.to_list(-q: Data, -V: Data, m: Map<V>) -> List<V>:\n  Map.to_list.go(m, Nil{})\ndef Map.has(-q: Data, -V: Data, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: Tuple{MTip{}, False{}}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: Tuple{MLeaf{k0, v0}, True{}}\n        case _: Tuple{MLeaf{k0, v0}, False{}}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          (r2, h) = Map.has(q, V, r, k)\n          Tuple{MNode{k0, l, r2}, h}\n        case _:\n          (l2, h) = Map.has(q, V, l, k)\n          Tuple{MNode{k0, l2, r}, h}\ndef Map.pop_r(k0: String, l: Map<U32>, r2: Map<U32>, o: Maybe<U32>) -> Map<U32>:\n  match r2:\n    case MTip{}: Tuple{l, o}\n" ++
   "    case _: Tuple{MNode{k0, l, r2}, o}\ndef Map.pop_l(k0: String, l2: Map<U32>, r: Map<U32>, o: Maybe<U32>) -> Map<U32>:\n  match l2:\n    case MTip{}: Tuple{r, o}\n    case _: Tuple{MNode{k0, l2, r}, o}\ndef Map.pop(-q: Data, -V: Data, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: Tuple{MTip{}, None{}}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: Tuple{MTip{}, Some{v0}}\n        case _: Tuple{MLeaf{k0, v0}, None{}}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          (r2, o) = Map.pop(q, V, r, k)\n          Map.pop_r(k0, l, r2, o)\n        case _:\n          (l2, o) = Map.pop(q, V, l, k)\n          Map.pop_l(k0, l2, r, o)\ndef Map.from_list.go(xs: List<U32>, m: Map<U32>) -> Map<U32>:\n  match xs:\n    case Nil{}: m\n    case Con{kv, t}:\n      (k, v) = kv\n      Map.from_list.go(t, Map.set(0, 0, m, k, v))\ndef Map.from_list(-q: Data, -V: Data, xs: List<U32>) -> Map<V>:\n  Map.from_list.go(xs, MTip{})\ndef Map.union(-q: Data, -V: Data, a: Map<V>, b: Map<V>) -> Map<V>:\n  Map.from_list.go(Map.to_list(q, V, b), a)\ndef Map.keys.go(m: Map<U32>, acc: List<String>) -> List<String>:\n  match m:\n    case MTip{}: acc\n    case MLeaf{k, _}: Con{k, acc}\n    case MNode{_, l, r}: Map.keys.go(l, Map.keys.go(r, acc))\ndef Map.keys(-q: Data, -V: Data, m: Map<V>) -> List<String>:\n  Map.keys.go(m, Nil{})\ndef Map.values.go(m: Map<U32>, acc: List<U32>) -> List<U32>:\n  match m:\n    case MTip{}: acc\n    case MLeaf{_, v}: Con{v, acc}\n    case MNode{_, l, r}: Map.values.go(l, Map.values.go(r, acc))\ndef Map.values(-q: Data, -V: Data, m: Map<V>) -> List<V>:\n  Map.values.go(m, Nil{})\ndef Set.new() -> Map<Unit>:\n  MTip{}\ndef Set.add(s: Map<Unit>, k: String) -> Map<Unit>:\n  Map.set(0, 0, s, k, Unit{})\ndef Set.has(s: Map<Unit>, k: String) -> Map<Unit>:\n  Map.has(0, 0, s, k)\ndef Set.del(s: Map<Unit>, k: String) -> Map<Unit>:\n  Map.del(0, 0, s, k)\ndef Set.to_list(s: Map<Unit>) -> List<String>:\n  Map.keys(0, 0, s)\n" ++
   "def Set.size(s: Map<Unit>) -> Nat:\n  Map.size(0, 0, s)\ndef Set.from_list.go(xs: List<String>, s: Map<Unit>) -> Map<Unit>:\n  match xs:\n    case Nil{}: s\n    case Con{k, t}: Set.from_list.go(t, Set.add(s, k))\ndef Set.from_list(xs: List<String>) -> Map<Unit>:\n  Set.from_list.go(xs, MTip{})\ndef Bool.show(b: Bool) -> String:\n  if b: \"True\" else: \"False\"\ndef Cmp.is_lt(c: Cmp) -> Bool:\n  match c:\n    case LT{}: True{}\n    case _: False{}\ndef Cmp.is_gt(c: Cmp) -> Bool:\n  match c:\n    case GT{}: True{}\n    case _: False{}\ndef Cmp.is_le(c: Cmp) -> Bool:\n  match c:\n    case GT{}: False{}\n    case _: True{}\ndef Cmp.is_ge(c: Cmp) -> Bool:\n  match c:\n    case LT{}: False{}\n    case _: True{}\ndef Pair.fst(-A: Data, -B: Data, p: A & B) -> A:\n  (a, b) = p\n  a\ndef Pair.snd(-A: Data, -B: Data, p: A & B) -> B:\n  (a, b) = p\n  b\ndef Char.eq(a: Char, b: Char) -> Bool:\n  U32.is_eq(a, b)\ndef Char.is_eq(a: Char, b: Char) -> Bool:\n  U32.is_eq(a, b)\ndef Char.is_digit(c: Char) -> Bool:\n  Bool.and(U32.is_ge(c, 48), U32.is_le(c, 57))\ndef Char.is_upper(c: Char) -> Bool:\n  Bool.and(U32.is_ge(c, 65), U32.is_le(c, 90))\ndef Char.is_lower(c: Char) -> Bool:\n  Bool.and(U32.is_ge(c, 97), U32.is_le(c, 122))\ndef Char.is_alpha(c: Char) -> Bool:\n  Bool.or(Char.is_upper(c), Char.is_lower(c))\ndef Char.is_space(c: Char) -> Bool:\n  Bool.or(U32.is_eq(c, 32), Bool.or(U32.is_eq(c, 9), Bool.or(U32.is_eq(c, 10), U32.is_eq(c, 13))))\ndef Char.to_lower(c: Char) -> Char:\n  if Char.is_upper(c): U32.add(c, 32) else: c\ndef Char.to_upper(c: Char) -> Char:\n  if Char.is_lower(c): U32.sub(c, 32) else: c\ndef Maybe.pure(-q: Data, -A: Data, x: A) -> Maybe<A>:\n  Some{x}\ndef Maybe.some(-q: Data, -A: Data, x: A) -> Maybe<A>:\n  Some{x}\ndef Maybe.bind(-q1: Data, -q2: Data, -A: Data, -B: Data, m: Maybe<A>, f: A -> Maybe<B>) -> Maybe<B>:\n  match m:\n    case None{}: None{}\n    case Some{v}: f(v)\ndef __mb_pure(-A: Data, x: A) -> Maybe<A>:\n  Some{x}\ndef __mb_bind(-A: Data, -B: Data, m: Maybe<A>, f: A -> Maybe<B>) -> Maybe<B>:\n  match m:\n" ++
@@ -33,2554 +29,2267 @@ def b5k_prelude_src() -> String:
   "    case SCon{h, t}: SCon{Char.to_upper(h), String.to_upper(t)}\ndef String.to_lower(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n    case SCon{h, t}: SCon{Char.to_lower(h), String.to_lower(t)}\ndef String.trim_start(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n    case SCon{h, t}: if Char.is_space(h): String.trim_start(t) else: SCon{h, t}\ndef String.trim_end(s: String) -> String:\n  String.reverse(String.trim_start(String.reverse(s)))\ndef String.trim(s: String) -> String:\n  String.trim_end(String.trim_start(s))\ndef U32.MAX() -> U32:\n  4294967295\ndef U32.clamp(x: U32, lo: U32, hi: U32) -> U32:\n  U32.min(U32.max(x, lo), hi)\ndef U32.is_even(n: U32) -> Bool:\n  U32.is_zero(U32.and(n, 1))\ndef U32.pow(a: U32, n: Nat) -> U32:\n  match n:\n    case 0n: 1\n    case 1n+p: U32.mul(a, U32.pow(a, p))\ndef U32.popcount(n: U32) -> Nat:\n  a = U32.sub(n, U32.and(U32.shrn(n, 1n), 1431655765))\n  b = U32.add(U32.and(a, 858993459), U32.and(U32.shrn(a, 2n), 858993459))\n  c = U32.and(U32.add(b, U32.shrn(b, 4n)), 252645135)\n  U32.shrn(U32.mul(c, 16843009), 24n)\ndef U32.ctz(n: U32) -> Nat:\n  U32.popcount(U32.and(U32.not(n), U32.sub(n, 1)))\ndef Nat.div(a: Nat, b: Nat) -> Nat:\n  (q, r) = Nat.divmod(a, b)\n  q\ndef Nat.mod(a: Nat, b: Nat) -> Nat:\n  (q, r) = Nat.divmod(a, b)\n  r\ndef Nat.pow(a: Nat, n: Nat) -> Nat:\n  match n:\n    case 0n: 1\n    case 1n+p: __nat_mul(a, Nat.pow(a, p))\ndef F32.min(a: F32, b: F32) -> F32:\n  if F32.is_lt(a, b): a else: b\ndef F32.max(a: F32, b: F32) -> F32:\n  if F32.is_lt(a, b): b else: a\ndef F32.clamp(x: F32, lo: F32, hi: F32) -> F32:\n  F32.min(F32.max(x, lo), hi)\ndef F32.lerp(a: F32, b: F32, t: F32) -> F32:\n  if F32.is_eq(t, 0.0): a else: if F32.is_eq(t, 1.0): b else: F32.add(F32.mul(a, F32.sub(1.0, t)), F32.mul(b, t))\ndef F32.square(a: F32) -> F32:\n  F32.mul(a, a)\ndef F32.hypot(a: F32, b: F32) -> F32:\n  x = F32.abs(a)\n  y = F32.abs(b)\n  m = F32.max(x, y)\n  hi = F32.is_gt(m, F32.pow(2.0, 60.0))\n  lo = F32.is_lt(m, F32.pow(2.0, F32.neg(60.0)))\n" ++
   "  s = if hi: F32.pow(2.0, F32.neg(70.0)) else: if lo: F32.pow(2.0, 100.0) else: 1.0\n  u = if hi: F32.pow(2.0, 70.0) else: if lo: F32.pow(2.0, F32.neg(100.0)) else: 1.0\n  p = F32.mul(x, s)\n  q = F32.mul(y, s)\n  F32.mul(F32.sqrt(F32.add(F32.mul(p, p), F32.mul(q, q))), u)\ndef F32.round(a: F32) -> F32:\n  f = F32.floor(a)\n  r = F32.add(f, if F32.is_ge(F32.sub(a, f), 0.5): 1.0 else: 0.0)\n  if F32.is_eq(r, 0.0): F32.mul(a, 0.0) else: r\ndef F32.pi() -> F32:\n  F32.div(3141593.0, 1000000.0)\ndef F32.inf() -> F32:\n  F32.div(1.0, 0.0)\ndef F32.to_nat(a: F32) -> Nat:\n  p32 = F32.pow(2.0, 32.0)\n  p48 = F32.pow(2.0, 48.0)\n  if F32.is_gt(a, 0.0): if Bool.and(F32.is_ge(a, p32), F32.is_lt(a, p48)): __nat_add(__nat_mul(F32.to_u32(F32.div(a, p32)), __nat_mul(65536, 65536)), F32.to_u32(F32.mod(a, p32))) else: if F32.is_lt(a, p32): F32.to_u32(a) else: 0 else: 0\ndef Map.size(-q: Data, -V: Data, m: Map<V>) -> Nat:\n  match m:\n    case MTip{}: 0\n    case MLeaf{_, _}: 1\n    case MNode{_, l, r}: U32.add(Map.size(q, V, l), Map.size(q, V, r))\ndef Map.bit.u(x: U32, k: Nat) -> Bool:\n  U32.is_ne(U32.and(U32.shrn(x, k), 1), 0)\ndef Map.bit.go(s: String, ci: Nat, off: Nat) -> String & Bool:\n  match s:\n    case SNil{}: Tuple{SNil{}, False{}}\n    case SCon{c, t}: if Nat.is_eq(ci, 0): Tuple{SCon{c, t}, if Nat.is_eq(off, 0): True{} else: Map.bit.u(c, U32.sub(32, off))} else:\n      (t2, b) = Map.bit.go(t, Nat.sub(ci, 1), off)\n      Tuple{SCon{c, t2}, b}\ndef Map.bit(key: String, pos: Nat) -> String & Bool:\n  (ci, off) = Nat.divmod(pos, 33)\n  Map.bit.go(key, ci, off)\ndef Map.msb.u(n: Nat, x: U32) -> Nat:\n  match n:\n    case 0n: 0\n    case 1n+p: if U32.is_zero(x): 0 else: U32.add(1, Map.msb.u(p, U32.shr(x)))\ndef Array.set.fin(-T: Data, r: Array<T> & T) -> Array<T>:\n  (a, _) = r\n  a\ndef Array.map.go(n: Nat, i: U32, f: U32 -> U32, src: Array<U32>, dst: Array<U32>) -> Array<U32>:\n  match n:\n    case 0n: dst\n    case 1n+p:\n      (src2, v) = Array.get(U32, src, i)\n" ++
   "      Array.map.go(p, U32.add(i, 1), f, src2, Array.set(U32, dst, i, f(v)))\ndef Array.map(-T: Data, -U: Data, f: T -> U, a: Array<T>) -> Array<U>:\n  (a2, n) = Array.size(T, a)\n  (a3, v0) = Array.get(T, a2, 0)\n  d = if U32.is_le(n, 1): 0 else: U32.log2(n)\n  Array.map.go(U32.to_nat(n), 0, f, a3, Array.new(U, d, f(v0)))\ndef U32.hex.go(f: Nat, n: U32, acc: String) -> String:\n  match f:\n    case 0n: acc\n    case 1n+g: if U32.is_zero(n): acc else:\n      d = U32.and(n, 15)\n      U32.hex.go(g, U32.shrn(n, 4n), SCon{U32.add(U32.add(d, 48), U32.mul(Bool.to_u32(U32.is_gt(d, 9)), 39)), acc})\ndef U32.hex(a: U32) -> String:\n  U32.hex.go(8n, a, SNil{})\ndef Char.quote(q: U32, x: Char) -> String:\n  k = U32.add(U32.add(U32.add(U32.add(U32.mul(Bool.to_u32(U32.is_eq(x, 10)), 110), U32.mul(Bool.to_u32(U32.is_eq(x, 9)), 116)), U32.mul(Bool.to_u32(U32.is_eq(x, 13)), 114)), U32.mul(Bool.to_u32(U32.is_eq(x, 0)), 48)), U32.mul(Bool.to_u32(Bool.or(U32.is_eq(x, 92), U32.is_eq(x, q))), x))\n  raw = Bool.or(Bool.or(U32.is_lt(x, 32), U32.is_eq(x, 127)), Bool.or(Bool.and(U32.is_ge(x, 55296), U32.is_le(x, 57343)), U32.is_gt(x, 1114111)))\n  if U32.is_zero(k): if raw: SCon{92, SCon{117, SCon{123, String.append(U32.hex(x), SCon{125, SNil{}})}}} else: SCon{x, SNil{}} else: SCon{92, SCon{k, SNil{}}}\ndef String.quote.go(s: String, acc: String) -> String:\n  match s:\n    case SNil{}: String.reverse(SCon{34, acc})\n    case SCon{c, t}: String.quote.go(t, String.reverse.go(Char.quote(34, c), acc))\ndef String.quote(s: String) -> String:\n  String.quote.go(s, SCon{34, SNil{}})\ndef IO.die(-A: Data, code: U32, msg: String) -> IO(A):\n  IO.bind(Unit, Unit, IO.print_err(msg), _ => IO.exit(code))\ndef IO.write.strip(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n    case SCon{c, SNil{}}: if U32.is_eq(c, 10): SNil{} else: SCon{c, SNil{}}\n    case SCon{c, t}: SCon{c, IO.write.strip(t)}\ndef IO.write(s: String) -> IO(Unit):\n  IO.print(IO.write.strip(s))\n"
-# Shared List Combinators (used by lower, opt, x64)
-def opt_foldl0(~A: Data, ~S: Data, ~f: A -> S -> S, xs: List<&2, A>, +st: S) -> S:
-  match xs:
-    case Nil{}: st
-    case Con{+h, t}: opt_foldl0(~A, ~S, ~f, t, f(h, st))
-def opt_foldl(~A: Data, ~E: Data, ~S: Data, ~f: E -> A -> S -> S, +env: E, xs: List<&2, A>, +st: S) -> S:
-  chk_fold(~A, ~S, ~E, ~f, env, xs, st)
-def opt_foldl2(~A: Data, ~E1: Data, ~E2: Data, ~S: Data, ~f: E1 -> E2 -> A -> S -> S, +e1: E1, +e2: E2, xs: List<&2, A>,
-  +st: S) -> S:
-  match xs:
-    case Nil{}: st
-    case Con{+h, t}: opt_foldl2(~A, ~E1, ~E2, ~S, ~f, e1, e2, t, f(e1, e2, h, st))
-def opt_foldl3(~A: Data, ~E1: Data, ~E2: Data, ~E3: Data, ~S: Data, ~f: E1 -> E2 -> E3 -> A -> S -> S, +e1: E1, +e2: E2,
-  +e3: E3, xs: List<&2, A>, +st: S) -> S:
-  match xs:
-    case Nil{}: st
-    case Con{+h, t}: opt_foldl3(~A, ~E1, ~E2, ~E3, ~S, ~f, e1, e2, e3, t, f(e1, e2, e3, h, st))
-def opt_mapl0(~A: Data, ~B: Data, ~f: A -> B, xs: List<&2, A>) -> List<&2, B>:
-  match xs:
-    case Nil{}: Nil{}
-    case Con{+h, t}: Con{f(h), opt_mapl0(~A, ~B, ~f, t)}
-def opt_mapl(~A: Data, ~E: Data, ~B: Data, ~f: E -> A -> B, +env: E, xs: List<&2, A>) -> List<&2, B>:
-  chk_map(~A, ~B, ~E, ~f, env, xs)
-def opt_mapl2(~A: Data, ~E1: Data, ~E2: Data, ~B: Data, ~f: E1 -> E2 -> A -> B, +e1: E1, +e2: E2, xs: List<&2,
-  A>) -> List<&2, B>:
-  chk_map2(~A, ~B, ~E1, ~E2, ~f, e1, e2, xs)
-def opt_alll(~A: Data, ~E: Data, ~f: E -> A -> Bool, +env: E, xs: List<&2, A>) -> Bool: chk_all(~A, ~E, ~f, env, xs)
-def opt_alll2(~A: Data, ~E1: Data, ~E2: Data, ~f: E1 -> E2 -> A -> Bool, +e1: E1, +e2: E2, xs: List<&2, A>) -> Bool:
-  match xs:
-    case Nil{}: True{}
-    case Con{+h, t}: Bool.and(f(e1, e2, h), opt_alll2(~A, ~E1, ~E2, ~f, e1, e2, t))
-def opt_alll3(~A: Data, ~E1: Data, ~E2: Data, ~E3: Data, ~f: E1 -> E2 -> E3 -> A -> Bool, +e1: E1, +e2: E2, +e3: E3,
-  xs: List<&2, A>) -> Bool:
-  match xs:
-    case Nil{}: True{}
-    case Con{+h, t}: Bool.and(f(e1, e2, e3, h), opt_alll3(~A, ~E1, ~E2, ~E3, ~f, e1, e2, e3, t))
-# Lowering Environment & Pass 1 Tables
-type CoreCtorSpec is Data:
-  CoreCtorSpec{name: String, arity: U32}
-def low_core_specs() -> List<&2, CoreCtorSpec>:
-  [CoreCtorSpec{"SNil", 0}, CoreCtorSpec{"SCon", 2}, CoreCtorSpec{"WNil", 0}, CoreCtorSpec{"WCon", 2},
-    CoreCtorSpec{"Nil", 0}, CoreCtorSpec{"Con", 2},
-    CoreCtorSpec{"Tuple", 2}, CoreCtorSpec{"Unit", 0}, CoreCtorSpec{"None", 0}, CoreCtorSpec{"Some", 1},
-      CoreCtorSpec{"Fail", 1}, CoreCtorSpec{"Done", 1},
-    CoreCtorSpec{"Emit", 2}, CoreCtorSpec{"Halt", 1}, CoreCtorSpec{"True", 0}, CoreCtorSpec{"LT", 0},
-      CoreCtorSpec{"EQ", 0}, CoreCtorSpec{"GT", 0},
-    CoreCtorSpec{"False", 0}, CoreCtorSpec{"Pair", 2}, CoreCtorSpec{"Inl", 1}, CoreCtorSpec{"Inr", 1},
-      CoreCtorSpec{"ALeaf", 1}, CoreCtorSpec{"ANode", 2},
-    CoreCtorSpec{"MTip", 0}, CoreCtorSpec{"MLeaf", 2}, CoreCtorSpec{"MNode", 3}, CoreCtorSpec{"Exit", 1},
-      CoreCtorSpec{"IO.print", 2},
-    CoreCtorSpec{"IO.print_err", 2}, CoreCtorSpec{"IO.args", 1}, CoreCtorSpec{"IO.now", 1},
-      CoreCtorSpec{"File.open", 3}, CoreCtorSpec{"File.read", 3},
-    CoreCtorSpec{"File.size", 2}, CoreCtorSpec{"File.write", 3}, CoreCtorSpec{"File.write_bytes", 3},
-      CoreCtorSpec{"File.close", 2},
-    CoreCtorSpec{"__io_emit", 0}]
-def low_seed_u32_map(+syms: SymTab, xs: List<&2, CoreCtorSpec>, +acc: U32Map) -> U32Map:
-  match xs:
-    case Nil{}: acc
-    case Con{CoreCtorSpec{nm, +code}, t}:
-      low_seed_u32_map(syms, t, chk_maybe(U32, U32Map, symtab_lookup(syms, nm), acc, s => um_set(acc, s, code)))
-def low_intr_specs() -> List<&2, CoreCtorSpec>:
-  [CoreCtorSpec{"U32.add",
-    1}, CoreCtorSpec{"U32.sub",
-      2}, CoreCtorSpec{"U32.mul", 3}, CoreCtorSpec{"U32.div", 4}, CoreCtorSpec{"U32.mod", 5},
-        CoreCtorSpec{"U32.and", 6}, CoreCtorSpec{"Bool.and",
-    6}, CoreCtorSpec{"U32.or", 7}, CoreCtorSpec{"Bool.or", 7}, CoreCtorSpec{"U32.xor", 8}, CoreCtorSpec{"Bool.xor", 8},
-      CoreCtorSpec{"U32.is_eq",
-    11}, CoreCtorSpec{"U32.is_ne",
-      12}, CoreCtorSpec{"U32.is_lt",
-        13}, CoreCtorSpec{"U32.is_le",
-          14}, CoreCtorSpec{"U32.is_gt",
-            15}, CoreCtorSpec{"U32.is_ge",
-              16}, CoreCtorSpec{"U32.min",
-                17}, CoreCtorSpec{"U32.max", 18}, CoreCtorSpec{"U32.inc", 19}, CoreCtorSpec{"U32.dec", 20},
-                CoreCtorSpec{"U32.is_zero",
-    21}, CoreCtorSpec{"Bool.not", 21}, CoreCtorSpec{"U32.shl", 22}, CoreCtorSpec{"U32.shr", 23},
-      CoreCtorSpec{"U32.shln", 24},
-   CoreCtorSpec{"U32.shrn", 25}, CoreCtorSpec{"U32.not", 26}, CoreCtorSpec{"U32.from_nat",
-     27}, CoreCtorSpec{"U32.to_nat", 27}, CoreCtorSpec{"F32.bits", 27}, CoreCtorSpec{"Bool.to_u32",
-       27}, CoreCtorSpec{"Char.to_u32", 27}, CoreCtorSpec{"Char.from_u32",
-     27}, CoreCtorSpec{"__io_print", 31}, CoreCtorSpec{"__io_print_err",
-     32}, CoreCtorSpec{"__io_args", 33}, CoreCtorSpec{"__io_now", 34}, CoreCtorSpec{"__file_open",
-       35}, CoreCtorSpec{"__file_read", 36}, CoreCtorSpec{"__file_size", 37}, CoreCtorSpec{"__file_write",
-       38}, CoreCtorSpec{"__file_write_bytes",
-     39}, CoreCtorSpec{"__file_close",
-       54}, CoreCtorSpec{"F32.add", 40}, CoreCtorSpec{"F32.sub", 41}, CoreCtorSpec{"F32.mul", 42},
-         CoreCtorSpec{"F32.div", 43}, CoreCtorSpec{"F32.is_eq",
-         44}, CoreCtorSpec{"F32.is_ne", 45}, CoreCtorSpec{"F32.is_lt", 46},
-   CoreCtorSpec{"F32.is_le",
-     47}, CoreCtorSpec{"F32.is_gt", 48}, CoreCtorSpec{"F32.is_ge", 49}, CoreCtorSpec{"F32.neg", 50},
-       CoreCtorSpec{"F32.sqrt", 51}, CoreCtorSpec{"U32.to_f32",
-     52}, CoreCtorSpec{"F32.from_u32",
-     52}, CoreCtorSpec{"F32.to_u32", 53}, CoreCtorSpec{"Array.new", 60}, CoreCtorSpec{"Array.get", 61},
-       CoreCtorSpec{"Array.get_unchecked",
-     61}, CoreCtorSpec{"Array.set", 62}, CoreCtorSpec{"Array.set_unchecked",
-       62}, CoreCtorSpec{"Array.swap", 63}, CoreCtorSpec{"Array.size", 64}, CoreCtorSpec{"Array.clone",
-         65}, CoreCtorSpec{"U32.cmp", 66}, CoreCtorSpec{"U32.log2", 67}, CoreCtorSpec{"String.length",
-         67}, CoreCtorSpec{"String.eq", 67}, CoreCtorSpec{"String.is_empty",
-         67}, CoreCtorSpec{"String.starts_with",
-         67}, CoreCtorSpec{"Cmp.is_eq", 67},
-   CoreCtorSpec{"F32.exp", 137}, CoreCtorSpec{"F32.log", 138}, CoreCtorSpec{"F32.log2", 139}, CoreCtorSpec{"F32.log10",
-     140}, CoreCtorSpec{"F32.sin", 141}, CoreCtorSpec{"F32.cos", 142}, CoreCtorSpec{"F32.tan", 143},
-       CoreCtorSpec{"F32.asin",
-       144}, CoreCtorSpec{"F32.acos",
-         145}, CoreCtorSpec{"F32.atan",
-           146}, CoreCtorSpec{"F32.sinh", 147}, CoreCtorSpec{"F32.cosh", 148}, CoreCtorSpec{"F32.tanh", 149},
-             CoreCtorSpec{"F32.floor",
-       150}, CoreCtorSpec{"F32.ceil", 151}, CoreCtorSpec{"F32.trunc",
-         152}, CoreCtorSpec{"F32.abs", 153}, CoreCtorSpec{"F32.pow", 154}, CoreCtorSpec{"F32.atan2",
-           155}, CoreCtorSpec{"F32.mod", 156}, CoreCtorSpec{"F32.show", 160}, CoreCtorSpec{"F32.read", 161},
-             CoreCtorSpec{"__nat_add",
-             162}, CoreCtorSpec{"Nat.add", 162}, CoreCtorSpec{"Nat.sub", 163}, CoreCtorSpec{"__nat_mul", 164},
-   CoreCtorSpec{"Nat.mul", 164}, CoreCtorSpec{"Nat.double",
-     165}, CoreCtorSpec{"Nat.cmp", 166}, CoreCtorSpec{"Nat.is_lt", 167}, CoreCtorSpec{"Nat.divmod", 170},
-       CoreCtorSpec{"Array.atomic.add",
-     177}, CoreCtorSpec{"Array.atomic.min",
-       178}, CoreCtorSpec{"Array.atomic.max",
-         179}, CoreCtorSpec{"Array.atomic.and",
-           180}, CoreCtorSpec{"Array.atomic.or", 181}, CoreCtorSpec{"Array.atomic.xor", 182},
-             CoreCtorSpec{"Array.atomic.exch",
-     183}, CoreCtorSpec{"Array.atomic.cas", 184}, CoreCtorSpec{"Array.atomic.fadd", 185},
-       CoreCtorSpec{"F32.from_nat", 186}]
-def low_kind_specs() -> List<&2, CoreCtorSpec>:
-  [CoreCtorSpec{"False", 1}, CoreCtorSpec{"True", 2}, CoreCtorSpec{"Zero", 3}, CoreCtorSpec{"Succ", 4},
-    CoreCtorSpec{"Chr", 5}, CoreCtorSpec{"ALeaf", 8}, CoreCtorSpec{"ANode", 9}, CoreCtorSpec{"LT", 10},
-    CoreCtorSpec{"EQ", 11}, CoreCtorSpec{"GT", 12}, CoreCtorSpec{"Pair", 13}, CoreCtorSpec{"U32", 14},
-    CoreCtorSpec{"Nat", 15}, CoreCtorSpec{"F32", 16}, CoreCtorSpec{"Char", 17}, CoreCtorSpec{"Bool", 18},
-    CoreCtorSpec{"WNil", 19}, CoreCtorSpec{"WCon", 20}, CoreCtorSpec{"Word", 21}]
-def low_is_scalar_type(+skind: U32Map, ty: Expr) -> Bool:
-  +s1 = chk_expr_sym1(ty); Bool.and(U32.is_ne(s1, 0), U32.is_ge(um_get(skind, U32.sub(s1, 1)), 14))
-def low_is_u32_scalar_type(+skind: U32Map, ty: Expr) -> Bool:
-  +s1 = chk_expr_sym1(ty)
-  +k = Bool.pick(U32, U32.is_ne(s1, 0), um_get(skind, U32.sub(s1, 1)), 0)
-  Bool.or(U32.is_eq(k, 14), Bool.or(U32.is_eq(k, 17), U32.is_eq(k, 18)))
-def low_is_arr_scalar_type(+syms: SymTab, +skind: U32Map, ty: Expr) -> Bool:
-  match ty:
-    case EApp{f, Con{et, Nil{}}}:
-      +s1 = chk_expr_sym1(f)
-      Bool.and(U32.is_ne(s1, 0),
-        Bool.and(b5k_str_eq(symtab_name(syms, U32.sub(s1, 1)), "Array"), low_is_u32_scalar_type(skind, et)))
-    case _: False{}
-def low_maybe_sc_code(+skind: U32Map, mt: Maybe<&2, Expr>) -> U32:
-  match mt:
-    case None{}: 0
-    case Some{EOp{5, a, b}}:
-      U32.or(Bool.pick(U32, low_is_scalar_type(skind, a), 2, 0), Bool.pick(U32, low_is_scalar_type(skind, b), 4, 0))
-    case Some{other}: Bool.to_u32(low_is_scalar_type(skind, other))
-def low_param_sc_code(+syms: SymTab, +skind: U32Map, mt: Maybe<&2, Expr>) -> U32:
-  match mt:
-    case Some{+other}:
-      Bool.pick(U32, low_is_arr_scalar_type(syms, skind, other), 8, low_maybe_sc_code(skind, Some{other}))
-    case None{}: 0
-def low_arr_elem_sc(nvm: U32Map, a: Expr) -> U32:
+def opt_foldl0(~A: Data,~S: Data,~f: A -> S -> S,b: List<&2,A>,+a: S) -> S:
+  match b:
+    case Nil{}: a
+    case Con{+h,t}: opt_foldl0(~A,~S,~f,t,f(h,a))
+def opt_foldl(~A: Data,~E: Data,~S: Data,~f: E -> A -> S -> S,+a: E,b: List<&2,A>,+c: S) -> S:
+  chk_fold(~A,~S,~E,~f,a,b,c)
+def opt_foldl2(~A: Data,~E1: Data,~E2: Data,~S: Data,~f: E1 -> E2 -> A -> S -> S,+a: E1,+b: E2,d: List<&2,A>,
+  +c: S) -> S:
+  match d:
+    case Nil{}: c
+    case Con{+h,t}: opt_foldl2(~A,~E1,~E2,~S,~f,a,b,t,f(a,b,h,c))
+def opt_foldl3(~A: Data,~E1: Data,~E2: Data,~E3: Data,~S: Data,~f: E1 -> E2 -> E3 -> A -> S -> S,+a: E1,+b: E2,
+  +c: E3,e: List<&2,A>,+d: S) -> S:
+  match e:
+    case Nil{}: d
+    case Con{+h,t}: opt_foldl3(~A,~E1,~E2,~E3,~S,~f,a,b,c,t,f(a,b,c,h,d))
+def opt_mapl0(~A: Data,~B: Data,~f: A -> B,a: List<&2,A>) -> List<&2,B>:
   match a:
-    case EVar{s}: Bool.to_u32(U32.is_ne(U32.and(um_get(nvm, s), 8), 0))
+    case Nil{}: Nil{}
+    case Con{+h,t}: Con{f(h),opt_mapl0(~A,~B,~f,t)}
+def opt_mapl(~A: Data,~E: Data,~B: Data,~f: E -> A -> B,+a: E,b: List<&2,A>) -> List<&2,B>:
+  chk_map(~A,~B,~E,~f,a,b)
+def opt_mapl2(~A: Data,~E1: Data,~E2: Data,~B: Data,~f: E1 -> E2 -> A -> B,+a: E1,+b: E2,c: List<&2,A>) -> List<&2,B>:
+  chk_map2(~A,~B,~E1,~E2,~f,a,b,c)
+def opt_alll(~A: Data,~E: Data,~f: E -> A -> Bool,+a: E,b: List<&2,A>) -> Bool: chk_all(~A,~E,~f,a,b)
+def opt_alll2(~A: Data,~E1: Data,~E2: Data,~f: E1 -> E2 -> A -> Bool,+a: E1,+b: E2,c: List<&2,A>) -> Bool:
+  match c:
+    case Nil{}: True{}
+    case Con{+h,t}: Bool.and(f(a,b,h),opt_alll2(~A,~E1,~E2,~f,a,b,t))
+def opt_alll3(~A: Data,~E1: Data,~E2: Data,~E3: Data,~f: E1 -> E2 -> E3 -> A -> Bool,+a: E1,+b: E2,+c: E3,
+  d: List<&2,A>) -> Bool:
+  match d:
+    case Nil{}: True{}
+    case Con{+h,t}: Bool.and(f(a,b,c,h),opt_alll3(~A,~E1,~E2,~E3,~f,a,b,c,t))
+type QA is Data:
+  QA{name: String,arity: U32}
+def lf0() -> List<&2,QA>:
+  [QA{"SNil",0},QA{"SCon",2},QA{"WNil",0},QA{"WCon",2},QA{"Nil",0},QA{"Con",2},
+    QA{"Tuple",2},QA{"Unit",0},QA{"None",0},QA{"Some",1},QA{"Fail",1},QA{"Done",1},
+    QA{"Emit",2},QA{"Halt",1},QA{"True",0},QA{"LT",0},QA{"EQ",0},QA{"GT",0},
+    QA{"False",0},QA{"Pair",2},QA{"Inl",1},QA{"Inr",1},QA{"ALeaf",1},QA{"ANode",2},
+    QA{"MTip",0},QA{"MLeaf",2},QA{"MNode",3},QA{"Exit",1},QA{"IO.print",2},
+    QA{"IO.print_err",2},QA{"IO.args",1},QA{"IO.now",1},QA{"File.open",3},QA{"File.read",3},
+    QA{"File.size",2},QA{"File.write",3},QA{"File.write_bytes",3},QA{"File.close",2},
+    QA{"__io_emit",0},QA{"File.read_bytes",3}]
+def lb4(+a: SymTab,d: List<&2,QA>,+b: U32Map) -> U32Map:
+  match d:
+    case Nil{}: b
+    case Con{QA{e,+c},t}:
+      lb4(a,t,chk_maybe(U32,U32Map,symtab_lookup(a,e),b,s => um_set(b,s,c)))
+def lfz() -> List<&2,QA>:
+  [QA{"U32.add",1},QA{"U32.sub",2},QA{"U32.mul",3},QA{"U32.div",4},QA{"U32.mod",5},QA{"U32.and",6},QA{"Bool.and",
+    6},QA{"U32.or",7},QA{"Bool.or",7},QA{"U32.xor",8},QA{"Bool.xor",8},QA{"U32.is_eq",11},QA{"U32.is_ne",
+      12},QA{"U32.is_lt",13},QA{"U32.is_le",14},QA{"U32.is_gt",15},QA{"U32.is_ge",16},QA{"U32.min",
+                17},QA{"U32.max",18},QA{"U32.inc",19},QA{"U32.dec",20},QA{"U32.is_zero",
+    21},QA{"Bool.not",21},QA{"U32.shl",22},QA{"U32.shr",23},QA{"U32.shln",24},
+   QA{"U32.shrn",25},QA{"U32.not",26},QA{"U32.from_nat",27},QA{"U32.to_nat",27},QA{"F32.bits",27},QA{"Bool.to_u32",
+       27},QA{"Char.to_u32",27},QA{"Char.from_u32",27},QA{"__io_print",31},QA{"__io_print_err",
+     32},QA{"__io_args",33},QA{"__io_now",34},QA{"__file_open",
+       35},QA{"__file_read",36},QA{"__file_size",37},QA{"__file_write",38},QA{"__file_write_bytes",
+     39},QA{"__file_close",54},QA{"__file_read_bytes",55},QA{"F32.add",40},QA{"F32.sub",41},QA{"F32.mul",42},
+         QA{"F32.div",43},QA{"F32.is_eq",44},QA{"F32.is_ne",45},QA{"F32.is_lt",46},QA{"F32.is_le",
+     47},QA{"F32.is_gt",48},QA{"F32.is_ge",49},QA{"F32.neg",50},QA{"F32.sqrt",51},QA{"U32.to_f32",52},QA{"F32.from_u32",
+     52},QA{"F32.to_u32",53},QA{"Array.new",60},QA{"Array.get",61},QA{"Array.get_unchecked",
+     61},QA{"Array.set",62},QA{"Array.set_unchecked",62},QA{"Array.swap",63},QA{"Array.size",64},QA{"Array.clone",
+         65},QA{"U32.cmp",66},QA{"U32.log2",67},QA{"String.length",67},QA{"String.eq",67},QA{"String.is_empty",
+         67},QA{"String.starts_with",67},QA{"Cmp.is_eq",67},
+   QA{"F32.exp",137},QA{"F32.log",138},QA{"F32.log2",139},QA{"F32.log10",
+     140},QA{"F32.sin",141},QA{"F32.cos",142},QA{"F32.tan",143},QA{"F32.asin",144},QA{"F32.acos",145},QA{"F32.atan",
+           146},QA{"F32.sinh",147},QA{"F32.cosh",148},QA{"F32.tanh",149},QA{"F32.floor",
+       150},QA{"F32.ceil",151},QA{"F32.trunc",152},QA{"F32.abs",153},QA{"F32.pow",154},QA{"F32.atan2",
+           155},QA{"F32.mod",156},QA{"F32.show",160},QA{"F32.read",161},QA{"__nat_add",
+             162},QA{"Nat.add",162},QA{"Nat.sub",163},QA{"__nat_mul",164},QA{"Nat.mul",164},QA{"Nat.double",
+     165},QA{"Nat.cmp",166},QA{"Nat.is_lt",167},QA{"Nat.divmod",170},QA{"Array.atomic.add",177},QA{"Array.atomic.min",
+       178},QA{"Array.atomic.max",179},QA{"Array.atomic.and",180},QA{"Array.atomic.or",181},QA{"Array.atomic.xor",182},
+             QA{"Array.atomic.exch",183},QA{"Array.atomic.cas",184},QA{"Array.atomic.fadd",185},QA{"F32.from_nat",186}]
+def leg() -> List<&2,QA>:
+  [QA{"False",1},QA{"True",2},QA{"Zero",3},QA{"Succ",4},QA{"Chr",5},QA{"ALeaf",8},QA{"ANode",9},QA{"LT",10},
+    QA{"EQ",11},QA{"GT",12},QA{"Pair",13},QA{"U32",14},QA{"Nat",15},QA{"F32",16},QA{"Char",17},QA{"Bool",18},
+    QA{"WNil",19},QA{"WCon",20},QA{"Word",21}]
+def lax(+a: U32Map,c: Expr) -> Bool:
+  +b = chk_expr_sym1(c);Bool.and(U32.is_ne(b,0),U32.is_ge(um_get(a,U32.sub(b,1)),14))
+def lci(+c: U32Map,e: Maybe<&2,Expr>) -> U32:
+  match e:
+    case None{}: 0
+    case Some{EOp{5,a,b}}:
+      U32.or(Bool.pick(U32,lax(c,a),2,0),Bool.pick(U32,lax(c,b),4,0))
+    case Some{d}: Bool.to_u32(lax(c,d))
+def lfh(+d: SymTab,+a: U32Map,j: Maybe<&2,Expr>) -> U32:
+  match j:
+    case Some{EApp{+f,Con{+h,Nil{}}}}:
+      +i = chk_expr_sym1(f)
+      b = Bool.and(U32.is_ne(i,0),
+        Bool.and(b5k_str_eq(symtab_name(d,U32.sub(i,1)),"Array"),(+e = chk_expr_sym1(h);+g = Bool.pick(U32,
+          U32.is_ne(e,0),um_get(a,U32.sub(e,1)),0);Bool.or(U32.is_eq(g,14),Bool.or(U32.is_eq(g,17),U32.is_eq(g,18))))))
+      Bool.pick(U32,b,8,lci(a,Some{EApp{f,[h]}}))
+    case c: lci(a,c)
+def lcz(b: U32Map,a: Expr) -> U32:
+  match a:
+    case EVar{s}: Bool.to_u32(U32.is_ne(U32.and(um_get(b,s),8),0))
     case _: 0
-def low_param_mask_go(+is_e: Bool, +skind: U32Map, ps: List<&2, Param>, +idx: U32, acc: U32) -> U32:
-  match ps:
-    case Nil{}: acc
-    case Con{Param{_, typ, erased, _}, t}:
-      low_param_mask_go(is_e, skind, t, U32.add(idx, 1),
-        U32.or(acc,
-        Bool.pick(U32,
-        Bool.and(Bool.pick(Bool, is_e, erased, U32.is_eq(low_maybe_sc_code(skind, typ), 1)), U32.is_lt(idx, 32)),
-        U32.shln(1, U32.to_nat(idx)), 0)))
-type CtorTabAcc is Data:
-  CtorTabAcc{syms: SymTab, next_cid: U32, by_sym: U32Map, smask_by_sym: U32Map, single_by_sym: U32Map,
-    arity_by_sym: U32Map, owner_by_sym: U32Map, ctors_rev: List<&2, IrCtor>}
-def low_seed_core_one(sr: SymRes, +nm: String, +ar: U32, +cid: U32, by_sym: U32Map, smask: U32Map, +single: U32Map,
-  arity: U32Map, owner: U32Map, rev: List<&2, IrCtor>) -> CtorTabAcc:
-  SymRes{s2, +sym} = sr
-  is_s = Bool.or(b5k_str_eq(nm, "Tuple"), Bool.or(b5k_str_eq(nm, "Pair"), b5k_str_eq(nm, "Unit")))
-  CtorTabAcc{s2, U32.add(cid, 1), um_set(by_sym, sym, U32.add(cid, 1)), smask,
-    Bool.pick(U32Map, is_s, um_set(single, sym, 1), single), um_set(arity, sym, U32.add(ar, 1)), owner,
-    Con{IrCtor{cid, nm, ar, False{}}, rev}}
-def low_seed_core(specs: List<&2, CoreCtorSpec>, acc: CtorTabAcc) -> CtorTabAcc:
-  match specs acc:
-    case Nil{} _: acc
-    case Con{CoreCtorSpec{+nm, ar}, t} CtorTabAcc{syms, cid, by_sym, smask, single, arity, owner, rev}:
-      low_seed_core(t,
-        low_seed_core_one(symtab_intern(syms, nm), nm, ar, cid, by_sym, smask, single, arity, owner, rev))
-def low_add_ctors(+skind: U32Map, +tsym: U32, cs: List<&2, CtorDef>, acc: CtorTabAcc) -> CtorTabAcc:
-  match cs acc:
+def ldh(+c: Bool,+a: U32Map,g: List<&2,Param>,+d: U32,e: U32) -> U32:
+  match g:
+    case Nil{}: e
+    case Con{Param{_,f,b,_},t}:
+      ldh(c,a,t,U32.add(d,1),U32.or(e,Bool.pick(U32,Bool.and(Bool.pick(Bool,c,b,U32.is_eq(lci(a,f),1)),U32.is_lt(d,32)),
+        U32.shln(1,U32.to_nat(d)),0)))
+type QG is Data:
+  QG{syms: SymTab,next_cid: U32,by_sym: U32Map,smask_by_sym: U32Map,single_by_sym: U32Map,
+    arity_by_sym: U32Map,owner_by_sym: U32Map,ctors_rev: List<&2,IrCtor>}
+def le7(-R: Type,a: SymRes,k: SymTab -> U32 -> R) -> R:
+  SymRes{s,i} = a;k(s,i)
+def lep(c: List<&2,QA>,i: QG) -> QG:
+  match c i:
+    case Nil{} _: i
+    case Con{QA{+j,+n},t} QG{k,+d,b,e,+a,f,g,m}:
+      le7(QG,symtab_intern(k,j),o => +h => (
+        l = Bool.or(b5k_str_eq(j,"Tuple"),Bool.or(b5k_str_eq(j,"Pair"),b5k_str_eq(j,"Unit")));
+        lep(t,QG{o,U32.add(d,1),um_set(b,h,U32.add(d,1)),e,
+          Bool.pick(U32Map,l,um_set(a,h,1),a),um_set(f,h,U32.add(n,1)),g,Con{IrCtor{d,j,n,False{}},m}})))
+def ldg(+f: U32Map,+g: U32,+m: Bool,r: List<&2,CtorDef>,p: QG) -> QG:
+  match r p:
     case Nil{} a: a
-    case Con{CtorDef{+sym, _, +fields}, t} CtorTabAcc{+syms, +cid, +by_sym, +smask, +single, +arity, +owner, +rev}:
-      sm = low_param_mask_go(False{}, skind, fields, 0, 0)
-      +far = b5k_list_len(Param, fields)
-      low_add_ctors(skind, tsym, t,
-        Bool.pick(CtorTabAcc, U32.is_ne(um_get(by_sym, sym), 0),
-          CtorTabAcc{syms, cid, by_sym, smask, single, arity, um_set(owner, sym, U32.add(tsym, 1)), rev},
-          CtorTabAcc{syms, U32.add(cid, 1), um_set(by_sym, sym, U32.add(cid, 1)), um_set(smask, sym, sm), single,
-            um_set(arity, sym, U32.add(far, 1)),
-            um_set(owner, sym, U32.add(tsym, 1)), Con{IrCtor{cid, symtab_name(syms, sym), far, False{}}, rev}}))
-def low_mark_single(sym: U32, acc: CtorTabAcc) -> CtorTabAcc:
-  CtorTabAcc{syms, cid, by_sym, smask, single, arity, owner, rev} = acc
-  CtorTabAcc{syms, cid, by_sym, smask, um_set(single, sym, 1), arity, owner, rev}
-def low_add_types(+skind: U32Map, ts: List<&2, TypeDef>, acc: CtorTabAcc) -> CtorTabAcc:
-  match ts:
-    case Nil{}: acc
-    case Con{TypeDef{tsym, _, _, Con{CtorDef{+csym, cid, fs}, Nil{}}}, t}:
-      low_add_types(skind, t, low_mark_single(csym, low_add_ctors(skind, tsym, [CtorDef{csym, cid, fs}], acc)))
-    case Con{TypeDef{tsym, _, _, cs}, t}: low_add_types(skind, t, low_add_ctors(skind, tsym, cs, acc))
-type LowEnv is Data:
-  LowEnv{syms: SymTab, ctor_by_sym: U32Map, ctor_smask: U32Map, ctor_single: U32Map, ctor_arity: U32Map,
-    ctor_owner: U32Map, fn_by_sym: U32Map, fn_arity: U32Map, fn_emask: U32Map, sym_intr: U32Map, sym_kind: U32Map,
-    main_fid: U32, main_pure: Bool, sym_io_bind: U32, sym_io_pure: U32, sym_str_app: U32, sym_tmp: U32,
-    sym_arr_len: U32}
-def env_syms(e: LowEnv) -> SymTab:
-  LowEnv{s, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _} = e; s
-def env_map(e: LowEnv, +w: U32) -> U32Map:
-  LowEnv{_, ct, cm, cs, ca, co, fn, ar, em, ir, kd, _, _, _, _, _, _, _} = e
-  Bool.pick(U32Map, U32.is_lt(w, 5),
-    Bool.pick(U32Map, U32.is_zero(w), ct,
-    Bool.pick(U32Map, U32.is_eq(w, 1), cs,
-    Bool.pick(U32Map, U32.is_eq(w, 2), fn, Bool.pick(U32Map, U32.is_eq(w, 3), ar, em)))),
-    Bool.pick(U32Map, U32.is_eq(w, 5), ir,
-    Bool.pick(U32Map, U32.is_eq(w, 6), kd,
-    Bool.pick(U32Map, U32.is_eq(w, 8), ca, Bool.pick(U32Map, U32.is_eq(w, 9), co, cm)))))
-def env_sym(e: LowEnv, +w: U32) -> U32:
-  LowEnv{_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, sa, tmp, al} = e
-  Bool.pick(U32, U32.is_zero(w), tmp, Bool.pick(U32, U32.is_eq(w, 1), al, sa))
-# Use-Count & Free-Variable Scanners
-def pat_binds_all(fuel: Nat, +sym: U32, ps: List<&2, Pat>) -> Bool:
-  match fuel ps:
+    case Con{CtorDef{+c,_,+d},t} QG{+h,+l,+b,+i,+e,+j,+k,+n}:
+      s = ldh(False{},f,d,0,0)
+      +o = b5k_list_len(Param,d)
+      +q = Bool.pick(U32Map,m,um_set(e,c,1),e)
+      ldg(f,g,m,t,Bool.pick(QG,U32.is_ne(um_get(b,c),0),QG{h,l,b,i,q,j,um_set(k,c,U32.add(g,1)),n},
+          QG{h,U32.add(l,1),um_set(b,c,U32.add(l,1)),um_set(i,c,s),q,um_set(j,c,U32.add(o,1)),
+            um_set(k,c,U32.add(g,1)),Con{IrCtor{l,symtab_name(h,c),o,False{}},n}}))
+def ldc(+a: U32Map,d: List<&2,TypeDef>,c: QG) -> QG:
+  match d:
+    case Nil{}: c
+    case Con{TypeDef{b,_,_,Con{e,Nil{}}},t}:
+      ldc(a,t,ldg(a,b,True{},[e],c))
+    case Con{TypeDef{b,_,_,f},t}: ldc(a,t,ldg(a,b,False{},f,c))
+type QD is Data:
+  QD{syms: SymTab,ctor_by_sym: U32Map,ctor_smask: U32Map,ctor_single: U32Map,ctor_arity: U32Map,
+    ctor_owner: U32Map,fn_by_sym: U32Map,fn_arity: U32Map,fn_emask: U32Map,sym_intr: U32Map,sym_kind: U32Map,
+    main_fid: U32,main_pure: Bool,sym_io_bind: U32,sym_io_pure: U32,sym_str_app: U32,sym_tmp: U32,sym_arr_len: U32}
+def lbm(e: QD) -> SymTab:
+  QD{s,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_} = e;s
+def lae(e: QD,+w: U32) -> U32Map:
+  QD{_,a,b,c,d,f,g,h,em,i,j,_,_,_,_,_,_,_} = e
+  Bool.pick(U32Map,U32.is_lt(w,5),Bool.pick(U32Map,U32.is_zero(w),a,Bool.pick(U32Map,U32.is_eq(w,1),c,
+    Bool.pick(U32Map,U32.is_eq(w,2),g,Bool.pick(U32Map,U32.is_eq(w,3),h,em)))),Bool.pick(U32Map,U32.is_eq(w,5),i,
+    Bool.pick(U32Map,U32.is_eq(w,6),j,Bool.pick(U32Map,U32.is_eq(w,8),d,Bool.pick(U32Map,U32.is_eq(w,9),f,b)))))
+def lcp(e: QD,+w: U32) -> U32:
+  QD{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,b,a,c} = e
+  Bool.pick(U32,U32.is_zero(w),a,Bool.pick(U32,U32.is_eq(w,1),c,b))
+def lat(d: Nat,+c: U32,e: List<&2,Pat>) -> Bool:
+  match d e:
     case Zero{} _: False{}
     case Succ{_} Nil{}: False{}
-    case Succ{p} Con{PVar{s, _}, t}: Bool.or(U32.is_eq(sym, s), pat_binds_all(p, sym, t))
-    case Succ{+p} Con{PCtr{_, fs}, t}: Bool.or(pat_binds_all(p, sym, fs), pat_binds_all(p, sym, t))
-    case Succ{p} Con{PPair{a, b}, t}: pat_binds_all(p, sym, Con{a, Con{b, t}})
-    case Succ{+p} Con{PList{es}, t}: Bool.or(pat_binds_all(p, sym, es), pat_binds_all(p, sym, t))
-    case Succ{p} Con{_, t}: pat_binds_all(p, sym, t)
-type UseItem is Data:
-  UIExpr{e: Expr}
-  UIExprs{es: List<&2, Expr>}
-  UICases{cs: List<&2, Case>}
-  UIStmts{ss: List<&2, Stmt>}
-def low_expr_kids(e: Expr) -> List<&2, Expr>:
+    case Succ{p} Con{PVar{s,_},t}: Bool.or(U32.is_eq(c,s),lat(p,c,t))
+    case Succ{+p} Con{PCtr{_,f},t}: Bool.or(lat(p,c,f),lat(p,c,t))
+    case Succ{p} Con{PPair{a,b},t}: lat(p,c,Con{a,Con{b,t}})
+    case Succ{+p} Con{PList{g},t}: Bool.or(lat(p,c,g),lat(p,c,t))
+    case Succ{p} Con{_,t}: lat(p,c,t)
+type Q4 is Data:
+  WB{e: Expr}
+  WI{es: List<&2,Expr>}
+  WM{cs: List<&2,Case>}
+  WD{ss: List<&2,Stmt>}
+def ldd(e: Expr) -> List<&2,Expr>:
   match e:
-    case EApp{f, args}: Con{f, args}
-    case ECtr{_, fs}: fs
-    case EAnn{v, _}: [v]
-    case EArrNew{es}: es
-    case EArrGet{a, i}: [a, i]
-    case EArrSet{a, i, v}: [a, i, v]
-    case EOp{_, a, b}: [a, b]
-    case EUnOp{_, a}: [a]
-    case EPair{a, b}: [a, b]
-    case EList{es}: es
+    case EApp{f,c}: Con{f,c}
+    case ECtr{_,g}: g
+    case EAnn{v,_}: [v]
+    case EArrNew{d}: d
+    case EArrGet{a,i}: [a,i]
+    case EArrSet{a,i,v}: [a,i,v]
+    case EOp{_,a,b}: [a,b]
+    case EUnOp{_,a}: [a]
+    case EPair{a,b}: [a,b]
+    case EList{d}: d
     case _: Nil{}
-def count_uses_go(fuel: Nat, +sym: U32, item: UseItem) -> U32:
-  match fuel item:
+def lac(i: Nat,+a: U32,j: Q4) -> U32:
+  match i j:
     case Zero{} _: 0
-    case Succ{_} UIExprs{Nil{}}: 0
-    case Succ{+p} UIExprs{Con{h, t}}: U32.add(count_uses_go(p, sym, UIExpr{h}), count_uses_go(p, sym, UIExprs{t}))
-    case Succ{_} UICases{Nil{}}: 0
-    case Succ{+p} UICases{Con{Case{ps, body}, t}}:
-      U32.max(Bool.pick(U32, pat_binds_all(64n, sym, ps), 0, count_uses_go(p, sym, UIExpr{body})),
-        count_uses_go(p, sym, UICases{t}))
-    case Succ{_} UIStmts{Nil{}}: 0
-    case Succ{+p} UIStmts{Con{StBind{pat, v}, t}}:
-      U32.add(count_uses_go(p, sym, UIExpr{v}),
-        Bool.pick(U32, pat_binds_all(64n, sym, Con{pat, Nil{}}), 0,
-          Bool.to_u32(U32.is_ne(count_uses_go(p, sym, UIStmts{t}), 0))))
-    case Succ{+p} UIStmts{Con{StLet{pat, v}, t}}:
-      U32.add(count_uses_go(p, sym, UIExpr{v}),
-        Bool.pick(U32, pat_binds_all(64n, sym, Con{pat, Nil{}}), 0, count_uses_go(p, sym, UIStmts{t})))
-    case Succ{p} UIStmts{Con{StExpr{v}, Nil{}}}: count_uses_go(p, sym, UIExpr{v})
-    case Succ{+p} UIStmts{Con{StExpr{v}, Con{s2, t}}}:
-      U32.add(count_uses_go(p, sym, UIExpr{v}),
-        Bool.to_u32(U32.is_ne(count_uses_go(p, sym, UIStmts{Con{s2, t}}), 0)))
-    case Succ{+p} UIStmts{Con{StRet{v}, t}}:
-      U32.add(count_uses_go(p, sym, UIExpr{v}), count_uses_go(p, sym, UIStmts{t}))
-    case Succ{_} UIExpr{EVar{s}}: Bool.to_u32(U32.is_eq(sym, s))
-    case Succ{p} UIExpr{ELam{Nil{}, body}}: count_uses_go(p, sym, UIExpr{body})
-    case Succ{p} UIExpr{ELam{Con{p0, pt}, body}}:
-      Bool.pick(U32, chk_any(~Param, ~U32, ~(s => pm => U32.is_eq(chk_pm_sym(pm), s)), sym, Con{p0, pt}), 0,
-        Bool.to_u32(U32.is_ne(count_uses_go(p, sym, UIExpr{body}), 0)))
-    case Succ{+p} UIExpr{ELet{pat, v, body}}:
-      U32.add(count_uses_go(p, sym, UIExpr{v}),
-        Bool.pick(U32, pat_binds_all(64n, sym, Con{pat, Nil{}}), 0, count_uses_go(p, sym, UIExpr{body})))
-    case Succ{+p} UIExpr{EMat{scruts, cs}}:
-      U32.add(count_uses_go(p, sym, UIExprs{scruts}), count_uses_go(p, sym, UICases{cs}))
-    case Succ{+p} UIExpr{EIf{c, t, f}}:
-      U32.add(count_uses_go(p, sym, UIExpr{c}),
-        U32.max(count_uses_go(p, sym, UIExpr{t}), count_uses_go(p, sym, UIExpr{f})))
-    case Succ{p} UIExpr{EDo{ss}}: count_uses_go(p, sym, UIStmts{ss})
-    case Succ{p} UIExpr{other}: count_uses_go(p, sym, UIExprs{low_expr_kids(other)})
-def low_is_ty_univ(+syms: SymTab, e: Expr) -> Bool:
+    case Succ{_} WI{Nil{}}: 0
+    case Succ{+p} WI{Con{h,t}}: U32.add(lac(p,a,WB{h}),lac(p,a,WI{t}))
+    case Succ{_} WM{Nil{}}: 0
+    case Succ{+p} WM{Con{Case{k,b},t}}:
+      U32.max(Bool.pick(U32,lat(64n,a,k),0,lac(p,a,WB{b})),lac(p,a,WM{t}))
+    case Succ{_} WD{Nil{}}: 0
+    case Succ{+p} WD{Con{StBind{d,v},t}}:
+      U32.add(lac(p,a,WB{v}),Bool.pick(U32,lat(64n,a,Con{d,Nil{}}),0,Bool.to_u32(U32.is_ne(lac(p,a,WD{t}),0))))
+    case Succ{+p} WD{Con{StLet{d,v},t}}:
+      U32.add(lac(p,a,WB{v}),Bool.pick(U32,lat(64n,a,Con{d,Nil{}}),0,lac(p,a,WD{t})))
+    case Succ{p} WD{Con{StExpr{v},Nil{}}}: lac(p,a,WB{v})
+    case Succ{+p} WD{Con{StExpr{v},Con{l,t}}}:
+      U32.add(lac(p,a,WB{v}),Bool.to_u32(U32.is_ne(lac(p,a,WD{Con{l,t}}),0)))
+    case Succ{+p} WD{Con{StRet{v},t}}:
+      U32.add(lac(p,a,WB{v}),lac(p,a,WD{t}))
+    case Succ{_} WB{EVar{s}}: Bool.to_u32(U32.is_eq(a,s))
+    case Succ{p} WB{ELam{Nil{},b}}: lac(p,a,WB{b})
+    case Succ{p} WB{ELam{Con{m,n},b}}:
+      Bool.pick(U32,chk_any(~Param,~U32,~(s => o => U32.is_eq(chk_pm_sym(o),s)),a,Con{m,n}),0,
+        Bool.to_u32(U32.is_ne(lac(p,a,WB{b}),0)))
+    case Succ{+p} WB{ELet{d,v,b}}:
+      U32.add(lac(p,a,WB{v}),Bool.pick(U32,lat(64n,a,Con{d,Nil{}}),0,lac(p,a,WB{b})))
+    case Succ{+p} WB{EMat{e,q}}:
+      U32.add(lac(p,a,WI{e}),lac(p,a,WM{q}))
+    case Succ{+p} WB{EIf{c,t,f}}:
+      U32.add(lac(p,a,WB{c}),U32.max(lac(p,a,WB{t}),lac(p,a,WB{f})))
+    case Succ{p} WB{EDo{r}}: lac(p,a,WD{r})
+    case Succ{p} WB{g}: lac(p,a,WI{ldd(g)})
+def lc5(+a: SymTab,e: Expr) -> Bool:
   match e:
-    case EVar{s}: b5k_chk_is_universe(symtab_name(syms, s))
-    case EAll{_, body}: low_is_ty_univ(syms, body)
+    case EVar{s}: b5k_chk_is_universe(symtab_name(a,s))
+    case EAll{_,b}: lc5(a,b)
     case _: False{}
-def low_param_is_erased(syms: SymTab, body: Expr, p: Param) -> Bool:
+def lbn(c: SymTab,a: Expr,p: Param) -> Bool:
   match p:
-    case Param{_, _, False{}, _}: False{}
-    case Param{sym, Some{e}, True{}, _}:
-      Bool.or(low_is_ty_univ(syms, e), U32.is_zero(count_uses_go(U32.to_nat(2048), sym, UIExpr{body})))
-    case Param{sym, None{}, True{}, _}: U32.is_zero(count_uses_go(U32.to_nat(2048), sym, UIExpr{body}))
-def low_param_arity_live(+syms: SymTab, +body: Expr, ps: List<&2, Param>, acc: U32) -> U32:
-  opt_foldl2(~Param, ~SymTab, ~Expr, ~U32,
-    ~(s => b => p => a => U32.add(a, Bool.pick(U32, low_param_is_erased(s, b, p), 0, 1))), syms, body, ps, acc)
-def low_param_emask_live(+syms: SymTab, +body: Expr, ps: List<&2, Param>, +idx: U32, acc: U32) -> U32:
-  match ps:
-    case Nil{}: acc
-    case Con{p, t}:
-      bit = Bool.pick(U32, Bool.and(low_param_is_erased(syms, body, p), U32.is_lt(idx, 32)),
-        U32.shln(1, U32.to_nat(idx)), 0)
-      low_param_emask_live(syms, body, t, U32.add(idx, 1), U32.or(acc, bit))
-type FnTabAcc is Data:
-  FnTabAcc{next_fid: U32, by_sym: U32Map, arity: U32Map, emask: U32Map, main_fid: U32, main_sym: U32}
-def low_add_defs(+syms: SymTab, ds: List<&2, Def>, acc: FnTabAcc) -> FnTabAcc:
-  match ds acc:
-    case Nil{} _: acc
-    case Con{Def{+sym, +params, _, +body, _, _}, t} FnTabAcc{+fid, by_sym, arity, emask, main_fid, main_sym}:
-      +is_m = b5k_str_eq(symtab_name(syms, sym), "main")
-      low_add_defs(syms, t,
-        FnTabAcc{U32.add(fid, 1), um_set(by_sym, sym, U32.add(fid, 1)),
-        um_set(arity, fid, U32.add(low_param_arity_live(syms, body, params, 0), 1)),
-        um_set(emask, fid, low_param_emask_live(syms, body, params, 0, 0)), Bool.pick(U32, is_m, fid, main_fid),
-        Bool.pick(U32, is_m, sym, main_sym)})
-def fv_add_pat(fuel: Nat, ps: List<&2, Pat>, bnd: U32Map) -> U32Map:
-  match fuel ps:
-    case Zero{} _: bnd
-    case Succ{_} Nil{}: bnd
-    case Succ{p} Con{PVar{s, _}, t}: fv_add_pat(p, t, um_set(bnd, s, 1))
-    case Succ{+p} Con{PCtr{_, fs}, t}: fv_add_pat(p, t, fv_add_pat(p, fs, bnd))
-    case Succ{p} Con{PPair{a, b}, t}: fv_add_pat(p, Con{a, Con{b, t}}, bnd)
-    case Succ{+p} Con{PList{es}, t}: fv_add_pat(p, t, fv_add_pat(p, es, bnd))
-    case Succ{p} Con{_, t}: fv_add_pat(p, t, bnd)
-def fv_add_params(ps: List<&2, Param>, bnd: U32Map) -> U32Map:
-  opt_foldl0(~Param, ~U32Map, ~(p => b => um_set(b, chk_pm_sym(p), 1)), ps, bnd)
-def fv_go(fuel: Nat, +vmap: U32Map, +bnd: U32Map, item: UseItem, acc: List<&2, U32>) -> List<&2, U32>:
-  match fuel item:
-    case Zero{} _: acc
-    case Succ{_} UIExprs{Nil{}}: acc
-    case Succ{+p} UIExprs{Con{h, t}}: fv_go(p, vmap, bnd, UIExprs{t}, fv_go(p, vmap, bnd, UIExpr{h}, acc))
-    case Succ{_} UICases{Nil{}}: acc
-    case Succ{+p} UICases{Con{Case{ps, body}, t}}:
-      fv_go(p, vmap, bnd, UICases{t}, fv_go(p, vmap, fv_add_pat(32n, ps, bnd), UIExpr{body}, acc))
-    case Succ{_} UIStmts{Nil{}}: acc
-    case Succ{+p} UIStmts{Con{StBind{pat, v}, t}}:
-      fv_go(p, vmap, fv_add_pat(32n, [pat], bnd), UIStmts{t}, fv_go(p, vmap, bnd, UIExpr{v}, acc))
-    case Succ{+p} UIStmts{Con{StLet{pat, v}, t}}:
-      fv_go(p, vmap, fv_add_pat(32n, [pat], bnd), UIStmts{t}, fv_go(p, vmap, bnd, UIExpr{v}, acc))
-    case Succ{+p} UIStmts{Con{StExpr{v}, t}}: fv_go(p, vmap, bnd, UIStmts{t}, fv_go(p, vmap, bnd, UIExpr{v}, acc))
-    case Succ{+p} UIStmts{Con{StRet{v}, t}}: fv_go(p, vmap, bnd, UIStmts{t}, fv_go(p, vmap, bnd, UIExpr{v}, acc))
-    case Succ{_} UIExpr{EVar{+s}}:
-      +a0 = acc
-      Bool.pick(List<&2, U32>,
-        Bool.and(U32.is_ne(um_get(vmap, s), 0),
-        Bool.and(U32.is_zero(um_get(bnd, s)), Bool.not(b5k_chk_u32_mem(a0, s)))), Con{s, a0}, a0)
-    case Succ{p} UIExpr{ELam{ps, body}}: fv_go(p, vmap, fv_add_params(ps, bnd), UIExpr{body}, acc)
-    case Succ{+p} UIExpr{ELet{pat, v, body}}:
-      fv_go(p, vmap, fv_add_pat(32n, [pat], bnd), UIExpr{body}, fv_go(p, vmap, bnd, UIExpr{v}, acc))
-    case Succ{+p} UIExpr{EMat{sc, cs}}: fv_go(p, vmap, bnd, UICases{cs}, fv_go(p, vmap, bnd, UIExprs{sc}, acc))
-    case Succ{p} UIExpr{EIf{c, t, f}}: fv_go(p, vmap, bnd, UIExprs{[c, t, f]}, acc)
-    case Succ{p} UIExpr{EDo{ss}}: fv_go(p, vmap, bnd, UIStmts{ss}, acc)
-    case Succ{p} UIExpr{other}: fv_go(p, vmap, bnd, UIExprs{low_expr_kids(other)}, acc)
-# Closure Registry & CFG Builder State
-type CloEntry is Data:
-  CloEntry{cid: U32, fid: U32, ncaps: U32}
-type CloBank is Data:
-  CloBank{next_fid: U32, next_cid: U32, ctors_rev: List<&2, IrCtor>, fns_rev: List<&2, IrFn>, entries_rev: List<&2,
-    CloEntry>, next_stat: U32, stats_rev: List<&2, U32>, str_map: RaVec<List<&2, StrEnt>>}
-type CfgSt is Data:
-  CfgSt{cur_fid: U32, next_reg: U32, next_blk: U32, cur_blk: U32, cur_ops: List<&2, IrOp>, blocks: List<&2, IrBlock>,
-    sealed: Bool, res: U32, rlist: List<&2, U32>, vmap: U32Map, nvm: U32Map, merged: Bool, bank: CloBank}
-def cfg_new(fid: U32, nparams: U32, bank: CloBank) -> CfgSt:
-  CfgSt{fid, nparams, 1, 0, Nil{}, Nil{}, False{}, 0, Nil{}, UM0{}, UM0{}, False{}, bank}
-def cfg_res(st: CfgSt) -> U32:
-  CfgSt{_, _, _, _, _, _, _, r, _, _, _, _, _} = st; r
-def cfg_rlist(st: CfgSt) -> List<&2, U32>:
-  CfgSt{_, _, _, _, _, _, _, _, rl, _, _, _, _} = st; rl
-def cfg_map(st: CfgSt, is_nvm: Bool) -> U32Map:
-  CfgSt{_, _, _, _, _, _, _, _, _, vm, nvm, _, _} = st; Bool.pick(U32Map, is_nvm, nvm, vm)
-def cfg_flag(st: CfgSt, is_mg: Bool) -> Bool:
-  CfgSt{_, _, _, _, _, _, s, _, _, _, _, m, _} = st; Bool.pick(Bool, is_mg, m, s)
-def cfg_bank(st: CfgSt) -> CloBank:
-  CfgSt{_, _, _, _, _, _, _, _, _, _, _, _, bk} = st; bk
-def cfg_set_res(st: CfgSt, r: U32) -> CfgSt:
-  CfgSt{f, nr, nb, cb, ops, blks, s, _, rl, vm, nvm, mg, bk} = st
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, mg, bk}
-def cfg_set_rlist(st: CfgSt, rl: List<&2, U32>) -> CfgSt:
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, _, vm, nvm, mg, bk} = st
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, mg, bk}
-def cfg_set_vm_nvm(st: CfgSt, vm: U32Map, nvm: U32Map) -> CfgSt:
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, _, _, mg, bk} = st
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, mg, bk}
-def cfg_set_merged(st: CfgSt, mg: Bool) -> CfgSt:
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, _, bk} = st
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, mg, bk}
-def cfg_set_bank(st: CfgSt, bk: CloBank) -> CfgSt:
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, mg, _} = st
-  CfgSt{f, nr, nb, cb, ops, blks, s, r, rl, vm, nvm, mg, bk}
-def cfg_alloc(st: CfgSt, +is_blk: Bool) -> CfgSt:
-  CfgSt{f, +nr, +nb, cb, ops, blks, s, _, rl, vm, nvm, mg, bk} = st
-  CfgSt{f, Bool.pick(U32, is_blk, nr, U32.add(nr, 1)), Bool.pick(U32, is_blk, U32.add(nb, 1), nb), cb, ops, blks, s,
-    Bool.pick(U32, is_blk, nb, nr), rl, vm, nvm, mg, bk}
-def cfg_emit(st: CfgSt, op: IrOp) -> CfgSt:
-  match st:
-    case CfgSt{f, nr, nb, cb, ops, blks, False{}, r, rl, vm, nvm, mg, bk}:
-      CfgSt{f, nr, nb, cb, Con{op, ops}, blks, False{}, r, rl, vm, nvm, mg, bk}
+    case Param{_,_,False{},_}: False{}
+    case Param{b,Some{e},True{},_}:
+      Bool.or(lc5(c,e),U32.is_zero(lac(U32.to_nat(2048),b,WB{a})))
+    case Param{b,None{},True{},_}: U32.is_zero(lac(U32.to_nat(2048),b,WB{a}))
+def lcx(+a: SymTab,+b: Expr,f: List<&2,Param>,+c: U32,d: U32) -> U32:
+  match f:
+    case Nil{}: d
+    case Con{p,t}:
+      e = Bool.pick(U32,Bool.and(lbn(a,b,p),U32.is_lt(c,32)),U32.shln(1,U32.to_nat(c)),0)
+      lcx(a,b,t,U32.add(c,1),U32.or(d,e))
+type QN is Data:
+  QN{next_fid: U32,by_sym: U32Map,arity: U32Map,emask: U32Map,main_fid: U32,main_sym: U32}
+def lfc(+c: SymTab,o: List<&2,Def>,n: QN) -> QN:
+  match o n:
+    case Nil{} _: n
+    case Con{Def{+k,+d,_,+i,_,_},t} QN{+g,h,l,m,e,f}:
+      +j = b5k_str_eq(symtab_name(c,k),"main")
+      lfc(c,t,QN{U32.add(g,1),um_set(h,k,U32.add(g,1)),
+        um_set(l,g,U32.add(opt_foldl2(~Param,~SymTab,~Expr,~U32,~(s => b => p => a => U32.add(a,Bool.pick(U32,lbn(s,b,
+          p),0,1))),c,i,d,0),1)),
+        um_set(m,g,lcx(c,i,d,0,0)),Bool.pick(U32,j,g,e),Bool.pick(U32,j,k,f)})
+def la8(d: Nat,e: List<&2,Pat>,c: U32Map) -> U32Map:
+  match d e:
+    case Zero{} _: c
+    case Succ{_} Nil{}: c
+    case Succ{p} Con{PVar{s,_},t}: la8(p,t,um_set(c,s,1))
+    case Succ{+p} Con{PCtr{_,f},t}: la8(p,t,la8(p,f,c))
+    case Succ{p} Con{PPair{a,b},t}: la8(p,Con{a,Con{b,t}},c)
+    case Succ{+p} Con{PList{g},t}: la8(p,t,la8(p,g,c))
+    case Succ{p} Con{_,t}: la8(p,t,c)
+def la6(k: Nat,+a: U32Map,+d: U32Map,l: Q4,e: List<&2,U32>) -> List<&2,U32>:
+  match k l:
+    case Zero{} _: e
+    case Succ{_} WI{Nil{}}: e
+    case Succ{+p} WI{Con{h,t}}: la6(p,a,d,WI{t},la6(p,a,d,WB{h},e))
+    case Succ{_} WM{Nil{}}: e
+    case Succ{+p} WM{Con{Case{m,g},t}}:
+      la6(p,a,d,WM{t},la6(p,a,la8(32n,m,d),WB{g},e))
+    case Succ{_} WD{Nil{}}: e
+    case Succ{+p} WD{Con{StBind{i,v},t}}:
+      la6(p,a,la8(32n,[i],d),WD{t},la6(p,a,d,WB{v},e))
+    case Succ{+p} WD{Con{StLet{i,v},t}}:
+      la6(p,a,la8(32n,[i],d),WD{t},la6(p,a,d,WB{v},e))
+    case Succ{+p} WD{Con{StExpr{v},t}}: la6(p,a,d,WD{t},la6(p,a,d,WB{v},e))
+    case Succ{+p} WD{Con{StRet{v},t}}: la6(p,a,d,WD{t},la6(p,a,d,WB{v},e))
+    case Succ{_} WB{EVar{+s}}:
+      +n = e
+      Bool.pick(List<&2,U32>,Bool.and(U32.is_ne(um_get(a,s),0),
+        Bool.and(U32.is_zero(um_get(d,s)),Bool.not(b5k_chk_u32_mem(n,s)))),Con{s,n},n)
+    case Succ{p} WB{ELam{m,g}}: la6(p,a,opt_foldl0(~Param,~U32Map,~(p => b => um_set(b,chk_pm_sym(p),1)),m,d),WB{g},e)
+    case Succ{+p} WB{ELet{i,v,g}}:
+      la6(p,a,la8(32n,[i],d),WB{g},la6(p,a,d,WB{v},e))
+    case Succ{+p} WB{EMat{o,q}}: la6(p,a,d,WM{q},la6(p,a,d,WI{o},e))
+    case Succ{p} WB{EIf{c,t,f}}: la6(p,a,d,WI{[c,t,f]},e)
+    case Succ{p} WB{EDo{r}}: la6(p,a,d,WD{r},e)
+    case Succ{p} WB{j}: la6(p,a,d,WI{ldd(j)},e)
+type QO is Data:
+  QO{cid: U32,fid: U32,ncaps: U32}
+type QI is Data:
+  QI{next_fid: U32,next_cid: U32,ctors_rev: List<&2,IrCtor>,fns_rev: List<&2,IrFn>,entries_rev: List<&2,
+    QO>,next_stat: U32,stats_rev: List<&2,U32>,str_map: RaVec<List<&2,StrEnt>>}
+type QB is Data:
+  QB{cur_fid: U32,next_reg: U32,next_blk: U32,cur_blk: U32,cur_ops: List<&2,IrOp>,blocks: List<&2,IrBlock>,
+    sealed: Bool,res: U32,rlist: List<&2,U32>,vmap: U32Map,nvm: U32Map,merged: Bool,bank: QI}
+def lm(a: QB) -> U32:
+  QB{_,_,_,_,_,_,_,r,_,_,_,_,_} = a;r
+def laz(a: QB) -> List<&2,U32>:
+  QB{_,_,_,_,_,_,_,_,b,_,_,_,_} = a;b
+def laf(c: QB,a: Bool) -> U32Map:
+  QB{_,_,_,_,_,_,_,_,_,d,b,_,_} = c;Bool.pick(U32Map,a,b,d)
+def la7(b: QB,a: Bool) -> Bool:
+  QB{_,_,_,_,_,_,s,_,_,_,_,m,_} = b;Bool.pick(Bool,a,m,s)
+def lgo(a: QB) -> QI:
+  QB{_,_,_,_,_,_,_,_,_,_,_,_,b} = a;b
+def lay(d: QB,r: U32) -> QB:
+  QB{f,e,g,h,b,a,s,_,i,j,c,k,l} = d
+  QB{f,e,g,h,b,a,s,r,i,j,c,k,l}
+def ldf(d: QB,e: List<&2,U32>) -> QB:
+  QB{f,g,h,i,b,a,s,r,_,j,c,k,l} = d
+  QB{f,g,h,i,b,a,s,r,e,j,c,k,l}
+def lak(d: QB,e: U32Map,b: U32Map) -> QB:
+  QB{f,g,h,i,c,a,s,r,j,_,_,k,l} = d
+  QB{f,g,h,i,c,a,s,r,j,e,b,k,l}
+def lce(d: QB,e: Bool) -> QB:
+  QB{f,g,h,i,b,a,s,r,j,k,c,_,l} = d
+  QB{f,g,h,i,b,a,s,r,j,k,c,e,l}
+def lc3(d: QB,e: QI) -> QB:
+  QB{f,g,h,i,b,a,s,r,j,k,c,l,_} = d
+  QB{f,g,h,i,b,a,s,r,j,k,c,l,e}
+def laa(h: QB,+a: Bool) -> QB:
+  QB{f,+c,+d,i,e,b,s,_,j,k,g,l,m} = h
+  QB{f,Bool.pick(U32,a,c,U32.add(c,1)),Bool.pick(U32,a,U32.add(d,1),d),i,e,b,s,Bool.pick(U32,a,d,c),j,k,g,l,m}
+def lad(d: QB,e: IrOp) -> QB:
+  match d:
+    case QB{f,g,h,i,b,a,False{},r,j,k,c,l,m}:
+      QB{f,g,h,i,Con{e,b},a,False{},r,j,k,c,l,m}
     case s: s
-def cfg_seal(st: CfgSt, term: IrTerm) -> CfgSt:
-  match st:
-    case CfgSt{f, nr, nb, +cb, ops, blks, False{}, r, rl, vm, nvm, mg, bk}:
-      CfgSt{f, nr, nb, cb, Nil{}, Con{IrBlock{cb, b5k_list_rev(IrOp, ops), term}, blks}, True{}, r, rl, vm, nvm, mg, bk}
+def lap(g: QB,a: IrTerm) -> QB:
+  match g:
+    case QB{f,h,i,+e,c,b,False{},r,j,k,d,l,m}:
+      QB{f,h,i,e,Nil{},Con{IrBlock{e,b5k_list_rev(IrOp,c),a},b},True{},r,j,k,d,l,m}
     case s: s
-def cfg_start(st: CfgSt, blk_id: U32) -> CfgSt:
-  CfgSt{f, nr, nb, _, _, blks, _, r, rl, vm, nvm, mg, bk} = st
-  CfgSt{f, nr, nb, blk_id, Nil{}, blks, False{}, r, rl, vm, nvm, mg, bk}
-def cfg_flush_cblks(cblks: List<&2, IrBlock>, st: CfgSt) -> CfgSt:
-  match st:
-    case CfgSt{f, nr, nb, cb, cops, Nil{}, s, r, rl, vm, nvm, mg, bk}:
-      CfgSt{f, nr, nb, cb, cops, Nil{}, s, r, rl, vm, nvm, mg, bk}
-    case CfgSt{f, nr, nb, cb, cops, Con{bh, bt}, s, r, rl, vm, nvm, mg, bk}:
-      CfgSt{f, nr, nb, cb, cops, b5k_list_app(IrBlock, cblks, Con{bh, bt}), s, r, rl, vm, nvm, mg, bk}
-def cfg_end_merge(+st: CfgSt, base_vm: U32Map, base_nvm: U32Map, blk: U32, res_reg: U32) -> CfgSt:
-  cfg_set_res(cfg_set_vm_nvm(Bool.pick(CfgSt, cfg_flag(st, True{}), cfg_start(st, blk), st), base_vm, base_nvm),
-    res_reg)
-def cfg_fin_branch(st: CfgSt, sld: Bool, res_reg: U32, v: U32, merge_blk: U32, prev_mg: Bool) -> CfgSt:
-  match sld:
-    case True{}: cfg_set_merged(st, prev_mg)
-    case False{}: cfg_set_merged(cfg_seal(cfg_emit(st, ICopy{res_reg, v}), TJmp{merge_blk}), True{})
-def cfg_emit_keeps_go(k: Nat, st: CfgSt, +v: U32) -> CfgSt:
+def lan(d: QB,a: U32) -> QB:
+  QB{f,e,g,_,_,b,_,r,h,i,c,j,k} = d
+  QB{f,e,g,a,Nil{},b,False{},r,h,i,c,j,k}
+def lfu(b: List<&2,IrBlock>,l: QB) -> QB:
+  match l:
+    case QB{f,d,e,g,a,Nil{},s,r,h,i,c,j,k}:
+      QB{f,d,e,g,a,Nil{},s,r,h,i,c,j,k}
+    case QB{f,d,e,g,a,Con{m,n},s,r,h,i,c,j,k}:
+      QB{f,d,e,g,a,b5k_list_app(IrBlock,b,Con{m,n}),s,r,h,i,c,j,k}
+def lbj(e: QB,d: Bool,b: U32,v: U32,a: U32,c: Bool) -> QB:
+  match d:
+    case True{}: lce(e,c)
+    case False{}: lce(lap(lad(e,ICopy{b,v}),TJmp{a}),True{})
+def lc0(+a: Bool,k: Nat,b: QB,+r: U32) -> QB:
   match k:
-    case 0n: st
-    case 1n+p: cfg_emit_keeps_go(p, cfg_emit(st, IKeep{v, v}), v)
-def cfg_emit_sinks_go(k: Nat, st: CfgSt, +r: U32) -> CfgSt:
-  match k:
-    case 0n: st
-    case 1n+p: cfg_emit_sinks_go(p, cfg_emit(st, ISink{r}), r)
-type BranchDrop is Data:
-  BDrop{sym: U32, reg: U32, max_u: U32}
-def low_mat_drop_add(mu: U32, s: U32, r: U32, rest: List<&2, BranchDrop>) -> List<&2, BranchDrop>:
-  match mu:
-    case 0: rest
-    case n: Con{BDrop{s, r, n}, rest}
-def low_mat_drop_one(is_sc: Bool, vm: U32Map, +s: U32, cs: List<&2, Case>, rest: List<&2,
-  BranchDrop>) -> List<&2, BranchDrop>:
-  match is_sc:
-    case True{}: rest
-    case False{}: low_mat_drop_add(count_uses_go(U32.to_nat(2048), s, UICases{cs}), s, um_get0(vm, s), rest)
-def low_mat_drops(fvs: List<&2, U32>, +vm: U32Map, +nvm: U32Map, +cs: List<&2, Case>) -> List<&2, BranchDrop>:
-  match fvs:
+    case 0n: b
+    case 1n+p: lc0(a,p,lad(b,Bool.pick(IrOp,a,IKeep{r,r},ISink{r})),r)
+type QL is Data:
+  WA5{sym: U32,reg: U32,max_u: U32}
+def leq(c: List<&2,U32>,+d: U32Map,+b: U32Map,+e: List<&2,Case>) -> List<&2,QL>:
+  match c:
     case Nil{}: Nil{}
-    case Con{+s, t}:
-      rest = low_mat_drops(t, vm, nvm, cs)
-      low_mat_drop_one(U32.is_eq(um_get(nvm, s), 1), vm, s, cs, rest)
-def low_mat_drops_cs(+vm: U32Map, +nvm: U32Map, cs: List<&2, Case>) -> List<&2, BranchDrop>:
-  match cs:
-    case Con{+c1, Con{+c2, +t}}:
-      fvs = fv_go(U32.to_nat(2048), vm, UM0{}, UICases{Con{c1, Con{c2, t}}}, Nil{})
-      low_mat_drops(fvs, vm, nvm, Con{c1, Con{c2, t}})
+    case Con{+s,t}:
+      +a = leq(t,d,b,e)
+      chk_if(List<&2,QL>,U32.is_eq(um_get(b,s),1),_ => a,_ => (+f = lac(U32.to_nat(2048),s,WM{e});
+          Bool.pick(List<&2,QL>,U32.is_zero(f),a,Con{WA5{s,lbb(d,s),f},a})))
+def ldy(+c: U32Map,+a: U32Map,f: List<&2,Case>) -> List<&2,QL>:
+  match f:
+    case Con{+d,Con{+e,+t}}:
+      b = la6(U32.to_nat(2048),c,UM0{},WM{Con{d,Con{e,t}}},Nil{})
+      leq(b,c,a,Con{d,Con{e,t}})
     case _: Nil{}
-def low_sink_diff(lt: Bool, st: CfgSt, r: U32, mu: U32, uc: U32) -> CfgSt:
-  match lt:
-    case True{}: cfg_emit_sinks_go(U32.to_nat(U32.sub(mu, uc)), st, r)
-    case False{}: st
-def low_case_uses(bound: Bool, s: U32, body: Expr) -> U32:
-  match bound:
-    case True{}: 0
-    case False{}: count_uses_go(U32.to_nat(2048), s, UIExpr{body})
-def low_emit_case_sinks(drops: List<&2, BranchDrop>, st: CfgSt, +ps: List<&2, Pat>, +body: Expr) -> CfgSt:
-  match drops:
-    case Nil{}: st
-    case Con{BDrop{+s, +r, +mu}, t}:
-      +uc = low_case_uses(pat_binds_all(64n, s, ps), s, body)
-      low_emit_case_sinks(t, low_sink_diff(U32.is_lt(uc, mu), st, r, mu, uc), ps, body)
-def low_if_sink_one(is_sc: Bool, st: CfgSt, vm: U32Map, +s: U32, cur: Expr, oth: Expr) -> CfgSt:
-  match is_sc:
-    case True{}: st
-    case False{}:
-      +uc = count_uses_go(U32.to_nat(2048), s, UIExpr{cur})
-      +uo = count_uses_go(U32.to_nat(2048), s, UIExpr{oth})
-      low_sink_diff(U32.is_lt(uc, uo), st, um_get0(vm, s), uo, uc)
-def low_emit_if_sinks(fvs: List<&2, U32>, st: CfgSt, +vm: U32Map, +nvm: U32Map, +cur: Expr, +oth: Expr) -> CfgSt:
-  match fvs:
-    case Nil{}: st
-    case Con{+s, t}:
-      st1 = low_if_sink_one(U32.is_eq(um_get(nvm, s), 1), st, vm, s, cur, oth)
-      low_emit_if_sinks(t, st1, vm, nvm, cur, oth)
-def low_pick_sink_one(is_sc: Bool, st: CfgSt, vm: U32Map, +s: U32, t: Expr, f: Expr) -> CfgSt:
-  match is_sc:
-    case True{}: st
-    case False{}:
-      +ut = count_uses_go(U32.to_nat(2048), s, UIExpr{t})
-      +uf = count_uses_go(U32.to_nat(2048), s, UIExpr{f})
-      cfg_emit_sinks_go(U32.to_nat(U32.min(ut, uf)), st, um_get0(vm, s))
-def low_emit_pick_sinks(fvs: List<&2, U32>, st: CfgSt, +vm: U32Map, +nvm: U32Map, +t: Expr, +f: Expr) -> CfgSt:
-  match fvs:
-    case Nil{}: st
-    case Con{+s, rest}:
-      st1 = low_pick_sink_one(U32.is_eq(um_get(nvm, s), 1), st, vm, s, t, f)
-      low_emit_pick_sinks(rest, st1, vm, nvm, t, f)
-# Intrinsics (U32.*, F32.*, IO.*) — O(1) via precomputed sym_intr U32Map
-def low_intr_code(sintr: U32Map, sym: U32) -> U32:
-  +raw = um_get(sintr, sym); Bool.pick(U32, Bool.or(U32.is_le(raw, 65), U32.is_ge(raw, 100)), raw, 0)
-def low_special_ctor_kind(skind: U32Map, sym: U32) -> U32:
-  +raw = um_get(skind, sym); Bool.pick(U32, U32.is_le(raw, 9), raw, 0)
-def low_emit_u32(st: CfgSt, is_stat: Bool, +v: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  cfg_emit(st1, Bool.pick(IrOp, is_stat, IStatic{cfg_res(st1), v}, IConst{cfg_res(st1), v}))
-def low_emit_const(st: CfgSt, v: U32) -> CfgSt: low_emit_u32(st, False{}, v)
-def low_emit_list(st: CfgSt, is_arr: Bool, +code: U32, +args: List<&2, U32>) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  cfg_emit(st1, Bool.pick(IrOp, is_arr, IArrOp{[cfg_res(st1)], code, args}, ICtor{cfg_res(st1), code, args}))
-def low_emit_ctor(st: CfgSt, cid: U32, fs: List<&2, U32>) -> CfgSt: low_emit_list(st, False{}, cid, fs)
-def low_emit_arr_one(st: CfgSt, aop: U32, args: List<&2, U32>) -> CfgSt: low_emit_list(st, True{}, aop, args)
-def low_emit_bin_or_cmp(st: CfgSt, is_cmp: Bool, +op: U32, +va: U32, +vb: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  cfg_emit(st1, Bool.pick(IrOp, is_cmp, ICmp{cfg_res(st1), op, va, vb}, IBin{cfg_res(st1), op, va, vb}))
-def low_emit_un(st: CfgSt, uop: U32, va: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, False{}); cfg_emit(st1, IUn{cfg_res(st1), uop, va})
-def low_emit_cond_bin(st: CfgSt, cond: U32, bop: U32, va: U32, vb: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, True{})
-  +st2 = cfg_alloc(st1, True{})
-  +st3 = cfg_alloc(st2, True{})
-  +st4 = cfg_alloc(st3, False{})
-  +s2 = cfg_alloc(cfg_start(cfg_seal(cfg_emit(cfg_start(cfg_seal(st4, TBr{cond, cfg_res(st1), cfg_res(st2)}),
-    cfg_res(st1)), IConst{cfg_res(st4), 0}), TJmp{cfg_res(st3)}), cfg_res(st2)), False{})
-  cfg_set_res(cfg_start(cfg_seal(cfg_emit(cfg_emit(s2, IBin{cfg_res(s2), bop, va, vb}),
-    ICopy{cfg_res(st4), cfg_res(s2)}), TJmp{cfg_res(st3)}), cfg_res(st3)), cfg_res(st4))
-def low_emit_safe_shift(st: CfgSt, is_shr: Bool, +va: U32, +vb: U32) -> CfgSt:
-  +st1 = low_emit_const(st, 32)
-  +st2 = cfg_alloc(st1, False{})
-  low_emit_cond_bin(cfg_emit(st2, ICmp{cfg_res(st2), B5K_CMP_GE(), vb, cfg_res(st1)}), cfg_res(st2),
-    Bool.pick(U32, is_shr, B5K_OP_SHR(), B5K_OP_SHL()), va, vb)
-def low_emit_io_eff(st: CfgSt, cid: U32, pre: List<&2, U32>, k: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  low_emit_ctor(cfg_emit(st1, ICallClosure{cfg_res(st1), 2, [k]}), cid, b5k_list_app(U32, pre, [cfg_res(st1)]))
-def low_emit_arr_pair(st: CfgSt, aop: U32, args: List<&2, U32>) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  +st2 = cfg_alloc(st1, False{})
-  +st3 = cfg_alloc(cfg_emit(st2, IArrOp{[cfg_res(st1), cfg_res(st2)], aop, args}), False{})
-  cfg_emit(st3, ICtor{cfg_res(st3), 6, [cfg_res(st1), cfg_res(st2)]})
-def low_emit_minmax(st: CfgSt, cop: U32, +va: U32, +vb: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  +st2 = cfg_alloc(cfg_emit(st1, ICmp{cfg_res(st1), cop, va, vb}), True{})
-  +st3 = cfg_alloc(st2, True{})
-  +st4 = cfg_alloc(st3, True{})
-  +st5 = cfg_alloc(st4, False{})
-  s1 = cfg_seal(cfg_emit(cfg_start(cfg_seal(st5, TBr{cfg_res(st1), cfg_res(st2), cfg_res(st3)}), cfg_res(st2)),
-    ICopy{cfg_res(st5), va}), TJmp{cfg_res(st4)})
-  cfg_set_res(cfg_start(cfg_seal(cfg_emit(cfg_start(s1, cfg_res(st3)), ICopy{cfg_res(st5), vb}), TJmp{cfg_res(st4)}),
-    cfg_res(st4)), cfg_res(st5))
-def low_emit_arr_get_pair(st: CfgSt, +va: U32, vb: U32) -> CfgSt:
-  +st1 = low_emit_arr_one(st, 78, [va, vb]); low_emit_ctor(st1, 6, [va, cfg_res(st1)])
-def low_emit_arr_get_pair_sc(st: CfgSt, +va: U32, vb: U32) -> CfgSt:
-  +st1 = low_emit_arr_one(st, 78, [va, vb])
-  +st2 = low_emit_const(st1, 0)
-  +st3 = low_emit_bin_or_cmp(st2, False{}, 16, cfg_res(st1), cfg_res(st2))
-  low_emit_ctor(st3, 6, [va, cfg_res(st3)])
-def low_emit_u32_intr_go(st: CfgSt, +code: U32, vargs: List<&2, U32>) -> CfgSt:
-  match code vargs:
-    case 63 Con{va, Con{vb, Con{vc, Nil{}}}}: low_emit_arr_pair(st, 74, [va, vb, vc])
-    case _ Con{+va, Con{+vb, Con{+vc, Nil{}}}}:
-      +st0 = st
-      Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 62), U32.is_eq(code, 68)),
-        low_emit_arr_one(st0, Bool.pick(U32, U32.is_eq(code, 62), 73, 79), [va, vb, vc]),
-        Bool.pick(CfgSt, Bool.and(U32.is_ge(code, 35), U32.is_le(code, 39)),
-        low_emit_io_eff(st0, U32.sub(code, 3), [va, vb], vc), low_emit_const(st0, 0)))
-    case 30 Con{+va, Con{+vb, Nil{}}}:
-      +st1 = cfg_alloc(st, False{})
-      low_emit_cond_bin(cfg_emit(st1, ICmp{cfg_res(st1), B5K_CMP_LT(), va, vb}), cfg_res(st1), B5K_OP_SUB(), va, vb)
-    case 54 Con{va, Con{vb, Nil{}}}: low_emit_io_eff(st, 37, [va], vb)
-    case 60 Con{va, Con{vb, Nil{}}}: low_emit_arr_one(st, 71, [va, vb])
-    case 61 Con{+va, Con{vb, Nil{}}}: low_emit_arr_get_pair(st, va, vb)
-    case 69 Con{+va, Con{vb, Nil{}}}: low_emit_arr_get_pair_sc(st, va, vb)
-    case _ Con{+va, Con{+vb, Nil{}}}:
-      +st0 = st
-      +is_flt = U32.is_ge(code, 40)
-      +is_cmp = Bool.pick(Bool, is_flt, U32.is_ge(code, 44), U32.is_gt(code, 10))
-      sub_k = Bool.pick(U32, is_flt, Bool.pick(U32, is_cmp, 38, 30), Bool.pick(U32, is_cmp, 11, 1))
-      Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 17), U32.is_eq(code, 18)),
-        low_emit_minmax(st0, Bool.pick(U32, U32.is_eq(code, 17), B5K_CMP_LT(), B5K_CMP_GT()), va, vb),
-        Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 24), U32.is_eq(code, 25)),
-          low_emit_safe_shift(st0, U32.is_eq(code, 25), va, vb),
-          Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 28), U32.is_eq(code, 29)),
-            low_emit_bin_or_cmp(st0, False{}, Bool.pick(U32, U32.is_eq(code, 28), B5K_OP_SHL(), B5K_OP_SHR()), va, vb),
-            Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 31), Bool.or(U32.is_eq(code, 32), U32.is_eq(code, 37))),
-              low_emit_io_eff(st0, U32.sub(code, 3), [va], vb),
-              low_emit_bin_or_cmp(st0, is_cmp, U32.sub(code, sub_k), va, vb)))))
-    case 26 Con{va, Nil{}}: low_emit_un(st, 1, va)
-    case 27 Con{va, Nil{}}: cfg_set_res(st, va)
-    case _ Con{+va, Nil{}}:
-      +st0 = st
-      +is_z = U32.is_eq(code, 21)
-      +st1 = low_emit_const(st0, Bool.pick(U32, is_z, 0, 1))
-      op = Bool.pick(U32, U32.is_eq(code, 19), B5K_OP_ADD(),
-        Bool.pick(U32, U32.is_eq(code, 20), B5K_OP_SUB(),
-          Bool.pick(U32, U32.is_eq(code, 22), B5K_OP_SHL(),
-            Bool.pick(U32, U32.is_eq(code, 23), B5K_OP_SHR(), B5K_CMP_EQ()))))
-      Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 33), U32.is_eq(code, 34)),
-        low_emit_io_eff(st0, U32.sub(code, 3), Nil{}, va),
-        Bool.pick(CfgSt, Bool.or(U32.is_eq(code, 64), U32.is_eq(code, 65)),
-          low_emit_arr_pair(st0, U32.add(code, 11), [va]),
-          Bool.pick(CfgSt, Bool.and(U32.is_ge(code, 50), U32.is_le(code, 53)), low_emit_un(st0, U32.sub(code, 48), va),
-            low_emit_bin_or_cmp(st1, is_z, op, va, cfg_res(st1)))))
-    case _ _: low_emit_const(st, 0)
-def low_if(-A: Data, c: Bool, t: U32 -> A, f: U32 -> A) -> A: chk_if(A, c, t, f)
-def low_emit_f32_abs(st: CfgSt, va: U32) -> CfgSt:
-  +st1 = low_emit_const(st, 2147483647)
-  low_emit_bin_or_cmp(st1, False{}, B5K_OP_AND(), va, cfg_res(st1))
-def low_emit_u32_intr(+st: CfgSt, +code: U32, +vargs: List<&2, U32>) -> CfgSt:
-  match code vargs:
-    case 153 Con{va, Nil{}}: low_emit_f32_abs(st, va)
+def lba(b: List<&2,QL>,+c: QB,+e: List<&2,Pat>,+a: Expr) -> QB:
+  match b:
+    case Nil{}: c
+    case Con{WA5{+s,+r,+f},t}:
+      +g = Bool.pick(U32,lat(64n,s,e),0,lac(U32.to_nat(2048),s,WB{a}))
+      d = Bool.pick(QB,U32.is_lt(g,f),lc0(False{},U32.to_nat(U32.sub(f,g)),c,r),c)
+      lba(t,d,e,a)
+def lbw(+a: Bool,e: List<&2,U32>,+f: QB,+k: U32Map,+b: U32Map,+c: Expr,+d: Expr) -> QB:
+  match e:
+    case Nil{}: f
+    case Con{+s,t}:
+      g = chk_if(QB,U32.is_eq(um_get(b,s),1),_ => f,_ => (+h = lac(U32.to_nat(2048),s,WB{c});
+          +i = lac(U32.to_nat(2048),s,WB{d});
+          +j = Bool.pick(U32,a,U32.min(h,i),Bool.pick(U32,U32.is_lt(h,i),U32.sub(i,h),0));
+          lc0(False{},U32.to_nat(j),f,lbb(k,s))))
+      lbw(a,t,g,k,b,c,d)
+def la0(a: U32Map,c: U32) -> U32:
+  +b = um_get(a,c);Bool.pick(U32,U32.is_le(b,9),b,0)
+def ldv(c: QB,a: Bool,+v: U32) -> QB:
+  +b = laa(c,False{})
+  lad(b,Bool.pick(IrOp,a,IStatic{lm(b),v},IConst{lm(b),v}))
+def lai(a: QB,v: U32) -> QB: ldv(a,False{},v)
+def lam(e: QB,a: Bool,+b: U32,+c: List<&2,U32>) -> QB:
+  +d = laa(e,False{})
+  lad(d,Bool.pick(IrOp,a,IArrOp{[lm(d)],b,c},ICtor{lm(d),b,c}))
+def lar(b: QB,a: U32,c: List<&2,U32>) -> QB: lam(b,False{},a,c)
+def laj(f: QB,a: Bool,+c: U32,+d: U32,+e: U32) -> QB:
+  +b = laa(f,False{})
+  lad(b,Bool.pick(IrOp,a,ICmp{lm(b),c,d,e},IBin{lm(b),c,d,e}))
+def ldl(h: QB,e: U32,f: U32,i: U32,j: U32) -> QB:
+  +c = laa(h,True{})
+  +d = laa(c,True{})
+  +a = laa(d,True{})
+  +b = laa(a,False{})
+  +g = laa(lan(lap(lad(lan(lap(b,TBr{e,lm(c),lm(d)}),lm(c)),IConst{lm(b),0}),TJmp{lm(a)}),lm(d)),False{})
+  lay(lan(lap(lad(lad(g,IBin{lm(g),f,i,j}),ICopy{lm(b),lm(g)}),TJmp{lm(a)}),lm(a)),lm(b))
+def lbt(d: QB,b: U32,c: List<&2,U32>,k: U32) -> QB:
+  +a = laa(d,False{})
+  lar(lad(a,ICallClosure{lm(a),2,[k]}),b,b5k_list_app(U32,c,[lm(a)]))
+def lby(b: Bool,f: QB,+e: U32,g: U32) -> QB:
+  +a = lam(f,True{},78,[e,g])
+  chk_if(QB,b,_ => (+c = lai(a,0);+d = laj(c,False{},16,lm(a),lm(c));
+      lar(d,6,[e,lm(d)])),_ => lar(a,6,[e,lm(a)]))
+def lel(i: QB,+a: U32,m: List<&2,U32>) -> QB:
+  match a m:
+    case 63 Con{b,Con{d,Con{p,Nil{}}}}: (+f = laa(i,False{});+g = laa(f,False{});+k = laa(lad(g,IArrOp{[lm(f),lm(g)],
+      74,[b,d,p]}),False{});lad(k,ICtor{lm(k),6,[lm(f),lm(g)]}))
+    case 55 Con{b,Con{d,Con{p,Nil{}}}}: lbt(i,39,[b,d],p)
+    case _ Con{+b,Con{+d,Con{+p,Nil{}}}}:
+      +c = i
+      Bool.pick(QB,Bool.or(U32.is_eq(a,62),U32.is_eq(a,68)),lam(c,True{},Bool.pick(U32,U32.is_eq(a,62),73,79),[b,d,p]),
+        Bool.pick(QB,Bool.and(U32.is_ge(a,35),U32.is_le(a,39)),lbt(c,U32.sub(a,3),[b,d],p),lai(c,0)))
+    case 30 Con{+b,Con{+d,Nil{}}}:
+      +j = laa(i,False{})
+      ldl(lad(j,ICmp{lm(j),B5K_CMP_LT(),b,d}),lm(j),B5K_OP_SUB(),b,d)
+    case 54 Con{b,Con{d,Nil{}}}: lbt(i,37,[b],d)
+    case 60 Con{b,Con{d,Nil{}}}: lam(i,True{},71,[b,d])
+    case 61 Con{+b,Con{d,Nil{}}}: lby(False{},i,b,d)
+    case 69 Con{+b,Con{d,Nil{}}}: lby(True{},i,b,d)
+    case _ Con{+b,Con{+d,Nil{}}}:
+      +c = i
+      +h = U32.is_ge(a,40)
+      +e = Bool.pick(Bool,h,U32.is_ge(a,44),U32.is_gt(a,10))
+      n = Bool.pick(U32,h,Bool.pick(U32,e,38,30),Bool.pick(U32,e,11,1))
+      chk_if(QB,Bool.or(U32.is_eq(a,17),U32.is_eq(a,18)),_ => (+q = laa(c,False{});
+          +o = laa(lad(q,ICmp{lm(q),Bool.pick(U32,U32.is_eq(a,17),B5K_CMP_LT(),B5K_CMP_GT()),b,d}),True{});
+          +t = laa(o,True{});+r = laa(t,True{});+s = laa(r,False{});
+          u = lap(lad(lan(lap(s,TBr{lm(q),lm(o),lm(t)}),lm(o)),ICopy{lm(s),b}),TJmp{lm(r)});
+          lay(lan(lap(lad(lan(u,lm(t)),ICopy{lm(s),d}),TJmp{lm(r)}),lm(r)),lm(s))),
+        _ => chk_if(QB,Bool.or(U32.is_eq(a,24),U32.is_eq(a,25)),_ => (+q = lai(c,32);+o = laa(q,False{});
+            ldl(lad(o,ICmp{lm(o),B5K_CMP_GE(),d,lm(q)}),lm(o),
+              Bool.pick(U32,U32.is_eq(a,25),B5K_OP_SHR(),B5K_OP_SHL()),b,d)),
+          _ => Bool.pick(QB,Bool.or(U32.is_eq(a,28),U32.is_eq(a,29)),
+            laj(c,False{},Bool.pick(U32,U32.is_eq(a,28),B5K_OP_SHL(),B5K_OP_SHR()),b,d),
+            Bool.pick(QB,Bool.or(U32.is_eq(a,31),Bool.or(U32.is_eq(a,32),U32.is_eq(a,37))),lbt(c,U32.sub(a,3),[b],d),
+              laj(c,e,U32.sub(a,n),b,d)))))
+    case 26 Con{b,Nil{}}: (+su = laa(i,False{});lad(su,IUn{lm(su),1,b}))
+    case 27 Con{b,Nil{}}: lay(i,b)
+    case _ Con{+b,Nil{}}:
+      +c = i
+      +l = U32.is_eq(a,21)
+      +j = lai(c,Bool.pick(U32,l,0,1))
+      v = Bool.pick(U32,U32.is_eq(a,19),B5K_OP_ADD(),Bool.pick(U32,U32.is_eq(a,20),B5K_OP_SUB(),
+          Bool.pick(U32,U32.is_eq(a,22),B5K_OP_SHL(),Bool.pick(U32,U32.is_eq(a,23),B5K_OP_SHR(),B5K_CMP_EQ()))))
+      Bool.pick(QB,Bool.or(U32.is_eq(a,33),U32.is_eq(a,34)),lbt(c,U32.sub(a,3),Nil{},b),
+        Bool.pick(QB,Bool.or(U32.is_eq(a,64),U32.is_eq(a,65)),
+          (+f = laa(c,False{});+g = laa(f,False{});+k = laa(lad(g,IArrOp{[lm(f),lm(g)],U32.add(a,11),[b]}),
+            False{});lad(k,ICtor{lm(k),6,[lm(f),lm(g)]})),
+          Bool.pick(QB,Bool.and(U32.is_ge(a,50),U32.is_le(a,53)),(+su = laa(c,False{});lad(su,IUn{lm(su),U32.sub(a,
+            48),b})),
+            laj(j,l,v,b,lm(j)))))
+    case _ _: lai(i,0)
+def low_if(-A: Data,c: Bool,t: U32 -> A,f: U32 -> A) -> A: chk_if(A,c,t,f)
+def lbv(+d: QB,+b: U32,+a: List<&2,U32>) -> QB:
+  match b a:
+    case 153 Con{e,Nil{}}:
+      +c = lai(d,2147483647);laj(c,False{},B5K_OP_AND(),e,lm(c))
     case _ _:
-      low_if(CfgSt, U32.is_ge(code, 100), _ => low_emit_arr_one(st, code, vargs),
-        _ => low_emit_u32_intr_go(st, code, vargs))
-# Sequential Pattern Matching & Lowering Helpers
-def low_alloc_regs_go(n: Nat, st: CfgSt, acc: List<&2, U32>) -> CfgSt:
+      Bool.pick(QB,U32.is_ge(b,100),lam(d,True{},b,a),lel(d,b,a))
+def lbh(n: Nat,c: QB,a: List<&2,U32>) -> QB:
   match n:
-    case 0n: cfg_set_rlist(st, b5k_list_rev(U32, acc))
-    case 1n+p: (+st1 = cfg_alloc(st, False{}); low_alloc_regs_go(p, st1, Con{cfg_res(st1), acc}))
-def pat_is_refut(fuel: Nat, ps: List<&2, Pat>) -> Bool:
-  match fuel ps:
+    case 0n: ldf(c,b5k_list_rev(U32,a))
+    case 1n+p: (+b = laa(c,False{});lbh(p,b,Con{lm(b),a}))
+def lal(c: Nat,d: List<&2,Pat>) -> Bool:
+  match c d:
     case 0n _: False{}
     case _ Nil{}: False{}
-    case 1n+p Con{PWild{}, t}: pat_is_refut(p, t)
-    case 1n+p Con{PVar{_, _}, t}: pat_is_refut(p, t)
-    case 1n+p Con{PPair{a, b}, t}: pat_is_refut(p, Con{a, Con{b, t}})
-    case 1n+_ Con{_, _}: True{}
-def low_test_cmp_const(st: CfgSt, cop: U32, r: U32, val: U32, fail_blk: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, False{})
-  +st2 = cfg_alloc(cfg_emit(st1, IConst{cfg_res(st1), val}), False{})
-  +st3 = cfg_alloc(cfg_emit(st2, ICmp{cfg_res(st2), cop, r, cfg_res(st1)}), True{})
-  cfg_start(cfg_seal(st3, TBr{cfg_res(st2), cfg_res(st3), fail_blk}), cfg_res(st3))
-def low_maybe_keep(+st: CfgSt, need: Bool, +r: U32) -> CfgSt:
-  cfg_set_res(Bool.pick(CfgSt, need, cfg_emit(st, IKeep{r, r}), st), r)
-def low_mask_scs(n: Nat, +smask: U32, +idx: U32) -> List<&2, U32>:
+    case 1n+p Con{PWild{},t}: lal(p,t)
+    case 1n+p Con{PVar{_,_},t}: lal(p,t)
+    case 1n+p Con{PPair{a,b},t}: lal(p,Con{a,Con{b,t}})
+    case 1n+_ Con{_,_}: True{}
+def lav(g: QB,e: U32,r: U32,f: U32,a: U32) -> QB:
+  +b = laa(g,False{})
+  +c = laa(lad(b,IConst{lm(b),f}),False{})
+  +d = laa(lad(c,ICmp{lm(c),e,r,lm(b)}),True{})
+  lan(lap(d,TBr{lm(c),lm(d),a}),lm(d))
+def lcg(+b: QB,a: Bool,+r: U32) -> QB:
+  lay(Bool.pick(QB,a,lad(b,IKeep{r,r}),b),r)
+def lbd(n: Nat,+a: U32,+b: U32) -> List<&2,U32>:
   match n:
     case 0n: Nil{}
     case 1n+p:
-      sc = Bool.to_u32(Bool.and(U32.is_lt(idx, 32), U32.is_ne(U32.and(U32.shrn(smask, U32.to_nat(idx)), 1), 0)))
-      Con{sc, low_mask_scs(p, smask, U32.add(idx, 1))}
-type PatStep is Data:
-  PSNext{st: CfgSt, ps: List<&2, Pat>, regs: List<&2, U32>, scs: List<&2, U32>, trs: List<&2, U32>}
-def low_test_bool(st: CfgSt, expect_true: Bool, +r: U32, +fail_blk: U32) -> CfgSt:
-  +st1 = cfg_alloc(st, True{})
-  +ok_blk = cfg_res(st1)
-  cfg_start(cfg_seal(st1, Bool.pick(IrTerm, expect_true, TBr{r, ok_blk, fail_blk}, TBr{r, fail_blk, ok_blk})), ok_blk)
-def low_opt_test_bool(hf: Bool, expect_true: Bool, +st: CfgSt, r: U32, fb: U32) -> CfgSt:
-  Bool.pick(CfgSt, hf, low_test_bool(st, expect_true, r, fb), st)
-def low_opt_test_eq(hf: Bool, +st: CfgSt, r: U32, val: U32, fb: U32) -> CfgSt:
-  Bool.pick(CfgSt, hf, low_test_cmp_const(st, B5K_CMP_EQ(), r, val, fb), st)
-def low_opt_test_tag(hf: Bool, st: CfgSt, r: U32, tr: U32, cid: U32, fb: U32) -> CfgSt:
-  match hf tr:
-    case False{} _: st
+      c = Bool.to_u32(Bool.and(U32.is_lt(b,32),U32.is_ne(U32.and(U32.shrn(a,U32.to_nat(b)),1),0)))
+      Con{c,lbd(p,a,U32.add(b,1))}
+type QJ is Data:
+  WC{st: QB,ps: List<&2,Pat>,regs: List<&2,U32>,scs: List<&2,U32>,trs: List<&2,U32>}
+def lbo(e: QB,b: Bool,+r: U32,+a: U32) -> QB:
+  +d = laa(e,True{})
+  +c = lm(d)
+  lan(lap(d,Bool.pick(IrTerm,b,TBr{r,c,a},TBr{r,a,c})),c)
+def la5(e: Bool,c: QB,r: U32,f: U32,b: U32,d: U32) -> QB:
+  match e f:
+    case False{} _: c
     case True{} 0:
-      +st1 = cfg_alloc(st, False{})
-      low_test_cmp_const(cfg_emit(st1, ITag{cfg_res(st1), r}), B5K_CMP_EQ(), cfg_res(st1), cid, fb)
-    case True{} t1: low_test_cmp_const(st, B5K_CMP_EQ(), U32.sub(t1, 1), cid, fb)
-def low_opt_rc(skip: Bool, st: CfgSt, +r: U32, uses: U32) -> CfgSt:
-  match skip uses:
-    case True{} _: st
-    case False{} 0: cfg_emit(st, ISink{r})
-    case False{} 1: st
-    case False{} n: cfg_emit_keeps_go(U32.to_nat(U32.sub(n, 1)), st, r)
-type NatPat is Data:
-  NPConst{k: U32}
-  NPSub{k: U32, inner: Pat}
-def low_peel_nat(fuel: Nat, +skind: U32Map, +k: U32, p: Pat) -> NatPat:
-  match fuel p:
-    case 0n other: NPSub{k, other}
-    case 1n+_ PNum{v}: NPConst{U32.add(k, v)}
-    case 1n+_ PCtr{+sym, Nil{}}:
-      Bool.pick(NatPat, U32.is_eq(low_special_ctor_kind(skind, sym), 3), NPConst{k}, NPSub{k, PCtr{sym, Nil{}}})
-    case 1n+f PCtr{+sym, Con{+inner, Nil{}}}:
-      Bool.pick(NatPat, U32.is_eq(low_special_ctor_kind(skind, sym), 4), low_peel_nat(f, skind, U32.add(k, 1), inner),
-        NPSub{k, PCtr{sym, [inner]}})
-    case 1n+_ other: NPSub{k, other}
-def low_pat_is_dead_var(p: Pat, body: Expr) -> Bool:
+      +a = laa(c,False{})
+      lav(lad(a,ITag{lm(a),r}),B5K_CMP_EQ(),lm(a),b,d)
+    case True{} g: lav(c,B5K_CMP_EQ(),U32.sub(g,1),b,d)
+def lcu(a: Bool,c: QB,+r: U32,b: U32) -> QB:
+  match a b:
+    case True{} _: c
+    case False{} 0: lad(c,ISink{r})
+    case False{} 1: c
+    case False{} n: lc0(True{},U32.to_nat(U32.sub(n,1)),c,r)
+type Q2 is Data:
+  WAQ{k: U32}
+  WAM{k: U32,inner: Pat}
+def lff(e: Nat,+a: U32Map,+k: U32,p: Pat) -> Q2:
+  match e p:
+    case 0n b: WAM{k,b}
+    case 1n+_ PNum{v}: WAQ{U32.add(k,v)}
+    case 1n+_ PCtr{+c,Nil{}}:
+      Bool.pick(Q2,U32.is_eq(la0(a,c),3),WAQ{k},WAM{k,PCtr{c,Nil{}}})
+    case 1n+f PCtr{+c,Con{+d,Nil{}}}:
+      Bool.pick(Q2,U32.is_eq(la0(a,c),4),lff(f,a,U32.add(k,1),d),WAM{k,PCtr{c,[d]}})
+    case 1n+_ b: WAM{k,b}
+def lez(p: Pat,a: Expr) -> Bool:
   match p:
     case PWild{}: True{}
-    case PVar{s, _}: U32.is_zero(count_uses_go(U32.to_nat(2048), s, UIExpr{body}))
+    case PVar{s,_}: U32.is_zero(lac(U32.to_nat(2048),s,WB{a}))
     case _: False{}
-def low_pat_nat_succ(np: NatPat, st: CfgSt, +pt: List<&2, Pat>, +r: U32, +rt: List<&2, U32>, +st_tail: List<&2, U32>,
-  +tr_tail: List<&2, U32>, body: Expr, +fail_blk: U32, has_fail: Bool) -> PatStep:
-  match np:
-    case NPConst{k}: PSNext{low_opt_test_eq(has_fail, st, r, k, fail_blk), pt, rt, st_tail, tr_tail}
-    case NPSub{+k, +rem}:
-      +st0 = st
-      +st1 = Bool.pick(CfgSt, has_fail,
-        Bool.pick(CfgSt, U32.is_eq(k, 1), low_test_bool(st0, True{}, r, fail_blk),
-        low_test_cmp_const(st0, B5K_CMP_GE(), r, k, fail_blk)), st0)
-      +st2 = low_emit_const(st1, k); +st3 = low_emit_bin_or_cmp(st2, False{}, 15, r, cfg_res(st2))
-      Bool.pick(PatStep, low_pat_is_dead_var(rem, body), PSNext{st1, pt, rt, st_tail, tr_tail},
-        PSNext{st3, Con{rem, pt}, Con{cfg_res(st3), rt}, Con{1, st_tail}, Con{0, tr_tail}})
-def low_pat_arr_defer(skind: U32Map, has_fail: Bool, pt: List<&2, Pat>) -> Bool:
-  match has_fail pt:
-    case True{} Con{PCtr{+sym, _}, t1}:
-      +k = um_get(skind, sym)
-      Bool.and(Bool.and(U32.is_ne(k, 8), U32.is_ne(k, 9)), pat_is_refut(16n, Con{PCtr{sym, Nil{}}, t1}))
-    case True{} Con{+p1, t1}: pat_is_refut(16n, Con{p1, t1})
+def lfp(o: Q2,+l: QB,+m: List<&2,Pat>,+r: U32,+n: List<&2,U32>,+b: List<&2,U32>,
+  +c: List<&2,U32>,f: Expr,+a: U32,d: Bool) -> QJ:
+  match o:
+    case WAQ{k}: WC{Bool.pick(QB,d,lav(l,B5K_CMP_EQ(),r,k,a),l),m,n,b,c}
+    case WAM{+k,+g}:
+      +e = l
+      +h = Bool.pick(QB,d,Bool.pick(QB,U32.is_eq(k,1),lbo(e,True{},r,a),lav(e,B5K_CMP_GE(),r,k,a)),e)
+      +i = lai(h,k);+j = laj(i,False{},15,r,lm(i))
+      Bool.pick(QJ,lez(g,f),WC{h,m,n,b,c},WC{j,Con{g,m},Con{lm(j),n},Con{1,b},Con{0,c}})
+def ldk(b: U32Map,a: Bool,e: List<&2,Pat>) -> Bool:
+  match a e:
+    case True{} Con{PCtr{+c,_},d}:
+      +k = um_get(b,c)
+      Bool.and(Bool.and(U32.is_ne(k,8),U32.is_ne(k,9)),lal(16n,Con{PCtr{c,Nil{}},d}))
+    case True{} Con{+f,d}: lal(16n,Con{f,d})
     case _ _: False{}
-def low_pat_arr_step(+kind: U32, +env: LowEnv, +st: CfgSt, +sym: U32, +fs1: List<&2, Pat>, +pt: List<&2, Pat>, +r: U32,
-  +rt: List<&2, U32>, +sc0: U32, +st_tail: List<&2, U32>, +tr0: U32, +tr_tail: List<&2, U32>, +fail_blk: U32,
-  +has_fail: Bool) -> PatStep:
-  low_if(PatStep, low_pat_arr_defer(env_map(env, 6), has_fail, pt),
-    _ => PSNext{st, b5k_list_app(Pat, pt, [PCtr{sym, fs1}]), b5k_list_app(U32, rt, [r]),
-      b5k_list_app(U32, st_tail, [sc0]), b5k_list_app(U32, tr_tail, [tr0])},
-    _ => (+nf = Bool.pick(U32, U32.is_eq(kind, 8), 1, 2);
-      +stT = low_if(CfgSt, has_fail,
-        _ => (+st1 = low_emit_arr_one(st, U32.add(200, kind), [r]); low_test_bool(st1, True{}, cfg_res(st1), fail_blk)),
-        _ => st);
-      +stK = low_maybe_keep(stT, Bool.and(has_fail, Bool.or(pat_is_refut(16n, fs1), pat_is_refut(16n, pt))), r);
-      +st2 = low_alloc_regs_go(U32.to_nat(nf), stK, Nil{});
-      +fregs = cfg_rlist(st2);
-      PSNext{cfg_emit(st2, IArrOp{fregs, U32.add(210, kind), [cfg_res(stK)]}), b5k_list_app(Pat, fs1, pt),
-        b5k_list_app(U32, fregs, rt),
-        b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), st_tail),
-          b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), tr_tail)}))
-def low_pat_ctr_step(+kind: U32, +env: LowEnv, +st: CfgSt, +sym: U32, +fs: List<&2, Pat>, +pt: List<&2, Pat>, +r: U32,
-  +rt: List<&2, U32>, +sc0: U32, +st_tail: List<&2, U32>, +tr0: U32, +tr_tail: List<&2, U32>, +body: Expr,
-  +fail_blk: U32, +has_fail: Bool) -> PatStep:
-  match kind fs:
-    case 4 Con{inner, Nil{}}:
-      low_pat_nat_succ(low_peel_nat(U32.to_nat(1024), env_map(env, 6), 1, inner), st, pt, r, rt, st_tail, tr_tail, body,
-        fail_blk, has_fail)
+def ld4(+e: U32,+l: QD,+m: QB,+n: U32,+g: List<&2,Pat>,+k: List<&2,Pat>,+r: U32,
+  +t: List<&2,U32>,+o: U32,+b: List<&2,U32>,+p: U32,+c: List<&2,U32>,+d: U32,+a: Bool) -> QJ:
+  low_if(QJ,ldk(lae(l,6),a,k),_ => WC{m,b5k_list_app(Pat,k,[PCtr{n,g}]),b5k_list_app(U32,t,[r]),
+      b5k_list_app(U32,b,[o]),b5k_list_app(U32,c,[p])},_ => (+q = Bool.pick(U32,U32.is_eq(e,8),1,2);
+      +h = lam(m,True{},U32.add(200,e),[r]);
+      +s = Bool.pick(QB,a,lbo(h,True{},lm(h),d),m);
+      +i = lcg(s,Bool.and(a,Bool.or(lal(16n,g),lal(16n,k))),r);
+      +j = lbh(U32.to_nat(q),i,Nil{});
+      +f = laz(j);
+      WC{lad(j,IArrOp{f,U32.add(210,e),[lm(i)]}),b5k_list_app(Pat,g,k),b5k_list_app(U32,f,t),
+        b5k_list_app(U32,lbd(U32.to_nat(q),0,0),b),b5k_list_app(U32,lbd(U32.to_nat(q),0,0),c)}))
+def lfo(+d: U32,+f: QD,+h: QB,+i: U32,+w: List<&2,Pat>,+j: List<&2,Pat>,+r: U32,
+  +k: List<&2,U32>,+p: U32,+a: List<&2,U32>,+o: U32,+b: List<&2,U32>,+t: Expr,+e: U32,+c: Bool) -> QJ:
+  match d w:
+    case 4 Con{q,Nil{}}:
+      lfp(lff(U32.to_nat(1024),lae(f,6),1,q),h,j,r,k,a,b,t,e,c)
     case 4 _:
-      +st2 = low_emit_const(low_opt_test_bool(has_fail, True{}, st, r, fail_blk), 1)
-      +st3 = low_emit_bin_or_cmp(st2, False{}, 15, r, cfg_res(st2))
-      PSNext{st3, b5k_list_app(Pat, fs, pt), Con{cfg_res(st3), rt}, Con{1, st_tail}, Con{0, tr_tail}}
+      +g = lai(Bool.pick(QB,c,lbo(h,True{},r,e),h),1)
+      +l = laj(g,False{},15,r,lm(g))
+      WC{l,b5k_list_app(Pat,w,j),Con{lm(l),k},Con{1,a},Con{0,b}}
     case 20 _:
-      +st1 = low_emit_const(st, 1)
-      +st2 = low_emit_bin_or_cmp(st1, False{}, B5K_OP_AND(), r, cfg_res(st1))
-      +st3 = low_emit_bin_or_cmp(st2, False{}, B5K_OP_SHR(), r, cfg_res(st1))
-      PSNext{st3, b5k_list_app(Pat, fs, pt), Con{cfg_res(st2), Con{cfg_res(st3), rt}}, Con{1, Con{1, st_tail}},
-        Con{0, Con{0, tr_tail}}}
-    case 19 _: PSNext{st, pt, rt, st_tail, tr_tail}
+      +s = lai(h,1)
+      +g = laj(s,False{},B5K_OP_AND(),r,lm(s))
+      +l = laj(g,False{},B5K_OP_SHR(),r,lm(s))
+      WC{l,b5k_list_app(Pat,w,j),Con{lm(g),Con{lm(l),k}},Con{1,Con{1,a}},Con{0,Con{0,b}}}
+    case 19 _: WC{h,j,k,a,b}
     case _ Nil{}:
-      Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 1), Bool.or(U32.is_eq(kind, 2), U32.is_eq(kind, 3))),
-        PSNext{low_opt_test_bool(has_fail, U32.is_eq(kind, 2), st, r, fail_blk), pt, rt, st_tail, tr_tail},
-        Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 5), Bool.or(U32.is_eq(kind, 14), U32.is_eq(kind, 16))),
-          PSNext{st, pt, Con{r, rt}, Con{1, st_tail}, Con{0, tr_tail}},
-          Bool.pick(PatStep, Bool.or(U32.is_eq(kind, 8), U32.is_eq(kind, 9)),
-            low_pat_arr_step(kind, env, st, sym, Nil{}, pt, r, rt, sc0, st_tail, tr0, tr_tail, fail_blk, has_fail),
-            PSNext{low_opt_test_tag(Bool.and(has_fail, U32.is_zero(um_get(env_map(env, 1), sym))), st, r, tr0,
-              um_get0(env_map(env, 0), sym), fail_blk), pt, rt,
-              st_tail, tr_tail})))
-    case _ +fs0:
-      low_if(PatStep, Bool.or(U32.is_eq(kind, 1), Bool.or(U32.is_eq(kind, 2), U32.is_eq(kind, 3))),
-        _ => PSNext{low_opt_test_bool(has_fail, U32.is_eq(kind, 2), st, r, fail_blk), pt, rt, st_tail, tr_tail},
-      _ => low_if(PatStep, Bool.or(U32.is_eq(kind, 5), Bool.or(U32.is_eq(kind, 14), U32.is_eq(kind, 16))),
-        _ => PSNext{st, b5k_list_app(Pat, fs0, pt), Con{r, rt}, Con{1, st_tail}, Con{0, tr_tail}},
-      _ => low_if(PatStep, Bool.or(U32.is_eq(kind, 8), U32.is_eq(kind, 9)),
-        _ => low_pat_arr_step(kind, env, st, sym, fs0, pt, r, rt, sc0, st_tail, tr0, tr_tail, fail_blk, has_fail),
-      _ => (+cid = um_get0(env_map(env, 0), sym);
-        +nf = b5k_list_len(Pat, fs0);
-        sm = Bool.pick(U32, U32.is_eq(cid, 6), U32.shrn(sc0, 1n), um_get(env_map(env, 7), sym));
-        +stK = low_maybe_keep(low_opt_test_tag(Bool.and(has_fail, U32.is_zero(um_get(env_map(env, 1), sym))), st, r,
-          tr0, cid, fail_blk),
-          Bool.and(has_fail, Bool.or(pat_is_refut(16n, fs0), pat_is_refut(16n, pt))), r);
-        +st2 = low_alloc_regs_go(U32.to_nat(nf), stK, Nil{});
-        +fregs = cfg_rlist(st2);
-        PSNext{cfg_emit(st2, ITake{fregs, cfg_res(stK)}), b5k_list_app(Pat, fs0, pt), b5k_list_app(U32, fregs, rt),
-          b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), sm, 0), st_tail),
-            b5k_list_app(U32, low_mask_scs(U32.to_nat(nf), 0, 0), tr_tail)}))))
-def low_take2(st: CfgSt, r: U32, ps: List<&2, Pat>, rt: List<&2, U32>, sc0: U32, sc1: U32, st_tail: List<&2, U32>,
-  tr_tail: List<&2, U32>) -> PatStep:
-  +st1 = cfg_alloc(st, False{})
-  +st2 = cfg_alloc(st1, False{})
-  PSNext{cfg_emit(st2, ITake{[cfg_res(st1), cfg_res(st2)], r}), ps, Con{cfg_res(st1), Con{cfg_res(st2), rt}},
-    Con{sc0, Con{sc1, st_tail}}, Con{0, Con{0, tr_tail}}}
-def low_pat_one(+env: LowEnv, st: CfgSt, p0: Pat, +pt: List<&2, Pat>, +r: U32, rt: List<&2, U32>, +sc0: U32,
-  st_tail: List<&2, U32>, tr0: U32, tr_tail: List<&2, U32>, body: Expr, fail_blk: U32, +has_fail: Bool) -> PatStep:
-  match p0:
+      Bool.pick(QJ,Bool.or(U32.is_eq(d,1),Bool.or(U32.is_eq(d,2),U32.is_eq(d,3))),
+        WC{Bool.pick(QB,c,lbo(h,U32.is_eq(d,2),r,e),h),j,k,a,b},
+        Bool.pick(QJ,Bool.or(U32.is_eq(d,5),Bool.or(U32.is_eq(d,14),U32.is_eq(d,16))),
+          WC{h,j,Con{r,k},Con{1,a},Con{0,b}},Bool.pick(QJ,Bool.or(U32.is_eq(d,8),U32.is_eq(d,9)),
+            ld4(d,f,h,i,Nil{},j,r,k,p,a,o,b,e,c),WC{la5(Bool.and(c,U32.is_zero(um_get(lae(f,1),i))),h,r,o,
+              lbb(lae(f,0),i),e),j,k,a,b})))
+    case _ +m:
+      low_if(QJ,Bool.or(U32.is_eq(d,1),Bool.or(U32.is_eq(d,2),U32.is_eq(d,3))),
+        _ => WC{Bool.pick(QB,c,lbo(h,U32.is_eq(d,2),r,e),h),j,k,a,b},
+      _ => low_if(QJ,Bool.or(U32.is_eq(d,5),Bool.or(U32.is_eq(d,14),U32.is_eq(d,16))),
+        _ => WC{h,b5k_list_app(Pat,m,j),Con{r,k},Con{1,a},Con{0,b}},
+      _ => low_if(QJ,Bool.or(U32.is_eq(d,8),U32.is_eq(d,9)),_ => ld4(d,f,h,i,m,j,r,k,p,a,o,b,e,c),
+      _ => (+u = lbb(lae(f,0),i);
+        +x = b5k_list_len(Pat,m);
+        y = Bool.pick(U32,U32.is_eq(u,6),U32.shrn(p,1n),um_get(lae(f,7),i));
+        +v = lcg(la5(Bool.and(c,U32.is_zero(um_get(lae(f,1),i))),h,r,o,u,e),
+          Bool.and(c,Bool.or(lal(16n,m),lal(16n,j))),r);
+        +g = lbh(U32.to_nat(x),v,Nil{});
+        +n = laz(g);
+        WC{lad(g,ITake{n,lm(v)}),b5k_list_app(Pat,m,j),b5k_list_app(U32,n,k),b5k_list_app(U32,lbd(U32.to_nat(x),y,0),a),
+            b5k_list_app(U32,lbd(U32.to_nat(x),0,0),b)}))))
+def lf3(g: QB,r: U32,h: List<&2,Pat>,i: List<&2,U32>,e: U32,f: U32,a: List<&2,U32>,b: List<&2,U32>) -> QJ:
+  +c = laa(g,False{})
+  +d = laa(c,False{})
+  WC{lad(d,ITake{[lm(c),lm(d)],r}),h,Con{lm(c),Con{lm(d),i}},Con{e,Con{f,a}},Con{0,Con{0,b}}}
+def lgi(+t: QD,+l: QB,w: Pat,+m: List<&2,Pat>,+r: U32,n: List<&2,U32>,+i: U32,
+  e: List<&2,U32>,q: U32,f: List<&2,U32>,o: Expr,g: U32,+d: Bool) -> QJ:
+  match w:
     case PWild{}:
-      +st0 = st
-      PSNext{Bool.pick(CfgSt, Bool.or(has_fail, U32.is_eq(sc0, 1)), st0, cfg_emit(st0, ISink{r})), pt, rt, st_tail,
-        tr_tail}
-    case PVar{+sym, _}:
-      +uses = count_uses_go(U32.to_nat(2048), sym, UIExpr{body})
-      +st1 = low_opt_rc(Bool.or(U32.is_eq(sc0, 1), Bool.and(has_fail, U32.is_zero(uses))), st, r, uses)
-      PSNext{cfg_set_vm_nvm(st1, um_set(cfg_map(st1, False{}), sym, U32.add(r, 1)),
-        um_set(cfg_map(st1, True{}), sym, sc0)), pt, rt, st_tail, tr_tail}
-    case PNum{v}: PSNext{low_opt_test_eq(has_fail, st, r, v, fail_blk), pt, rt, st_tail, tr_tail}
-    case PChr{c}: PSNext{low_opt_test_eq(has_fail, st, r, c, fail_blk), pt, rt, st_tail, tr_tail}
-    case PPair{+a, +b}:
-      +st0 = low_maybe_keep(st, Bool.and(has_fail, Bool.or(pat_is_refut(16n, [a, b]), pat_is_refut(16n, pt))), r)
-      low_take2(st0, cfg_res(st0), Con{a, Con{b, pt}}, rt, Bool.to_u32(U32.is_ne(U32.and(sc0, 2), 0)),
-        Bool.to_u32(U32.is_ne(U32.and(sc0, 4), 0)), st_tail, tr_tail)
-    case PList{Nil{}}: PSNext{low_opt_test_tag(has_fail, st, r, tr0, 4, fail_blk), pt, rt, st_tail, tr_tail}
-    case PList{Con{h, tl}}:
-      +stK = low_maybe_keep(low_opt_test_tag(has_fail, st, r, tr0, 5, fail_blk), has_fail, r)
-      low_take2(stK, cfg_res(stK), Con{h, Con{PList{tl}, pt}}, rt, 0, 0, st_tail, tr_tail)
-    case PCtr{+sym, +fs}:
-      low_pat_ctr_step(um_get(env_map(env, 6), sym), env, st, sym, fs, pt, r, rt, sc0, st_tail, tr0, tr_tail, body,
-        fail_blk, has_fail)
-def cfg_emit_sink_list(rs: List<&2, U32>, st: CfgSt) -> CfgSt:
-  match rs:
-    case Nil{}: st
-    case Con{r, t}: cfg_emit_sink_list(t, cfg_emit(st, ISink{r}))
-def low_push_sink(cond: Bool, r: U32, sinks: List<&2, U32>) -> List<&2, U32>:
-  match cond:
-    case True{}: Con{r, sinks}
-    case False{}: sinks
-def low_pat_did_keep(+env: LowEnv, +has_fail: Bool, p0: Pat, +pt: List<&2, Pat>) -> Bool:
-  match has_fail p0:
+      +k = l
+      WC{Bool.pick(QB,Bool.or(d,U32.is_eq(i,1)),k,lad(k,ISink{r})),m,n,e,f}
+    case PVar{+j,_}:
+      +p = lac(U32.to_nat(2048),j,WB{o})
+      +s = lcu(Bool.or(U32.is_eq(i,1),Bool.and(d,U32.is_zero(p))),l,r,p)
+      WC{lak(s,um_set(laf(s,False{}),j,U32.add(r,1)),um_set(laf(s,True{}),j,i)),m,n,e,f}
+    case PNum{v}: WC{Bool.pick(QB,d,lav(l,B5K_CMP_EQ(),r,v,g),l),m,n,e,f}
+    case PChr{c}: WC{Bool.pick(QB,d,lav(l,B5K_CMP_EQ(),r,c,g),l),m,n,e,f}
+    case PPair{+a,+b}:
+      +k = lcg(l,Bool.and(d,Bool.or(lal(16n,[a,b]),lal(16n,m))),r)
+      lf3(k,lm(k),Con{a,Con{b,m}},n,Bool.to_u32(U32.is_ne(U32.and(i,2),0)),Bool.to_u32(U32.is_ne(U32.and(i,4),0)),e,f)
+    case PList{Nil{}}: WC{la5(d,l,r,q,4,g),m,n,e,f}
+    case PList{Con{h,x}}:
+      +u = lcg(la5(d,l,r,q,5,g),d,r)
+      lf3(u,lm(u),Con{h,Con{PList{x},m}},n,0,0,e,f)
+    case PCtr{+j,+y}:
+      lfo(um_get(lae(t,6),j),t,l,j,y,m,r,n,i,e,q,f,o,g,d)
+def lc9(b: List<&2,U32>,a: QB) -> QB:
+  match b:
+    case Nil{}: a
+    case Con{r,t}: lc9(t,lad(a,ISink{r}))
+def ldb(b: Bool,r: U32,a: List<&2,U32>) -> List<&2,U32>:
+  match b:
+    case True{}: Con{r,a}
+    case False{}: a
+def lfq(+g: QD,+c: Bool,l: Pat,+h: List<&2,Pat>) -> Bool:
+  match c l:
     case False{} _: False{}
-    case True{} PPair{a, b}: Bool.or(pat_is_refut(16n, [a, b]), pat_is_refut(16n, pt))
-    case True{} PList{Con{_, _}}: True{}
-    case True{} PCtr{sym, +fs}:
-      +k = um_get(env_map(env, 6), sym)
-      +is_arr = Bool.or(U32.is_eq(k, 8), U32.is_eq(k, 9))
-      +is_sp = Bool.or(Bool.and(U32.is_ge(k, 1), U32.is_le(k, 5)),
-        Bool.or(U32.is_eq(k, 14), Bool.or(U32.is_eq(k, 16), Bool.or(U32.is_eq(k, 19), U32.is_eq(k, 20)))))
-      +refut = Bool.or(pat_is_refut(16n, fs), pat_is_refut(16n, pt))
-      Bool.pick(Bool, is_arr,
-        Bool.and(Bool.not(low_pat_arr_defer(env_map(env, 6), True{}, pt)), refut),
-        Bool.and(Bool.not(is_sp), Bool.and(U32.is_gt(b5k_list_len(Pat, fs), 0), refut)))
+    case True{} PPair{a,b}: Bool.or(lal(16n,[a,b]),lal(16n,h))
+    case True{} PList{Con{_,_}}: True{}
+    case True{} PCtr{i,+j}:
+      +k = um_get(lae(g,6),i)
+      +e = Bool.or(U32.is_eq(k,8),U32.is_eq(k,9))
+      +f = Bool.or(Bool.and(U32.is_ge(k,1),U32.is_le(k,5)),
+        Bool.or(U32.is_eq(k,14),Bool.or(U32.is_eq(k,16),Bool.or(U32.is_eq(k,19),U32.is_eq(k,20)))))
+      +d = Bool.or(lal(16n,j),lal(16n,h))
+      Bool.pick(Bool,e,Bool.and(Bool.not(ldk(lae(g,6),True{},h)),d),
+        Bool.and(Bool.not(f),Bool.and(U32.is_gt(b5k_list_len(Pat,j),0),d)))
     case True{} _: False{}
-def low_take_heap_sinks(n: Nat, rs: List<&2, U32>, scs: List<&2, U32>) -> List<&2, IrOp>:
-  match n rs scs:
+def lb5(n: Nat,d: List<&2,U32>,a: List<&2,U32>) -> List<&2,IrOp>:
+  match n d a:
     case 0n _ _: Nil{}
-    case 1n+p Con{r, rt} Con{1, st}: low_take_heap_sinks(p, rt, st)
-    case 1n+p Con{r, rt} Con{_, st}: Con{ISink{r}, low_take_heap_sinks(p, rt, st)}
+    case 1n+p Con{r,b} Con{1,c}: lb5(p,b,c)
+    case 1n+p Con{r,b} Con{_,c}: Con{ISink{r},lb5(p,b,c)}
     case _ _ _: Nil{}
-type FailWrap is Data:
-  FWrap{step: PatStep, fb: U32, cblks: List<&2, IrBlock>}
-def low_wrap_fail_ops(ops: List<&2, IrOp>, st: CfgSt, ps: List<&2, Pat>, regs: List<&2, U32>, scs: List<&2, U32>,
-  trs: List<&2, U32>, +fail_blk: U32, cblks: List<&2, IrBlock>) -> FailWrap:
-  match ops:
-    case Nil{}: FWrap{PSNext{st, ps, regs, scs, trs}, fail_blk, cblks}
-    case Con{h, t}:
-      +st1 = cfg_alloc(st, True{})
-      +nb = cfg_res(st1)
-      FWrap{PSNext{st1, ps, regs, scs, trs}, nb, Con{IrBlock{nb, Con{h, t}, TJmp{fail_blk}}, cblks}}
-def low_wrap_fail(did_keep: Bool, step: PatStep, n_old: U32, fail_blk: U32, cblks: List<&2, IrBlock>) -> FailWrap:
-  match did_keep step:
-    case False{} s: FWrap{s, fail_blk, cblks}
-    case True{} PSNext{st, ps, +regs, +scs, trs}:
-      +n_new = U32.sub(b5k_u32_list_len(regs), n_old)
-      ops = low_take_heap_sinks(U32.to_nat(n_new), regs, scs)
-      low_wrap_fail_ops(ops, st, ps, regs, scs, trs, fail_blk, cblks)
-def low_match_pats_go(fuel: Nat, +env: LowEnv, fw: FailWrap, sinks: List<&2, U32>, +body: Expr,
-  +has_fail: Bool) -> CfgSt:
-  match fuel fw:
-    case 1n+p FWrap{PSNext{st, Con{PWild{}, pt}, Con{+r, rt}, Con{+sc0, st_tail}, Con{_, tr_tail}}, fb, cblks}:
-      +is_sc = U32.is_eq(sc0, 1)
-      st1 = low_opt_rc(Bool.or(has_fail, is_sc), st, r, 0)
-      sinks1 = low_push_sink(Bool.and(has_fail, Bool.not(is_sc)), r, sinks)
-      low_match_pats_go(p, env, FWrap{PSNext{st1, pt, rt, st_tail, tr_tail}, fb, cblks}, sinks1, body, has_fail)
-    case 1n+p FWrap{PSNext{st, Con{PVar{+sym, _}, pt}, Con{+r, rt}, Con{+sc0, st_tail}, Con{_, tr_tail}}, fb, cblks}:
-      +uses = count_uses_go(U32.to_nat(2048), sym, UIExpr{body})
-      +is_sc = U32.is_eq(sc0, 1)
-      +defer = Bool.and(has_fail, Bool.and(U32.is_zero(uses), Bool.not(is_sc)))
-      +st1 = low_opt_rc(Bool.or(is_sc, defer), st, r, uses)
-      st2 = cfg_set_vm_nvm(st1, um_set(cfg_map(st1, False{}), sym, U32.add(r, 1)),
-        um_set(cfg_map(st1, True{}), sym, sc0))
-      sinks1 = low_push_sink(defer, r, sinks)
-      low_match_pats_go(p, env, FWrap{PSNext{st2, pt, rt, st_tail, tr_tail}, fb, cblks}, sinks1, body, has_fail)
-    case 1n+p FWrap{PSNext{st, Con{+p0, +pt}, Con{+r, +rt}, Con{sc0, st_tail}, Con{tr0, tr_tail}}, +fb, cblks}:
-      +dk = low_pat_did_keep(env, has_fail, p0, pt)
-      sinks1 = low_push_sink(dk, r, sinks)
-      step1 = low_pat_one(env, st, p0, pt, r, rt, sc0, st_tail, tr0, tr_tail, body, fb, has_fail)
-      fw2 = low_wrap_fail(dk, step1, b5k_u32_list_len(rt), fb, cblks)
-      low_match_pats_go(p, env, fw2, sinks1, body, has_fail)
-    case _ FWrap{PSNext{st, _, _, _, _}, _, cblks}: cfg_flush_cblks(cblks, cfg_emit_sink_list(sinks, st))
-def low_match_pats_sct(fuel: Nat, env: LowEnv, st: CfgSt, ps: List<&2, Pat>, regs: List<&2, U32>, scs: List<&2, U32>,
-  trs: List<&2, U32>, body: Expr, fail_blk: U32, has_fail: Bool) -> CfgSt:
-  low_match_pats_go(fuel, env, FWrap{PSNext{st, ps, regs, scs, trs}, fail_blk, Nil{}}, Nil{}, body, has_fail)
-def low_match_pats_sc(fuel: Nat, env: LowEnv, st: CfgSt, ps: List<&2, Pat>, +regs: List<&2, U32>, scs: List<&2, U32>,
-  body: Expr, fail_blk: U32, has_fail: Bool) -> CfgSt:
-  low_match_pats_go(fuel, env,
-    FWrap{PSNext{st, ps, regs, scs, low_mask_scs(U32.to_nat(b5k_u32_list_len(regs)), 0, 0)}, fail_blk, Nil{}}, Nil{},
-    body, has_fail)
-def low_apply_chain(vargs: List<&2, U32>, st: CfgSt, vfn: U32) -> CfgSt:
-  match vargs:
-    case Nil{}: cfg_set_res(st, vfn)
-    case Con{va, t}:
-      +st1 = cfg_alloc(st, False{})
-      +dst = cfg_res(st1)
-      low_apply_chain(t, cfg_emit(st1, ICallDirect{dst, 0, [vfn, va]}), dst)
-def low_list_chain(vargs: List<&2, U32>, st: CfgSt) -> CfgSt:
-  match vargs:
-    case Nil{}: low_emit_ctor(st, 4, Nil{})
-    case Con{h, t}: (+st1 = low_list_chain(t, st); low_emit_ctor(st1, 5, [h, cfg_res(st1)]))
-def low_str_chain(s: String, st: CfgSt) -> CfgSt:
+type Q1 is Data:
+  WN{step: QJ,fb: U32,cblks: List<&2,IrBlock>}
+def lfg(g: List<&2,IrOp>,i: QB,j: List<&2,Pat>,c: List<&2,U32>,d: List<&2,U32>,
+  e: List<&2,U32>,+a: U32,b: List<&2,IrBlock>) -> Q1:
+  match g:
+    case Nil{}: WN{WC{i,j,c,d,e},a,b}
+    case Con{h,t}:
+      +f = laa(i,True{})
+      +k = lm(f)
+      WN{WC{f,j,c,d,e},k,Con{IrBlock{k,Con{h,t},TJmp{a}},b}}
+def lf9(b: Bool,g: QJ,e: U32,a: U32,c: List<&2,IrBlock>) -> Q1:
+  match b g:
+    case False{} s: WN{s,a,c}
+    case True{} WC{k,l,+d,+h,i}:
+      +f = U32.sub(b5k_u32_list_len(d),e)
+      j = lb5(U32.to_nat(f),d,h)
+      lfg(j,k,l,d,h,i,a,c)
+def la1(v: Nat,+j: QD,fw: Q1,g: List<&2,U32>,+h: Expr,+a: Bool) -> QB:
+  match v fw:
+    case 1n+p WN{WC{n,Con{PWild{},s},Con{+r,t},Con{+i,b},Con{_,c}},u,d}:
+      +f = U32.is_eq(i,1)
+      k = lcu(Bool.or(a,f),n,r,0)
+      e = ldb(Bool.and(a,Bool.not(f)),r,g)
+      la1(p,j,WN{WC{k,s,t,b,c},u,d},e,h,a)
+    case 1n+p WN{WC{n,Con{PVar{+o,_},s},Con{+r,t},Con{+i,b},Con{_,c}},u,d}:
+      +m = lac(U32.to_nat(2048),o,WB{h})
+      +f = U32.is_eq(i,1)
+      +l = Bool.and(a,Bool.and(U32.is_zero(m),Bool.not(f)))
+      +k = lcu(Bool.or(f,l),n,r,m)
+      w = lak(k,um_set(laf(k,False{}),o,U32.add(r,1)),um_set(laf(k,True{}),o,i))
+      e = ldb(l,r,g)
+      la1(p,j,WN{WC{w,s,t,b,c},u,d},e,h,a)
+    case 1n+p WN{WC{n,Con{+z,+s},Con{+r,+t},Con{i,b},Con{x,c}},+u,d}:
+      +dk = lfq(j,a,z,s)
+      e = ldb(dk,r,g)
+      q = lgi(j,n,z,s,r,t,i,b,x,c,h,u,a)
+      y = lf9(dk,q,b5k_u32_list_len(t),u,d)
+      la1(p,j,y,e,h,a)
+    case _ WN{WC{n,_,_,_,_},_,d}: lfu(d,lc9(g,n))
+def lbu(d: Nat,f: QD,h: QB,i: List<&2,Pat>,+c: List<&2,U32>,g: List<&2,U32>,e: Expr,a: U32,b: Bool) -> QB:
+  la1(d,f,WN{WC{h,i,c,g,lbd(U32.to_nat(b5k_u32_list_len(c)),0,0)},a,Nil{}},Nil{},e,b)
+def lb8(a: List<&2,U32>,e: QB,b: U32) -> QB:
+  match a:
+    case Nil{}: lay(e,b)
+    case Con{f,t}:
+      +c = laa(e,False{})
+      +d = lm(c)
+      lb8(t,lad(c,ICallDirect{d,0,[b,f]}),d)
+def lec(a: List<&2,U32>,c: QB) -> QB:
+  match a:
+    case Nil{}: lar(c,4,Nil{})
+    case Con{h,t}: (+b = lec(t,c);lar(b,5,[h,lm(b)]))
+def lde(s: String,d: QB) -> QB:
   match s:
-    case SNil{}: low_emit_ctor(st, 0, Nil{})
-    case SCon{c, t}:
-      +st1 = low_str_chain(t, st)
-      +st2 = low_emit_const(st1, Char.to_u32(c))
-      low_emit_ctor(st2, 1, [cfg_res(st2), cfg_res(st1)])
-def low_stat_str_go(s: String, +idx: U32, rev: List<&2, U32>) -> U32 & List<&2, U32>:
+    case SNil{}: lar(d,0,Nil{})
+    case SCon{c,t}:
+      +a = lde(t,d)
+      +b = lai(a,Char.to_u32(c))
+      lar(b,1,[lm(b),lm(a)])
+def ld5(s: String,+a: U32,b: List<&2,U32>) -> U32 & List<&2,U32>:
   match s:
-    case SNil{}: (idx, rev)
-    case SCon{c, SNil{}}: (U32.add(idx, 2), Con{2147483648, Con{Char.to_u32(c), rev}})
-    case SCon{c, SCon{c2, t2}}:
-      +nxt = U32.add(idx, 2)
-      low_stat_str_go(SCon{c2, t2}, nxt, Con{U32.add(2147483649, nxt), Con{Char.to_u32(c), rev}})
-def low_un_pair(-A: Data, -B: Data, -R: Type, p: A & B, k: A -> B -> R) -> R:
-  (a, b) = p; k(a, b)
-def low_str_lit_go(is_z: Bool, is_lt: Bool, +s0: String, st: CfgSt, nf: U32, nc: U32, cr: List<&2, IrCtor>, fr: List<&2,
-  IrFn>, er: List<&2, CloEntry>, +ns: U32, sr: List<&2, U32>, sm1: RaVec<List<&2, StrEnt>>, hit: U32) -> CfgSt:
-  match is_z is_lt:
-    case True{} True{}:
-      low_un_pair(U32, List<&2, U32>, CfgSt,
-        low_stat_str_go(s0, U32.add(ns, 1), Con{U32.add(2147483649, U32.add(ns, 1)), sr}),
-        ns2 => sr2 => low_emit_u32(cfg_set_bank(st,
-        CloBank{nf, nc, cr, fr, er, ns2, sr2, strmap_set(sm1, s0, U32.add(ns, 1))}), True{}, ns))
-    case True{} False{}: low_str_chain(s0, cfg_set_bank(st, CloBank{nf, nc, cr, fr, er, ns, sr, sm1}))
-    case False{} _: low_emit_u32(cfg_set_bank(st, CloBank{nf, nc, cr, fr, er, ns, sr, sm1}), True{}, U32.sub(hit, 1))
-def low_str_lit_bk(bk: CloBank, +s0: String, st: CfgSt) -> CfgSt:
-  CloBank{nf, nc, cr, fr, er, +ns, sr, +sm} = bk; +h = strmap_get(sm, s0)
-  low_str_lit_go(U32.is_zero(h), U32.is_lt(ns, 524288), s0, st, nf, nc, cr, fr, er, ns, sr, sm, h)
-def low_str_has_hi(s: String) -> Bool:
+    case SNil{}: (a,b)
+    case SCon{c,SNil{}}: (U32.add(a,2),Con{2147483648,Con{Char.to_u32(c),b}})
+    case SCon{c,SCon{e,f}}:
+      +d = U32.add(a,2)
+      ld5(SCon{e,f},d,Con{U32.add(2147483649,d),Con{Char.to_u32(c),b}})
+def ld8(-A: Data,-B: Data,-R: Type,p: A & B,k: A -> B -> R) -> R:
+  (a,b) = p;k(a,b)
+def lek(s: String) -> Bool:
   match s:
     case SNil{}: False{}
-    case SCon{c, t}: Bool.or(U32.is_ge(Char.to_u32(c), 2147483648), low_str_has_hi(t))
-def low_str_lit(s: String, +st: CfgSt) -> CfgSt:
+    case SCon{c,t}: Bool.or(U32.is_ge(Char.to_u32(c),2147483648),lek(t))
+def lgn(a: QB) -> U32:
+  QB{_,_,_,_,_,_,_,_,_,_,_,_,QI{_,b,_,_,_,_,_,_}} = a;b
+def lgg(s: String,+b: QB) -> QB:
   match s:
-    case SNil{}: low_emit_ctor(st, 0, Nil{})
-    case SCon{+c, +t}:
-      low_if(CfgSt, low_str_has_hi(SCon{c, t}), _ => low_str_chain(SCon{c, t}, st),
-        _ => low_str_lit_bk(cfg_bank(st), SCon{c, t}, st))
-def low_filter_erased(es: List<&2, Expr>, +emask: U32, +idx: U32) -> List<&2, Expr>:
-  match es:
+    case SNil{}: lar(b,0,Nil{})
+    case SCon{+c,+t}:
+      QB{_,_,_,_,_,_,_,_,_,_,_,_,QI{+f,+g,+i,+j,+k,+a,+l,+e}} = b
+      +d: String = SCon{c,t}
+      low_if(QB,lek(d),_ => lde(d,b),_ => (+h = strmap_get(e,d);
+          low_if(QB,U32.is_zero(h),_ => low_if(QB,U32.is_lt(a,524288),_ => ld8(U32,List<&2,U32>,QB,
+                ld5(d,U32.add(a,1),Con{U32.add(2147483649,U32.add(a,1)),l}),m => n => ldv(lc3(b,
+                  QI{f,g,i,j,k,m,n,strmap_set(e,d,U32.add(a,1))}),True{},a)),_ => lde(d,lc3(b,QI{f,g,i,j,k,a,l,e}))),
+            _ => ldv(lc3(b,QI{f,g,i,j,k,a,l,e}),True{},U32.sub(h,1)))))
+def ldm(d: List<&2,Expr>,+a: U32,+c: U32) -> List<&2,Expr>:
+  match d:
     case Nil{}: Nil{}
-    case Con{h, t}:
-      +rest = low_filter_erased(t, emask, U32.add(idx, 1))
-      Bool.pick(List<&2, Expr>,
-        Bool.and(U32.is_lt(idx, 32), U32.is_ne(U32.and(U32.shrn(emask, U32.to_nat(idx)), 1), 0)), rest, Con{h, rest})
-def low_app_direct(+st: CfgSt, +fid: U32, +vargs: List<&2, U32>, +is_tail: Bool) -> CfgSt:
-  CfgSt{cfid, _, _, _, _, _, _, _, _, _, _, _, _} = st
-  +st1 = cfg_alloc(st, False{})
-  +st_call = cfg_emit(st1, ICallDirect{cfg_res(st1), fid, vargs})
-  Bool.pick(CfgSt, Bool.and(is_tail, U32.is_eq(fid, cfid)), cfg_set_res(cfg_seal(st, TTailCall{fid, vargs}), 0),
-    Bool.pick(CfgSt, Bool.and(is_tail, U32.is_le(b5k_u32_list_len(vargs), 5)),
-    cfg_set_res(cfg_seal(st_call, TRet{cfg_res(st1)}), 0), st_call))
-def low_emit_add_or_cat(+env: LowEnv, st: CfgSt, +va: U32, +vb: U32) -> CfgSt:
-  LowEnv{_, _, _, _, _, _, fns, _, _, _, _, _, _, _, _, str_app, _, _} = env
-  +st1 = low_emit_ctor(st, 0, Nil{})
-  +st2 = cfg_alloc(st1, False{})
-  +st3 = cfg_alloc(cfg_emit(st2, ICmp{cfg_res(st2), B5K_CMP_EQ(), va, cfg_res(st1)}), True{})
-  +st4 = cfg_alloc(st3, True{})
-  +st5 = cfg_alloc(st4, True{})
-  +st6 = cfg_alloc(st5, True{})
-  +st7 = cfg_alloc(st6, True{})
-  +st8 = cfg_alloc(st7, False{})
-  +s2 = cfg_alloc(cfg_start(cfg_seal(cfg_emit(cfg_start(cfg_seal(st8, TBr{cfg_res(st2), cfg_res(st3), cfg_res(st4)}),
-    cfg_res(st3)), ICopy{cfg_res(st8), vb}), TJmp{cfg_res(st7)}), cfg_res(st4)), False{})
-  +s3 = low_emit_const(cfg_emit(s2, ITag{cfg_res(s2), va}), 1)
-  +s4 = cfg_alloc(s3, False{})
-  +s6 = cfg_alloc(cfg_start(cfg_seal(cfg_emit(s4, ICmp{cfg_res(s4), B5K_CMP_EQ(), cfg_res(s2), cfg_res(s3)}),
-    TBr{cfg_res(s4), cfg_res(st5), cfg_res(st6)}), cfg_res(st5)), False{})
-  +s8 = cfg_alloc(cfg_start(cfg_seal(cfg_emit(cfg_emit(s6, ICallDirect{cfg_res(s6), um_get0(fns, str_app), [va, vb]}),
-    ICopy{cfg_res(st8), cfg_res(s6)}), TJmp{cfg_res(st7)}), cfg_res(st6)), False{})
-  cfg_set_res(cfg_start(cfg_seal(cfg_emit(cfg_emit(s8, IBin{cfg_res(s8), B5K_OP_ADD(), va, vb}),
-    ICopy{cfg_res(st8), cfg_res(s8)}), TJmp{cfg_res(st7)}), cfg_res(st7)), cfg_res(st8))
-def low_is_scalar_pick(+env: LowEnv, s: U32, args: List<&2, Expr>) -> Bool:
-  match args:
-    case Con{ty, _}:
-      Bool.and(b5k_str_eq(symtab_name(env_syms(env), s), "Bool.pick"), low_is_scalar_type(env_map(env, 6), ty))
-    case _: False{}
-def low_is_num_expr(fuel: Nat, +env: LowEnv, +vm: U32Map, +nvm: U32Map, e: Expr) -> Bool:
-  match fuel e:
+    case Con{h,t}:
+      +b = ldm(t,a,U32.add(c,1))
+      Bool.pick(List<&2,Expr>,Bool.and(U32.is_lt(c,32),U32.is_ne(U32.and(U32.shrn(a,U32.to_nat(c)),1),0)),b,Con{h,b})
+def lei(+g: QB,+d: U32,+c: List<&2,U32>,+a: Bool) -> QB:
+  QB{f,_,_,_,_,_,_,_,_,_,_,_,_} = g
+  +e = laa(g,False{})
+  +b = lad(e,ICallDirect{lm(e),d,c})
+  Bool.pick(QB,Bool.and(a,U32.is_eq(d,f)),lay(lap(g,TTailCall{d,c}),0),
+    Bool.pick(QB,Bool.and(a,U32.is_le(b5k_u32_list_len(c),5)),lay(lap(b,TRet{lm(e)}),0),b))
+def le2(+k: QD,s: QB,+j: U32,+l: U32) -> QB:
+  QD{_,_,_,_,_,_,m,_,_,_,_,_,_,_,_,a,_,_} = k
+  +i = lar(s,0,Nil{})
+  +d = laa(i,False{})
+  +e = laa(lad(d,ICmp{lm(d),B5K_CMP_EQ(),j,lm(i)}),True{})
+  +f = laa(e,True{})
+  +g = laa(f,True{})
+  +h = laa(g,True{})
+  +b = laa(h,True{})
+  +c = laa(b,False{})
+  +n = laa(lan(lap(lad(lan(lap(c,TBr{lm(d),lm(e),lm(f)}),lm(e)),ICopy{lm(c),l}),TJmp{lm(b)}),lm(f)),False{})
+  +r = lai(lad(n,ITag{lm(n),j}),1)
+  +o = laa(r,False{})
+  +p = laa(lan(lap(lad(o,ICmp{lm(o),B5K_CMP_EQ(),lm(n),lm(r)}),TBr{lm(o),lm(g),lm(h)}),lm(g)),False{})
+  +q = laa(lan(lap(lad(lad(p,ICallDirect{lm(p),lbb(m,a),[j,l]}),ICopy{lm(c),lm(p)}),TJmp{lm(b)}),lm(h)),False{})
+  lay(lan(lap(lad(lad(q,IBin{lm(q),B5K_OP_ADD(),j,l}),ICopy{lm(c),lm(q)}),TJmp{lm(b)}),lm(b)),lm(c))
+def lau(m: Nat,+c: QD,+i: U32Map,+d: U32Map,e: Expr) -> Bool:
+  match m e:
     case 0n _: False{}
     case 1n+_ ENum{_}: True{}
     case 1n+_ EFlt{_}: True{}
     case 1n+_ EChr{_}: True{}
-    case 1n+_ EVar{s}: U32.is_eq(um_get(nvm, s), 1)
-    case 1n+p EUnOp{op, a}: Bool.or(U32.is_zero(op), low_is_num_expr(p, env, vm, nvm, a))
-    case 1n++p EOp{+op, a, b}:
-      Bool.or(U32.is_ne(op, 0), Bool.or(low_is_num_expr(p, env, vm, nvm, a), low_is_num_expr(p, env, vm, nvm, b)))
-    case 1n+p EAnn{v, typ}: Bool.or(low_is_scalar_type(env_map(env, 6), typ), low_is_num_expr(p, env, vm, nvm, v))
-    case 1n+_ ECtr{sym, _}:
-      +k = low_special_ctor_kind(env_map(env, 6), sym)
-      Bool.and(U32.is_ge(k, 1), U32.is_le(k, 5))
-    case 1n+_ EApp{f, args}:
-      +s1 = chk_expr_sym1(f)
-      +s = U32.sub(s1, 1)
-      +ic = um_get(env_map(env, 5), s)
-      is_ni = Bool.or(Bool.and(U32.is_ge(ic, 1), U32.is_le(ic, 30)),
-        Bool.or(Bool.and(U32.is_ge(ic, 40), U32.is_le(ic, 53)),
-        Bool.or(U32.is_eq(ic, 67),
-        Bool.or(Bool.and(U32.is_ge(ic, 137), U32.is_le(ic, 158)),
-        Bool.or(U32.is_eq(ic, 186), Bool.or(Bool.and(U32.is_ge(ic, 162), U32.is_le(ic, 165)), U32.is_eq(ic, 167)))))))
-      Bool.and(U32.is_ne(s1, 0),
-        Bool.and(U32.is_zero(um_get(vm, s)), Bool.or(is_ni, low_is_scalar_pick(env, s, args))))
-    case 1n++p EIf{_, t, f}: Bool.and(low_is_num_expr(p, env, vm, nvm, t), low_is_num_expr(p, env, vm, nvm, f))
+    case 1n+_ EVar{s}: U32.is_eq(um_get(d,s),1)
+    case 1n+p EUnOp{n,a}: Bool.or(U32.is_zero(n),lau(p,c,i,d,a))
+    case 1n++p EOp{+n,a,b}:
+      Bool.or(U32.is_ne(n,0),Bool.or(lau(p,c,i,d,a),lau(p,c,i,d,b)))
+    case 1n+p EAnn{v,o}: Bool.or(lax(lae(c,6),o),lau(p,c,i,d,v))
+    case 1n+_ ECtr{q,_}:
+      +k = la0(lae(c,6),q)
+      Bool.and(U32.is_ge(k,1),U32.is_le(k,5))
+    case 1n+_ EApp{f,+h}:
+      +r = chk_expr_sym1(f);+s = U32.sub(r,1);+g = um_get(lae(c,5),s)
+      j = Bool.or(Bool.and(U32.is_ge(g,1),U32.is_le(g,30)),Bool.or(Bool.and(U32.is_ge(g,40),U32.is_le(g,53)),
+        Bool.or(U32.is_eq(g,67),Bool.or(Bool.and(U32.is_ge(g,137),U32.is_le(g,158)),
+        Bool.or(U32.is_eq(g,186),Bool.or(Bool.and(U32.is_ge(g,162),U32.is_le(g,165)),U32.is_eq(g,167)))))))
+      l = Bool.and(Bool.not(p_is_nil(Expr,h)),Bool.and(b5k_str_eq(symtab_name(lbm(c),s),"Bool.pick"),
+          lax(lae(c,6),chk_hd(Expr,h,EUnit{}))))
+      Bool.and(U32.is_ne(r,0),Bool.and(U32.is_zero(um_get(i,s)),Bool.or(j,l)))
+    case 1n++p EIf{_,t,f}: Bool.and(lau(p,c,i,d,t),lau(p,c,i,d,f))
     case 1n+_ _: False{}
-def low_is_nat_expr(fuel: Nat, +env: LowEnv, e: Expr) -> Bool:
-  match fuel e:
+def lbr(d: Nat,+c: QD,e: Expr) -> Bool:
+  match d e:
     case 0n _: False{}
-    case 1n+_ ECtr{sym, _}: (+k = um_get(env_map(env, 6), sym); Bool.or(U32.is_eq(k, 3), U32.is_eq(k, 4)))
-    case 1n+_ EApp{f, _}:
-      +s1 = chk_expr_sym1(f)
-      low_if(Bool, U32.is_zero(s1), _ => False{},
-        _ => (+nm = symtab_name(env_syms(env), U32.sub(s1, 1));
-        Bool.or(b5k_str_eq(nm, "U32.to_nat"), String.starts_with(nm, "Nat."))))
-    case 1n++p EOp{0, a, b}: Bool.or(low_is_nat_expr(p, env, a), low_is_nat_expr(p, env, b))
-    case 1n+p EAnn{v, typ}:
-      +s1 = chk_expr_sym1(typ)
-      Bool.or(Bool.and(U32.is_ne(s1, 0), U32.is_eq(um_get(env_map(env, 6), U32.sub(s1, 1)), 15)),
-        low_is_nat_expr(p, env, v))
+    case 1n+_ ECtr{h,_}: (+k = um_get(lae(c,6),h);Bool.or(U32.is_eq(k,3),U32.is_eq(k,4)))
+    case 1n+_ EApp{f,_}:
+      +g = chk_expr_sym1(f)
+      low_if(Bool,U32.is_zero(g),_ => False{},_ => (+j = symtab_name(lbm(c),U32.sub(g,1));
+        Bool.or(b5k_str_eq(j,"U32.to_nat"),String.starts_with(j,"Nat."))))
+    case 1n++p EOp{0,a,b}: Bool.or(lbr(p,c,a),lbr(p,c,b))
+    case 1n+p EAnn{v,i}:
+      +g = chk_expr_sym1(i)
+      Bool.or(Bool.and(U32.is_ne(g,0),U32.is_eq(um_get(lae(c,6),U32.sub(g,1)),15)),lbr(p,c,v))
     case 1n+_ _: False{}
-def low_emit_op_go(is_add: Bool, is_zero: Bool, is_nat: Bool, env: LowEnv, +st: CfgSt, +op: U32, +va: U32,
-  +vb: U32) -> CfgSt:
-  match is_add is_zero is_nat:
-    case True{} True{} True{}: low_emit_arr_one(st, 162, [va, vb])
-    case True{} _ _: low_emit_bin_or_cmp(st, False{}, B5K_OP_ADD(), va, vb)
-    case False{} True{} _: low_emit_add_or_cat(env, st, va, vb)
+def lfx(c: Bool,b: Bool,d: Bool,i: QD,+e: QB,+f: U32,+g: U32,+h: U32) -> QB:
+  match c b d:
+    case True{} True{} True{}: lam(e,True{},162,[g,h])
+    case True{} _ _: laj(e,False{},B5K_OP_ADD(),g,h)
+    case False{} True{} _: le2(i,e,g,h)
     case False{} False{} _:
-      +is_cmp = Bool.and(U32.is_ge(op, 20), U32.is_le(op, 25))
-      Bool.pick(CfgSt, U32.is_eq(op, 162), low_emit_arr_one(st, 162, [va, vb]),
-        Bool.pick(CfgSt, U32.is_eq(op, 156), low_emit_arr_one(st, 156, [va, vb]),
-        low_emit_bin_or_cmp(st, is_cmp, Bool.pick(U32, is_cmp, U32.sub(op, 20), op), va, vb)))
-def low_lookup_fvs(fvs: List<&2, U32>, +vm: U32Map) -> List<&2, U32>:
-  opt_mapl(~U32, ~U32Map, ~U32, ~(m => s => um_get0(m, s)), vm, fvs)
-def low_expr_sc_code(+env: LowEnv, +vm: U32Map, +nvm: U32Map, e: Expr) -> U32:
+      +a = Bool.and(U32.is_ge(f,20),U32.is_le(f,25))
+      Bool.pick(QB,U32.is_eq(f,162),lam(e,True{},162,[g,h]),Bool.pick(QB,U32.is_eq(f,156),lam(e,True{},156,[g,h]),
+        laj(e,a,Bool.pick(U32,a,U32.sub(f,20),f),g,h)))
+def lb3(+c: QD,+d: U32Map,+b: U32Map,e: Expr) -> U32:
   match e:
-    case EVar{s}: um_get(nvm, s)
-    case other: Bool.to_u32(low_is_num_expr(16n, env, vm, nvm, other))
-def low_exprs_sc_codes(+env: LowEnv, +vm: U32Map, +nvm: U32Map, es: List<&2, Expr>) -> List<&2, U32>:
-  match es:
+    case EVar{s}: um_get(b,s)
+    case a: Bool.to_u32(lau(16n,c,d,b,a))
+def lca(+a: QD,+c: U32Map,+b: U32Map,d: List<&2,Expr>) -> List<&2,U32>:
+  match d:
     case Nil{}: Nil{}
-    case Con{h, t}: Con{low_expr_sc_code(env, vm, nvm, h), low_exprs_sc_codes(env, vm, nvm, t)}
-def low_bind_one(st: CfgSt, +sym: U32, +idx: U32, +sc: U32, body: Expr) -> CfgSt:
-  +st1 = low_opt_rc(U32.is_eq(sc, 1), st, idx, count_uses_go(U32.to_nat(2048), sym, UIExpr{body}))
-  cfg_set_vm_nvm(st1, um_set(cfg_map(st1, False{}), sym, U32.add(idx, 1)), um_set(cfg_map(st1, True{}), sym, sc))
-def low_bind_lam_caps(+outer_nvm: U32Map, fvs: List<&2, U32>, st: CfgSt, +idx: U32, +body: Expr) -> CfgSt:
-  match fvs:
-    case Nil{}: st
-    case Con{+s, t}:
-      low_bind_lam_caps(outer_nvm, t, low_bind_one(st, s, idx, um_get(outer_nvm, s), body), U32.add(idx, 1), body)
-def low_bind_params(+syms: SymTab, +skind: U32Map, ps: List<&2, Param>, +st: CfgSt, +idx: U32, +body: Expr) -> CfgSt:
-  match ps:
-    case Nil{}: st
-    case Con{Param{+sym, +typ, +er, dup}, t}:
-      +is_er = low_param_is_erased(syms, body, Param{sym, typ, er, dup})
-      low_bind_params(syms, skind, t,
-        Bool.pick(CfgSt, is_er, st, low_bind_one(st, sym, idx, low_param_sc_code(syms, skind, typ), body)),
-        U32.add(idx, Bool.pick(U32, is_er, 0, 1)), body)
-def low_curry_lam(ps: List<&2, Param>, body: Expr) -> Expr:
-  match ps:
-    case Nil{}: body
-    case Con{p, rest}: ELam{[p], low_curry_lam(rest, body)}
-def low_desugar_do(+env: LowEnv, ss: List<&2, Stmt>) -> Expr:
-  LowEnv{_, _, _, _, _, _, _, _, _, _, _, _, _, io_bind, io_pure, _, +tmp, _} = env
-  match ss:
+    case Con{h,t}: Con{lb3(a,c,b,h),lca(a,c,b,t)}
+def ldn(+a: U32Map,f: List<&2,U32>,g: QB,+c: U32,+b: Expr) -> QB:
+  match f:
+    case Nil{}: g
+    case Con{+s,t}:
+      ldn(a,t,(+e = um_get(a,s);+d = lcu(U32.is_eq(e,1),g,c,lac(U32.to_nat(2048),s,WB{b}));lak(d,um_set(laf(d,
+        False{}),s,U32.add(c,1)),um_set(laf(d,True{}),s,e))),U32.add(c,1),b)
+def lcr(+a: SymTab,+b: U32Map,l: List<&2,Param>,+j: QB,+f: U32,+c: Expr) -> QB:
+  match l:
+    case Nil{}: j
+    case Con{Param{+e,+h,+m,k},t}:
+      +d = lbn(a,c,Param{e,h,m,k})
+      lcr(a,b,t,
+        Bool.pick(QB,d,j,(+i = lfh(a,b,h);+g = lcu(U32.is_eq(i,1),j,f,lac(U32.to_nat(2048),e,WB{c}));lak(g,
+          um_set(laf(g,False{}),e,U32.add(f,1)),um_set(laf(g,True{}),e,i)))),
+        U32.add(f,Bool.pick(U32,d,0,1)),c)
+def lev(c: List<&2,Param>,a: Expr) -> Expr:
+  match c:
+    case Nil{}: a
+    case Con{p,b}: ELam{[p],lev(b,a)}
+def lbk(+b: QD,g: List<&2,Stmt>) -> Expr:
+  QD{_,_,_,_,_,_,_,_,_,_,_,_,_,a,c,_,+d,_} = b
+  match g:
     case Nil{}: EUnit{}
-    case Con{StRet{v}, _}: EApp{EVar{io_pure}, [EUnit{}, v]}
-    case Con{StExpr{v}, Nil{}}: v
-    case Con{StExpr{v}, t}:
-      EApp{EVar{io_bind}, [EUnit{}, EUnit{}, v, ELam{[Param{tmp, None{}, False{}, False{}}], low_desugar_do(env, t)}]}
-    case Con{StLet{pat, v}, t}: ELet{pat, v, low_desugar_do(env, t)}
-    case Con{StBind{PVar{s, dup}, v}, t}:
-      EApp{EVar{io_bind}, [EUnit{}, EUnit{}, v, ELam{[Param{s, None{}, False{}, dup}], low_desugar_do(env, t)}]}
-    case Con{StBind{pat, v}, t}:
-      EApp{EVar{io_bind},
-        [EUnit{}, EUnit{}, v,
-        ELam{[Param{tmp, None{}, False{}, False{}}], ELet{pat, EVar{tmp}, low_desugar_do(env, t)}}]}
-def low_nth(-A: Data, idx: Nat, defv: A, xs: List<&2, A>) -> A: chk_nth(A, idx, xs, defv)
-def low_emit_ctor_k(+k: U32, +env: LowEnv, +st: CfgSt, +sym: U32, +vfs: List<&2, U32>) -> CfgSt:
-  match k vfs:
-    case 2 _: low_emit_const(st, 1)
-    case 4 Con{vx, _}: (+st1 = low_emit_const(st, 1); low_emit_arr_one(st1, 162, [vx, cfg_res(st1)]))
-    case 4 Nil{}: low_emit_const(st, 1)
-    case 13 _: low_emit_ctor(st, 6, vfs)
-    case 20 Con{vh, Con{vt, _}}:
-      +st1 = low_emit_const(st, 1)
-      +st2 = low_emit_bin_or_cmp(st1, False{}, B5K_OP_SHL(), vt, cfg_res(st1))
-      +st3 = low_emit_bin_or_cmp(st2, False{}, B5K_OP_AND(), vh, cfg_res(st1))
-      low_emit_bin_or_cmp(st3, False{}, B5K_OP_OR(), cfg_res(st2), cfg_res(st3))
-    case _ Con{+vx, _}:
-      Bool.pick(CfgSt, Bool.or(U32.is_eq(k, 5), Bool.or(U32.is_eq(k, 14), U32.is_eq(k, 16))), cfg_set_res(st, vx),
-        Bool.pick(CfgSt, Bool.or(U32.is_eq(k, 8), U32.is_eq(k, 9)), low_emit_arr_one(st, k, vfs),
-        Bool.pick(CfgSt,
-        Bool.or(U32.is_eq(k, 1), Bool.or(U32.is_eq(k, 3), Bool.or(U32.is_eq(k, 19), U32.is_eq(k, 20)))),
-        low_emit_const(st, 0), low_emit_ctor(st, um_get0(env_map(env, 0), sym), vfs))))
+    case Con{StRet{v},_}: EApp{EVar{c},[EUnit{},v]}
+    case Con{StExpr{v},Nil{}}: v
+    case Con{StExpr{v},t}:
+      EApp{EVar{a},[EUnit{},EUnit{},v,ELam{[Param{d,None{},False{},False{}}],lbk(b,t)}]}
+    case Con{StLet{e,v},t}: ELet{e,v,lbk(b,t)}
+    case Con{StBind{PVar{s,f},v},t}:
+      EApp{EVar{a},[EUnit{},EUnit{},v,ELam{[Param{s,None{},False{},f}],lbk(b,t)}]}
+    case Con{StBind{e,v},t}:
+      EApp{EVar{a},[EUnit{},EUnit{},v,ELam{[Param{d,None{},False{},False{}}],ELet{e,EVar{d},lbk(b,t)}}]}
+def low_nth(-A: Data,b: Nat,a: A,c: List<&2,A>) -> A: chk_nth(A,b,c,a)
+def lfr(+k: U32,+d: QD,+b: QB,+e: U32,+c: List<&2,U32>) -> QB:
+  match k c:
+    case 2 _: lai(b,1)
+    case 4 Con{h,_}: (+a = lai(b,1);lam(a,True{},162,[h,lm(a)]))
+    case 4 Nil{}: lai(b,1)
+    case 13 _: lar(b,6,c)
+    case 20 Con{i,Con{j,_}}:
+      +a = lai(b,1)
+      +f = laj(a,False{},B5K_OP_SHL(),j,lm(a))
+      +g = laj(f,False{},B5K_OP_AND(),i,lm(a))
+      laj(g,False{},B5K_OP_OR(),lm(f),lm(g))
+    case _ Con{+h,_}:
+      Bool.pick(QB,Bool.or(U32.is_eq(k,5),Bool.or(U32.is_eq(k,14),U32.is_eq(k,16))),lay(b,h),
+        Bool.pick(QB,Bool.or(U32.is_eq(k,8),U32.is_eq(k,9)),lam(b,True{},k,c),Bool.pick(QB,
+        Bool.or(U32.is_eq(k,1),Bool.or(U32.is_eq(k,3),Bool.or(U32.is_eq(k,19),U32.is_eq(k,20)))),
+        lai(b,0),lar(b,lbb(lae(d,0),e),c))))
     case _ Nil{}:
-      Bool.pick(CfgSt, Bool.or(U32.is_eq(k, 8), U32.is_eq(k, 9)), low_emit_arr_one(st, k, Nil{}),
-        Bool.pick(CfgSt,
-        Bool.or(U32.is_eq(k, 1),
-        Bool.or(U32.is_eq(k, 3),
-        Bool.or(U32.is_eq(k, 5),
-        Bool.or(U32.is_eq(k, 14), Bool.or(U32.is_eq(k, 16), Bool.or(U32.is_eq(k, 19), U32.is_eq(k, 20))))))),
-        low_emit_const(st, 0), low_emit_ctor(st, um_get0(env_map(env, 0), sym), Nil{})))
-def low_emit_ctor_expr(+env: LowEnv, st: CfgSt, +sym: U32, vfs: List<&2, U32>) -> CfgSt:
-  low_emit_ctor_k(um_get(env_map(env, 6), sym), env, st, sym, vfs)
-# Single Self-Recursive Expression -> Flat CFG Lowerer
-type UnboxArr is Data:
-  UArrNone{e: Expr}
-  UArrGet{a: Expr, i: Expr, sc: U32}
-  UArrOp2{aop: U32, args: List<&2, Expr>, sc1: U32}
-  UArrPair{a: Expr, b: Expr}
-def low_unbox_app(+skind: U32Map, is_free: Bool, icode: U32, orig: Expr, args: List<&2, Expr>) -> UnboxArr:
-  match is_free icode args:
-    case True{} 61 Con{ty, Con{a, Con{i, Nil{}}}}: UArrGet{a, i, Bool.to_u32(low_is_scalar_type(skind, ty))}
-    case True{} 63 Con{ty, Con{a, Con{i, Con{v, Nil{}}}}}:
-      UArrOp2{74, [a, i, v], Bool.to_u32(low_is_scalar_type(skind, ty))}
-    case True{} 64 Con{_, Con{a, Nil{}}}: UArrOp2{75, [a], 1}
-    case True{} 65 Con{_, Con{a, Nil{}}}: UArrOp2{76, [a], 0}
-    case _ _ _: UArrNone{orig}
-def low_unbox_pair(+env: LowEnv, +vm: U32Map, nvm: U32Map, val: Expr) -> UnboxArr:
-  match val:
-    case EArrGet{+a, i}: UArrGet{a, i, low_arr_elem_sc(nvm, a)}
-    case EPair{a, b}: UArrPair{a, b}
-    case EApp{+f, +args}:
-      +s1 = chk_expr_sym1(f)
-      +sym = U32.sub(s1, 1)
-      low_unbox_app(env_map(env, 6), Bool.and(U32.is_ne(s1, 0), U32.is_zero(um_get(vm, sym))),
-        low_intr_code(env_map(env, 5), sym), EApp{f, args}, args)
-    case other: UArrNone{other}
-# Direct U32.cmp/Nat.cmp, Branchless Bool Match & Common Single-Ctor Hoisting
-def low_pat_code(+skind: U32Map, is_cmp: Bool, p: Pat) -> U32:
+      Bool.pick(QB,Bool.or(U32.is_eq(k,8),U32.is_eq(k,9)),lam(b,True{},k,Nil{}),Bool.pick(QB,Bool.or(U32.is_eq(k,1),
+        Bool.or(U32.is_eq(k,3),Bool.or(U32.is_eq(k,5),
+        Bool.or(U32.is_eq(k,14),Bool.or(U32.is_eq(k,16),Bool.or(U32.is_eq(k,19),U32.is_eq(k,20))))))),
+        lai(b,0),lar(b,lbb(lae(d,0),e),Nil{})))
+def lda(+a: QD,d: QB,+b: U32,c: List<&2,U32>) -> QB:
+  lfr(um_get(lae(a,6),b),a,d,b,c)
+type Q0 is Data:
+  WAJ{e: Expr}
+  WAP{a: Expr,i: Expr,sc: U32}
+  WAI{aop: U32,args: List<&2,Expr>,sc1: U32}
+  WAX{a: Expr,b: Expr}
+def lf4(+b: U32Map,c: Bool,d: U32,e: Expr,f: List<&2,Expr>) -> Q0:
+  match c d f:
+    case True{} 61 Con{g,Con{a,Con{i,Nil{}}}}: WAP{a,i,Bool.to_u32(lax(b,g))}
+    case True{} 63 Con{g,Con{a,Con{i,Con{v,Nil{}}}}}:
+      WAI{74,[a,i,v],Bool.to_u32(lax(b,g))}
+    case True{} 64 Con{_,Con{a,Nil{}}}: WAI{75,[a],1}
+    case True{} 65 Con{_,Con{a,Nil{}}}: WAI{76,[a],0}
+    case _ _ _: WAJ{e}
+def lc4(+g: QD,+m: U32Map,j: U32Map,k: Expr) -> Q0:
+  match k:
+    case EArrGet{+a,i}: WAP{a,i,lcz(j,a)}
+    case EPair{a,b}: WAX{a,b}
+    case EApp{+f,+c}:
+      +l = chk_expr_sym1(f)
+      +h = U32.sub(l,1)
+      lf4(lae(g,6),Bool.and(U32.is_ne(l,0),U32.is_zero(um_get(m,h))),
+        (+d = um_get(lae(g,5),h);Bool.pick(U32,Bool.or(U32.is_le(d,65),U32.is_ge(d,100)),d,0)),EApp{f,c},c)
+    case e: WAJ{e}
+def lcv(+b: U32Map,a: Bool,p: Pat) -> U32:
   match p:
-    case PWild{}: Bool.pick(U32, is_cmp, 4, 3)
-    case PCtr{sym, Nil{}}:
-      +k = um_get(skind, sym)
-      Bool.pick(U32, is_cmp, Bool.pick(U32, Bool.and(U32.is_ge(k, 10), U32.is_le(k, 12)), U32.sub(k, 9), 0),
-        Bool.pick(U32, Bool.or(U32.is_eq(k, 1), U32.is_eq(k, 2)), k, 0))
+    case PWild{}: Bool.pick(U32,a,4,3)
+    case PCtr{c,Nil{}}:
+      +k = um_get(b,c)
+      Bool.pick(U32,a,Bool.pick(U32,Bool.and(U32.is_ge(k,10),U32.is_le(k,12)),U32.sub(k,9),0),
+        Bool.pick(U32,Bool.or(U32.is_eq(k,1),U32.is_eq(k,2)),k,0))
     case _: 0
-def low_all_cmp_cases(+skind: U32Map, cs: List<&2, Case>, seen: Bool) -> Bool:
-  match cs:
-    case Nil{}: seen
-    case Con{Case{Con{p, Nil{}}, _}, t}:
-      Bool.and(U32.is_ne(low_pat_code(skind, True{}, p), 0), low_all_cmp_cases(skind, t, True{}))
+def ldo(+a: U32Map,c: List<&2,Case>,b: Bool) -> Bool:
+  match c:
+    case Nil{}: b
+    case Con{Case{Con{p,Nil{}},_},t}:
+      Bool.and(U32.is_ne(lcv(a,True{},p),0),ldo(a,t,True{}))
     case _: False{}
-type CmpMatchInfo is Data:
-  CMNone{}
-  CMHit{a: Expr, b: Expr}
-def low_cmp_match_info(+env: LowEnv, +vm: U32Map, scrut: Expr, cs: List<&2, Case>) -> CmpMatchInfo:
-  match scrut:
-    case EApp{f, Con{a, Con{b, Nil{}}}}:
-      +s1 = chk_expr_sym1(f)
-      +sym = U32.sub(s1, 1)
-      Bool.pick(CmpMatchInfo,
-        Bool.and(low_all_cmp_cases(env_map(env, 6), cs, False{}),
-        Bool.and(U32.is_ne(s1, 0),
-        Bool.and(U32.is_zero(um_get(vm, sym)), U32.is_eq(um_get(env_map(env, 5), sym), 66)))), CMHit{a, b}, CMNone{})
-    case _: CMNone{}
-def low_const01_code(+skind: U32Map, e: Expr) -> U32:
+type QX is Data:
+  WAU{}
+  WA4{a: Expr,b: Expr}
+def lfd(+d: QD,+h: U32Map,c: Expr,i: List<&2,Case>) -> QX:
+  match c:
+    case EApp{f,Con{a,Con{b,Nil{}}}}:
+      +g = chk_expr_sym1(f)
+      +e = U32.sub(g,1)
+      Bool.pick(QX,Bool.and(ldo(lae(d,6),i,False{}),Bool.and(U32.is_ne(g,0),
+        Bool.and(U32.is_zero(um_get(h,e)),U32.is_eq(um_get(lae(d,5),e),66)))),WA4{a,b},WAU{})
+    case _: WAU{}
+def ldu(+a: U32Map,e: Expr) -> U32:
   match e:
     case ENum{0}: 1
     case ENum{1}: 2
-    case ECtr{sym, Nil{}}:
-      +k = low_special_ctor_kind(skind, sym)
-      Bool.pick(U32, Bool.or(U32.is_eq(k, 1), U32.is_eq(k, 2)), k, 0)
+    case ECtr{b,Nil{}}:
+      +k = la0(a,b)
+      Bool.pick(U32,Bool.or(U32.is_eq(k,1),U32.is_eq(k,2)),k,0)
     case _: 0
-def low_bool_match_kind(+skind: U32Map, cs: List<&2, Case>) -> U32:
-  match cs:
-    case Con{Case{Con{p1, Nil{}}, e1}, Con{Case{Con{p2, Nil{}}, e2}, Nil{}}}:
-      +k1 = low_pat_code(skind, False{}, p1)
-      +k2 = low_pat_code(skind, False{}, p2)
-      +v1 = low_const01_code(skind, e1)
-      +v2 = low_const01_code(skind, e2)
-      Bool.pick(U32,
-        Bool.and(Bool.and(Bool.or(U32.is_eq(k1, 1), U32.is_eq(k1, 2)),
-        Bool.or(U32.is_eq(k2, U32.sub(3, k1)), U32.is_eq(k2, 3))),
-        Bool.and(Bool.or(U32.is_eq(v1, 1), U32.is_eq(v1, 2)), U32.is_eq(v2, U32.sub(3, v1)))),
-        Bool.pick(U32, U32.is_eq(k1, v1), 1, 2), 0)
+def le0(+a: U32Map,e: List<&2,Case>) -> U32:
+  match e:
+    case Con{Case{Con{f,Nil{}},g},Con{Case{Con{h,Nil{}},i},Nil{}}}:
+      +b = lcv(a,False{},f)
+      +d = lcv(a,False{},h)
+      +c = ldu(a,g)
+      +j = ldu(a,i)
+      Bool.pick(U32,Bool.and(Bool.and(Bool.or(U32.is_eq(b,1),U32.is_eq(b,2)),
+        Bool.or(U32.is_eq(d,U32.sub(3,b)),U32.is_eq(d,3))),
+        Bool.and(Bool.or(U32.is_eq(c,1),U32.is_eq(c,2)),U32.is_eq(j,U32.sub(3,c)))),Bool.pick(U32,U32.is_eq(b,c),1,2),0)
     case _: 0
-type HoistCol is Data:
-  HCNone{}
-  HCPair{}
-  HCCtr{sym: U32, nf: U32}
-def low_hoist_match_one(spec: HoistCol, p: Pat) -> Bool:
-  match spec p:
-    case HCPair{} PPair{_, _}: True{}
-    case HCCtr{sym, nf} PCtr{s2, fs}: Bool.and(U32.is_eq(sym, s2), U32.is_eq(nf, b5k_list_len(Pat, fs)))
+type QT is Data:
+  WAY{}
+  WAF{}
+  W5{sym: U32,nf: U32}
+def le4(a: QT,p: Pat) -> Bool:
+  match a p:
+    case WAF{} PPair{_,_}: True{}
+    case W5{b,c} PCtr{d,e}: Bool.and(U32.is_eq(b,d),U32.is_eq(c,b5k_list_len(Pat,e)))
     case _ _: False{}
-def low_splice_pat(col: Nat, ps: List<&2, Pat>) -> List<&2, Pat>:
-  match col ps:
+def lc6(d: Nat,e: List<&2,Pat>) -> List<&2,Pat>:
+  match d e:
     case _ Nil{}: Nil{}
-    case 1n+p Con{h, t}: Con{h, low_splice_pat(p, t)}
-    case 0n Con{PPair{a, b}, t}: Con{a, Con{b, t}}
-    case 0n Con{PCtr{_, fs}, t}: b5k_list_app(Pat, fs, t)
-    case 0n Con{other, t}: Con{other, t}
-def low_splice_case(+col: U32, c: Case) -> Case:
-  Case{ps, body} = c; Case{low_splice_pat(U32.to_nat(col), ps), body}
-def low_splice_u32(col: Nat, xs: List<&2, U32>, rep: List<&2, U32>) -> List<&2, U32>:
-  match col xs:
+    case 1n+p Con{h,t}: Con{h,lc6(p,t)}
+    case 0n Con{PPair{a,b},t}: Con{a,Con{b,t}}
+    case 0n Con{PCtr{_,f},t}: b5k_list_app(Pat,f,t)
+    case 0n Con{c,t}: Con{c,t}
+def ld6(+b: U32,c: Case) -> Case:
+  Case{d,a} = c;Case{lc6(U32.to_nat(b),d),a}
+def lcc(b: Nat,c: List<&2,U32>,a: List<&2,U32>) -> List<&2,U32>:
+  match b c:
     case _ Nil{}: Nil{}
-    case 0n Con{_, t}: b5k_list_app(U32, rep, t)
-    case 1n+p Con{h, t}: Con{h, low_splice_u32(p, t, rep)}
-def low_is_tag_ctor(skind: U32Map, sym: U32) -> Bool:
-  +k = um_get(skind, sym); Bool.or(U32.is_zero(k), Bool.and(U32.is_ge(k, 10), U32.is_le(k, 13)))
-def low_grp_pat_m(+env: LowEnv, p: Pat) -> HoistCol:
+    case 0n Con{_,t}: b5k_list_app(U32,a,t)
+    case 1n+p Con{h,t}: Con{h,lcc(p,t,a)}
+def lf6(+c: QD,p: Pat) -> QT:
   match p:
-    case PPair{_, _}: HCPair{}
-    case PCtr{+sym, +fs}:
-      +nf = b5k_list_len(Pat, fs)
-      Bool.pick(HoistCol, Bool.and(low_is_tag_ctor(env_map(env, 6), sym), U32.is_gt(nf, 0)), HCCtr{sym, nf}, HCNone{})
-    case _: HCNone{}
-type GrpSplit is Data:
-  GrpSplit{grp: List<&2, Case>, tail: List<&2, Case>}
-def low_grp_split(cs: List<&2, Case>, go: Bool, prev: Case, +spec: HoistCol, +col: U32, +acc: List<&2,
-  Case>) -> GrpSplit:
-  match cs go:
-    case rest False{}: GrpSplit{b5k_list_rev(Case, acc), Con{prev, rest}}
-    case Nil{} True{}: GrpSplit{b5k_list_rev(Case, acc), Nil{}}
-    case Con{Case{+ps, +body}, t} True{}:
-      +ok = low_hoist_match_one(spec, low_nth(Pat, U32.to_nat(col), PWild{}, ps))
-      low_grp_split(t, ok, Case{ps, body}, spec, col, Bool.pick(List<&2, Case>, ok, Con{Case{ps, body}, acc}, acc))
-def low_pat_disjoint(+sym: U32, +cid: U32, p: Pat) -> Bool:
+    case PPair{_,_}: WAF{}
+    case PCtr{+b,+e}:
+      +d = b5k_list_len(Pat,e)
+      Bool.pick(QT,Bool.and((+a = um_get(lae(c,6),b);Bool.or(U32.is_zero(a),Bool.and(U32.is_ge(a,10),U32.is_le(a,
+        13)))),U32.is_gt(d,0)),W5{b,d},WAY{})
+    case _: WAY{}
+type QS is Data:
+  QS{grp: List<&2,Case>,tail: List<&2,Case>}
+def leu(i: List<&2,Case>,j: Bool,d: Case,+b: QT,+e: U32,+a: List<&2,Case>) -> QS:
+  match i j:
+    case f False{}: QS{b5k_list_rev(Case,a),Con{d,f}}
+    case Nil{} True{}: QS{b5k_list_rev(Case,a),Nil{}}
+    case Con{Case{+g,+c},t} True{}:
+      +h = le4(b,low_nth(Pat,U32.to_nat(e),PWild{},g))
+      leu(t,h,Case{g,c},b,e,Bool.pick(List<&2,Case>,h,Con{Case{g,c},a},a))
+def lfl(+b: U32,+a: U32,p: Pat) -> Bool:
   match p:
-    case PCtr{s2, _}: U32.is_ne(sym, s2)
-    case PList{Nil{}}: U32.is_ne(cid, 4)
-    case PList{Con{_, _}}: U32.is_ne(cid, 5)
+    case PCtr{c,_}: U32.is_ne(b,c)
+    case PList{Nil{}}: U32.is_ne(a,4)
+    case PList{Con{_,_}}: U32.is_ne(a,5)
     case _: False{}
-def low_tail_disjoint(+sym: U32, +cid: U32, +col: U32, cs: List<&2, Case>) -> Bool:
-  opt_alll3(~Case, ~U32, ~U32, ~U32,
-    ~(s => c => cl => cs0 => low_pat_disjoint(s, c, low_nth(Pat, U32.to_nat(cl), PWild{}, chk_case_ps(cs0)))), sym, cid,
-    col, cs)
-def low_grp_last_irref(+col: U32, grp: List<&2, Case>) -> Bool:
-  match grp:
+def lcb(+a: U32,b: List<&2,Case>) -> Bool:
+  match b:
     case Nil{}: False{}
-    case Con{Case{ps, _}, Nil{}}: Bool.not(pat_is_refut(16n, low_splice_pat(U32.to_nat(col), ps)))
-    case Con{_, t}: low_grp_last_irref(col, t)
-type GrpPick is Data:
-  GPNone{}
-  GPHit{col: U32, spec: HoistCol, grp: List<&2, Case>, tail: List<&2, Case>}
-def low_grp_try_split(+env: LowEnv, +col: U32, spec: HoistCol, gs: GrpSplit) -> GrpPick:
-  match spec gs:
-    case sp GrpSplit{Con{c0, Con{c1, gt}}, Nil{}}: GPHit{col, sp, Con{c0, Con{c1, gt}}, Nil{}}
-    case HCCtr{+sym, +nf} GrpSplit{Con{+c0, Con{+c1, +gt}}, Con{+th, +tt}}:
-      +is_s = U32.is_ne(um_get(env_map(env, 1), sym), 0)
-      ok = Bool.or(Bool.and(Bool.not(is_s), low_tail_disjoint(sym, um_get0(env_map(env, 0), sym), col, Con{th, tt})),
-        low_grp_last_irref(col, Con{c0, Con{c1, gt}}))
-      Bool.pick(GrpPick, ok,
-        GPHit{col, HCCtr{sym, nf}, Con{c0, Con{c1, gt}}, Bool.pick(List<&2, Case>, is_s, Nil{}, Con{th, tt})}, GPNone{})
-    case HCPair{} GrpSplit{Con{+c0, Con{+c1, +gt}}, Con{_, _}}:
-      Bool.pick(GrpPick, low_grp_last_irref(col, Con{c0, Con{c1, gt}}),
-        GPHit{col, HCPair{}, Con{c0, Con{c1, gt}}, Nil{}}, GPNone{})
-    case _ _: GPNone{}
-def low_grp_find(vs: List<&2, U32>, pick: GrpPick, +env: LowEnv, +ps0: List<&2, Pat>, +cs: List<&2, Case>,
-  +col: U32) -> GrpPick:
-  match vs pick:
-    case _ GPHit{c, sp, g, tl}: GPHit{c, sp, g, tl}
-    case Nil{} GPNone{}: GPNone{}
-    case Con{_, vt} GPNone{}:
-      +sp = low_grp_pat_m(env, low_nth(Pat, U32.to_nat(col), PWild{}, ps0))
-      low_grp_find(vt, low_grp_try_split(env, col, sp, low_grp_split(cs, True{}, Case{Nil{}, EUnit{}}, sp, col, Nil{})),
-        env, ps0, cs, U32.add(col, 1))
-type GrpTakeRes is Data:
-  GrpTakeRes{st: CfgSt, vs: List<&2, U32>, scs: List<&2, U32>, trs: List<&2, U32>}
-def low_grp_take_n(st: CfgSt, +nf: U32, sm: U32, +col: U32, +vs: List<&2, U32>, scs: List<&2, U32>, trs: List<&2,
-  U32>) -> GrpTakeRes:
-  +st2 = low_alloc_regs_go(U32.to_nat(nf), st, Nil{}); +fregs = cfg_rlist(st2)
-  GrpTakeRes{cfg_emit(st2, ITake{fregs, low_nth(U32, U32.to_nat(col), 0, vs)}),
-    low_splice_u32(U32.to_nat(col), vs, fregs),
-    low_splice_u32(U32.to_nat(col), scs, low_mask_scs(U32.to_nat(nf), sm, 0)),
-    low_splice_u32(U32.to_nat(col), trs, low_mask_scs(U32.to_nat(nf), 0, 0))}
-def low_grp_emit_take(+env: LowEnv, st: CfgSt, spec: HoistCol, +col: U32, vs: List<&2, U32>, +scs: List<&2, U32>,
-  trs: List<&2, U32>) -> GrpTakeRes:
-  match spec:
-    case HCPair{}: low_grp_take_n(st, 2, U32.shrn(low_nth(U32, U32.to_nat(col), 0, scs), 1n), col, vs, scs, trs)
-    case HCCtr{+sym, nf}:
-      low_grp_take_n(st, nf,
-        Bool.pick(U32, U32.is_eq(um_get0(env_map(env, 0), sym), 6), U32.shrn(low_nth(U32, U32.to_nat(col), 0, scs), 1n),
-        um_get(env_map(env, 7), sym)), col, vs, scs, trs)
-    case HCNone{}: GrpTakeRes{st, vs, scs, trs}
-def low_mpat_needs_tag(+env: LowEnv, p: Pat) -> U32:
+    case Con{Case{c,_},Nil{}}: Bool.not(lal(16n,lc6(U32.to_nat(a),c)))
+    case Con{_,t}: lcb(a,t)
+type QW is Data:
+  WU{}
+  W9{col: U32,spec: QT,grp: List<&2,Case>,tail: List<&2,Case>}
+def lfi(+h: QD,+a: U32,i: QT,m: QS) -> QW:
+  match i m:
+    case n QS{Con{e,Con{f,g}},Nil{}}: W9{a,n,Con{e,Con{f,g}},Nil{}}
+    case W5{+b,+o} QS{Con{+e,Con{+f,+g}},Con{+k,+l}}:
+      +d = U32.is_ne(um_get(lae(h,1),b),0)
+      p = Bool.or(Bool.and(Bool.not(d),opt_alll3(~Case,~U32,~U32,~U32,~(s => c => q => j => lfl(s,c,low_nth(Pat,
+        U32.to_nat(q),PWild{},chk_case_ps(j)))),b,lbb(lae(h,0),b),a,Con{k,l})),
+        lcb(a,Con{e,Con{f,g}}))
+      Bool.pick(QW,p,W9{a,W5{b,o},Con{e,Con{f,g}},Bool.pick(List<&2,Case>,d,Nil{},Con{k,l})},WU{})
+    case WAF{} QS{Con{+e,Con{+f,+g}},Con{_,_}}:
+      Bool.pick(QW,lcb(a,Con{e,Con{f,g}}),W9{a,WAF{},Con{e,Con{f,g}},Nil{}},WU{})
+    case _ _: WU{}
+def le9(i: List<&2,U32>,d: QW,+b: QD,+e: List<&2,Pat>,+h: List<&2,Case>,+a: U32) -> QW:
+  match i d:
+    case _ W9{c,f,g,j}: W9{c,f,g,j}
+    case Nil{} WU{}: WU{}
+    case Con{_,k} WU{}:
+      +f = lf6(b,low_nth(Pat,U32.to_nat(a),PWild{},e))
+      le9(k,lfi(b,a,f,leu(h,True{},Case{Nil{},EUnit{}},f,a,Nil{})),b,e,h,U32.add(a,1))
+type QM is Data:
+  QM{st: QB,vs: List<&2,U32>,scs: List<&2,U32>,trs: List<&2,U32>}
+def lee(h: QB,+d: U32,i: U32,+b: U32,+g: List<&2,U32>,e: List<&2,U32>,f: List<&2,U32>) -> QM:
+  +c = lbh(U32.to_nat(d),h,Nil{});+a = laz(c)
+  QM{lad(c,ITake{a,low_nth(U32,U32.to_nat(b),0,g)}),lcc(U32.to_nat(b),g,a),lcc(U32.to_nat(b),e,lbd(U32.to_nat(d),i,0)),
+    lcc(U32.to_nat(b),f,lbd(U32.to_nat(d),0,0))}
+def ldr(+d: QD,g: QB,e: QT,+b: U32,h: List<&2,U32>,+a: List<&2,U32>,c: List<&2,U32>) -> QM:
+  match e:
+    case WAF{}: lee(g,2,U32.shrn(low_nth(U32,U32.to_nat(b),0,a),1n),b,h,a,c)
+    case W5{+f,i}:
+      lee(g,i,Bool.pick(U32,U32.is_eq(lbb(lae(d,0),f),6),U32.shrn(low_nth(U32,U32.to_nat(b),0,a),1n),
+        um_get(lae(d,7),f)),b,h,a,c)
+    case WAY{}: QM{g,h,a,c}
+def le8(+b: QD,p: Pat) -> U32:
   match p:
     case PList{_}: 1
-    case PCtr{+sym, _}:
-      Bool.to_u32(Bool.and(low_is_tag_ctor(env_map(env, 6), sym), U32.is_zero(um_get(env_map(env, 1), sym))))
+    case PCtr{+c,_}:
+      Bool.to_u32(Bool.and((+a = um_get(lae(b,6),c);Bool.or(U32.is_zero(a),Bool.and(U32.is_ge(a,10),U32.is_le(a,
+        13)))),U32.is_zero(um_get(lae(b,1),c))))
     case _: 0
-def low_col_tag_uses(+env: LowEnv, +col: U32, cs: List<&2, Case>, +acc: U32) -> U32:
-  match cs:
-    case Nil{}: acc
-    case Con{_, Nil{}}: acc
-    case Con{Case{ps, _}, Con{c2, rt}}:
-      low_col_tag_uses(env, col, Con{c2, rt},
-        U32.add(acc, low_mpat_needs_tag(env, low_nth(Pat, U32.to_nat(col), PWild{}, ps))))
-def low_emit_tag_cache(vs: List<&2, U32>, +env: LowEnv, st: CfgSt, +cs: List<&2, Case>, +col: U32, +acc: List<&2,
-  U32>) -> CfgSt:
-  match vs:
-    case Nil{}: cfg_set_rlist(st, b5k_list_rev(U32, acc))
-    case Con{r, vt}:
-      +st0 = st
-      +st1 = cfg_alloc(st0, False{})
-      +tr = cfg_res(st1)
-      +need = U32.is_ge(low_col_tag_uses(env, col, cs, 0), 2)
-      low_emit_tag_cache(vt, env, Bool.pick(CfgSt, need, cfg_emit(st1, ITag{tr, r}), st0), cs, U32.add(col, 1),
-        Con{Bool.pick(U32, need, U32.add(tr, 1), 0), acc})
-def low_pats_flat_ok(ps: List<&2, Pat>, +env: LowEnv) -> Bool:
-  match ps:
+def ldw(+b: QD,+c: U32,d: List<&2,Case>,+a: U32) -> U32:
+  match d:
+    case Nil{}: a
+    case Con{_,Nil{}}: a
+    case Con{Case{e,_},Con{f,g}}:
+      ldw(b,c,Con{f,g},U32.add(a,le8(b,low_nth(Pat,U32.to_nat(c),PWild{},e))))
+def lc8(j: List<&2,U32>,+b: QD,g: QB,+h: List<&2,Case>,+c: U32,+d: List<&2,U32>) -> QB:
+  match j:
+    case Nil{}: ldf(g,b5k_list_rev(U32,d))
+    case Con{r,k}:
+      +e = g
+      +f = laa(e,False{})
+      +i = lm(f)
+      +a = U32.is_ge(ldw(b,c,h,0),2)
+      lc8(k,b,Bool.pick(QB,a,lad(f,ITag{i,r}),e),h,U32.add(c,1),Con{Bool.pick(U32,a,U32.add(i,1),0),d})
+def lb0(g: List<&2,Pat>,+c: QD) -> Bool:
+  match g:
     case Nil{}: True{}
-    case Con{PPair{a, b}, t}: Bool.and(Bool.not(pat_is_refut(16n, [a, b])), low_pats_flat_ok(t, env))
-    case Con{PList{Con{_, _}}, _}: False{}
-    case Con{PCtr{+sym, +fs}, t}:
-      +k = low_special_ctor_kind(env_map(env, 6), sym)
-      Bool.and(Bool.or(Bool.and(Bool.and(U32.is_ge(k, 1), U32.is_le(k, 3)), U32.is_zero(b5k_list_len(Pat, fs))),
-        Bool.and(low_is_tag_ctor(env_map(env, 6), sym), Bool.not(pat_is_refut(16n, fs)))), low_pats_flat_ok(t, env))
-    case Con{_, t}: low_pats_flat_ok(t, env)
-def low_pretest_pats(ps: List<&2, Pat>, +env: LowEnv, st: CfgSt, rs: List<&2, U32>, trs: List<&2, U32>,
-  +fb: U32) -> CfgSt:
-  match ps rs trs:
-    case Con{PNum{v}, pt} Con{r, rt} Con{_, trt}:
-      low_pretest_pats(pt, env, low_test_cmp_const(st, B5K_CMP_EQ(), r, v, fb), rt, trt, fb)
-    case Con{PChr{c}, pt} Con{r, rt} Con{_, trt}:
-      low_pretest_pats(pt, env, low_test_cmp_const(st, B5K_CMP_EQ(), r, c, fb), rt, trt, fb)
-    case Con{PList{Nil{}}, pt} Con{r, rt} Con{tr, trt}:
-      low_pretest_pats(pt, env, low_opt_test_tag(True{}, st, r, tr, 4, fb), rt, trt, fb)
-    case Con{PCtr{+sym, _}, pt} Con{+r, rt} Con{tr, trt}:
-      +st0 = st
-      +k = low_special_ctor_kind(env_map(env, 6), sym)
-      low_pretest_pats(pt, env,
-        Bool.pick(CfgSt, Bool.and(U32.is_ge(k, 1), U32.is_le(k, 3)), low_test_bool(st0, U32.is_eq(k, 2), r, fb),
-        low_opt_test_tag(U32.is_zero(um_get(env_map(env, 1), sym)), st0, r, tr, um_get0(env_map(env, 0), sym), fb)), rt,
-        trt, fb)
-    case Con{_, pt} Con{_, rt} Con{_, trt}: low_pretest_pats(pt, env, st, rt, trt, fb)
-    case _ _ _: st
-def low_match_case_pats(+env: LowEnv, +st: CfgSt, +ps: List<&2, Pat>, +rs: List<&2, U32>, +scs: List<&2, U32>,
-  +trs: List<&2, U32>, +body: Expr, +fb: U32) -> CfgSt:
-  low_if(CfgSt, Bool.and(U32.is_ge(b5k_list_len(Pat, ps), 2), low_pats_flat_ok(ps, env)),
-    _ => low_match_pats_sct(64n, env, low_pretest_pats(ps, env, st, rs, trs, fb), ps, rs, scs, trs, body, 0, False{}),
-    _ => low_match_pats_sct(64n, env, st, ps, rs, scs, trs, body, fb, True{}))
-type LowTask is Data:
-  LTExpr{e: Expr}
-  LTExprs{es: List<&2, Expr>, acc: List<&2, U32>}
-  LTCases{base_vm: U32Map, base_nvm: U32Map, cs: List<&2, Case>, vscruts: List<&2, U32>, sc_scruts: List<&2, U32>,
-    tregs: List<&2, U32>, res_reg: U32, merge_blk: U32, drops: List<&2, BranchDrop>}
-  LTCasesGrp{base_vm: U32Map, base_nvm: U32Map, cs: List<&2, Case>, vscruts: List<&2, U32>, sc_scruts: List<&2, U32>,
-    tregs: List<&2, U32>, res_reg: U32, merge_blk: U32, pick: GrpPick, drops: List<&2, BranchDrop>}
-  LTCasesTake{base_vm: U32Map, base_nvm: U32Map, gtr: GrpTakeRes, grp: List<&2, Case>, tail: List<&2, Case>,
-    tail_blk: U32, orig_vs: List<&2, U32>, orig_scs: List<&2, U32>, orig_trs: List<&2, U32>, res_reg: U32,
-    merge_blk: U32, drops: List<&2, BranchDrop>}
-  LTCmpCases{base_vm: U32Map, base_nvm: U32Map, cs: List<&2, Case>, va: U32, vb: U32, res_reg: U32, merge_blk: U32,
-    drops: List<&2, BranchDrop>}
-  LTMatStart{base_vm: U32Map, base_nvm: U32Map, cs: List<&2, Case>, vscruts: List<&2, U32>, sc_scruts: List<&2, U32>}
-  LTMatOne{base_vm: U32Map, base_nvm: U32Map, s0: Expr, cs: List<&2, Case>, bkind: U32, cinfo: CmpMatchInfo}
-  LTAppSym{sym: U32, args: List<&2, Expr>, lv: U32, icode: U32, fv: U32}
-  LTAppPick{is_pick: Bool, sym: U32, args: List<&2, Expr>, c: Expr, t: Expr, f: Expr, fv: U32}
-  LTAppDef{sym: U32, args: List<&2, Expr>, fv: U32}
-  LTAppIntr1{sym: U32, a: Expr, icode: U32, is_bin: Bool}
-  LTAppFn{sym: U32, args: List<&2, Expr>, fid: U32, ar: U32, vargs: List<&2, U32>, is_sat: Bool, is_over: Bool}
-  LTVar{sym: U32, lv: U32, fv: U32}
-  LTLetUnbox{pa: Pat, pb: Pat, ua: UnboxArr, body: Expr}
-  LTLetPat{pat: Pat, val: Expr, body: Expr}
-def low_type_head_sym(e: Expr) -> Maybe<&2, U32>:
+    case Con{PPair{a,b},t}: Bool.and(Bool.not(lal(16n,[a,b])),lb0(t,c))
+    case Con{PList{Con{_,_}},_}: False{}
+    case Con{PCtr{+e,+f},t}:
+      +k = la0(lae(c,6),e)
+      Bool.and(Bool.or(Bool.and(Bool.and(U32.is_ge(k,1),U32.is_le(k,3)),U32.is_zero(b5k_list_len(Pat,f))),
+        Bool.and((+d = um_get(lae(c,6),e);Bool.or(U32.is_zero(d),Bool.and(U32.is_ge(d,10),U32.is_le(d,13)))),
+          Bool.not(lal(16n,f)))),lb0(t,c))
+    case Con{_,t}: lb0(t,c)
+def lbc(m: List<&2,Pat>,+b: QD,h: QB,n: List<&2,U32>,j: List<&2,U32>,+d: U32) -> QB:
+  match m n j:
+    case Con{PNum{v},e} Con{r,f} Con{_,a}:
+      lbc(e,b,lav(h,B5K_CMP_EQ(),r,v,d),f,a,d)
+    case Con{PChr{c},e} Con{r,f} Con{_,a}:
+      lbc(e,b,lav(h,B5K_CMP_EQ(),r,c,d),f,a,d)
+    case Con{PList{Nil{}},e} Con{r,f} Con{l,a}:
+      lbc(e,b,la5(True{},h,r,l,4,d),f,a,d)
+    case Con{PCtr{+g,_},e} Con{+r,f} Con{l,a}:
+      +i = h
+      +k = la0(lae(b,6),g)
+      lbc(e,b,Bool.pick(QB,Bool.and(U32.is_ge(k,1),U32.is_le(k,3)),lbo(i,U32.is_eq(k,2),r,d),
+        la5(U32.is_zero(um_get(lae(b,1),g)),i,r,l,lbb(lae(b,0),g),d)),f,a,d)
+    case Con{_,e} Con{_,f} Con{_,a}: lbc(e,b,h,f,a,d)
+    case _ _ _: h
+def lex(+a: QD,+g: QB,+d: List<&2,Pat>,+f: List<&2,U32>,+e: List<&2,U32>,+c: List<&2,U32>,+b: Expr,+h: U32) -> QB:
+  low_if(QB,Bool.and(U32.is_ge(b5k_list_len(Pat,d),2),lb0(d,a)),
+    _ => la1(64n,a,WN{WC{lbc(d,a,g,f,c,h),d,f,e,c},0,Nil{}},Nil{},b,False{}),
+    _ => la1(64n,a,WN{WC{g,d,f,e,c},h,Nil{}},Nil{},b,True{}))
+type QZ is Data:
+  WA{e: Expr}
+  WG{es: List<&2,Expr>,acc: List<&2,U32>}
+  WR{base_vm: U32Map,base_nvm: U32Map,cs: List<&2,Case>,vscruts: List<&2,U32>,sc_scruts: List<&2,U32>,
+    tregs: List<&2,U32>,res_reg: U32,merge_blk: U32,drops: List<&2,QL>}
+  WQ{base_vm: U32Map,base_nvm: U32Map,cs: List<&2,Case>,vscruts: List<&2,U32>,sc_scruts: List<&2,U32>,
+    tregs: List<&2,U32>,res_reg: U32,merge_blk: U32,pick: QW,drops: List<&2,QL>}
+  WS{base_vm: U32Map,base_nvm: U32Map,gtr: QM,grp: List<&2,Case>,tail: List<&2,Case>,
+    tail_blk: U32,orig_vs: List<&2,U32>,orig_scs: List<&2,U32>,orig_trs: List<&2,U32>,res_reg: U32,
+    merge_blk: U32,drops: List<&2,QL>}
+  WK{base_vm: U32Map,base_nvm: U32Map,cs: List<&2,Case>,va: U32,vb: U32,res_reg: U32,merge_blk: U32,drops: List<&2,QL>}
+  W7{base_vm: U32Map,base_nvm: U32Map,cs: List<&2,Case>,vscruts: List<&2,U32>,sc_scruts: List<&2,U32>}
+  WW{base_vm: U32Map,base_nvm: U32Map,s0: Expr,cs: List<&2,Case>,bkind: U32,cinfo: QX}
+  WP{sym: U32,args: List<&2,Expr>,lv: U32,icode: U32,fv: U32}
+  WAE{is_pick: Bool,sym: U32,args: List<&2,Expr>,c: Expr,t: Expr,f: Expr,fv: U32}
+  WAL{sym: U32,args: List<&2,Expr>,fv: U32}
+  WAB{sym: U32,a: Expr,icode: U32,is_bin: Bool}
+  WAH{sym: U32,args: List<&2,Expr>,fid: U32,ar: U32,vargs: List<&2,U32>,is_sat: Bool,is_over: Bool}
+  WAT{sym: U32,lv: U32,fv: U32}
+  WL{pa: Pat,pb: Pat,ua: Q0,body: Expr}
+  W8{pat: Pat,val: Expr,body: Expr}
+def la2(e: Expr) -> Maybe<&2,U32>:
   match e:
     case EVar{s}: Some{s}
     case ERef{s}: Some{s}
-    case EAnn{v, _}: low_type_head_sym(v)
-    case EApp{f, _}: low_type_head_sym(f)
+    case EAnn{v,_}: la2(v)
+    case EApp{f,_}: la2(f)
     case _: None{}
-def low_type_head(+syms: SymTab, e: Expr) -> String:
-  chk_maybe(U32, String, low_type_head_sym(e), "", s => symtab_name(syms, s))
-def low_map_ops(+fuel: Nat, +mode: U32, e: Expr) -> Expr:
-  match fuel e:
+def la4(+a: SymTab,e: Expr) -> String:
+  chk_maybe(U32,String,la2(e),"",s => symtab_name(a,s))
+def lc7(+g: Nat,+c: U32,e: Expr) -> Expr:
+  match g e:
     case 0n _: e
-    case 1n+p EOp{+op, a, b}:
-      op2 = Bool.pick(U32, U32.is_eq(mode, 1),
-        Bool.pick(U32, U32.is_lt(op, 4), U32.add(op, 10), Bool.pick(U32, U32.is_eq(op, 4), 156, op)),
-            Bool.pick(U32, U32.is_eq(mode, 2), Bool.pick(U32, U32.is_zero(op), 162, op),
-              Bool.pick(U32, U32.is_zero(op), 19, op)))
-      EOp{op2, low_map_ops(p, mode, a), low_map_ops(p, mode, b)}
-    case 1n+p EAnn{v, t}: EAnn{low_map_ops(p, mode, v), t}
-    case 1n+_ other: other
-def low_op_meth_name(+op: U32) -> String:
-  Bool.pick(String, U32.is_eq(op, 22), ".is_lt",
-    Bool.pick(String, U32.is_eq(op, 23), ".is_le",
-    Bool.pick(String, U32.is_eq(op, 24), ".is_gt", Bool.pick(String, U32.is_eq(op, 25), ".is_ge", ""))))
-def low_map_custom_ops(+fuel: Nat, +syms: SymTab, +th: String, e: Expr) -> Expr:
-  match fuel e:
+    case 1n+p EOp{+d,a,b}:
+      h = Bool.pick(U32,U32.is_eq(c,1),Bool.pick(U32,U32.is_lt(d,4),U32.add(d,10),Bool.pick(U32,U32.is_eq(d,4),156,d)),
+            Bool.pick(U32,U32.is_eq(c,2),Bool.pick(U32,U32.is_zero(d),162,d),Bool.pick(U32,U32.is_zero(d),19,d)))
+      EOp{h,lc7(p,c,a),lc7(p,c,b)}
+    case 1n+p EAnn{v,t}: EAnn{lc7(p,c,v),t}
+    case 1n+_ f: f
+def lbq(+g: Nat,+c: SymTab,+h: String,e: Expr) -> Expr:
+  match g e:
     case 0n _: e
-    case 1n+p EOp{+op, a, b}:
-      +a2 = low_map_custom_ops(p, syms, th, a)
-      +b2 = low_map_custom_ops(p, syms, th, b)
-      +mn = low_op_meth_name(op)
-      Bool.pick(Expr, String.is_empty(mn), EOp{op, a2, b2},
-        chk_maybe(U32, Expr, symtab_lookup(syms, String.append(th, mn)), EOp{op, a2, b2}, s => EApp{EVar{s}, [a2, b2]}))
-    case 1n+p EAnn{v, t}: EAnn{low_map_custom_ops(p, syms, th, v), t}
-    case 1n+_ other: other
-def low_take_u32(n: Nat, xs: List<&2, U32>) -> List<&2, U32>:
-  match n xs:
+    case 1n+p EOp{+f,a,b}:
+      +i = lbq(p,c,h,a)
+      +j = lbq(p,c,h,b)
+      +k = Bool.pick(String,U32.is_eq(f,22),".is_lt",Bool.pick(String,U32.is_eq(f,23),".is_le",
+        Bool.pick(String,U32.is_eq(f,24),".is_gt",Bool.pick(String,U32.is_eq(f,25),".is_ge",""))))
+      Bool.pick(Expr,String.is_empty(k),EOp{f,i,j},
+        chk_maybe(U32,Expr,symtab_lookup(c,String.append(h,k)),EOp{f,i,j},s => EApp{EVar{s},[i,j]}))
+    case 1n+p EAnn{v,t}: EAnn{lbq(p,c,h,v),t}
+    case 1n+_ d: d
+def lfb(n: Nat,a: List<&2,U32>) -> List<&2,U32>:
+  match n a:
     case 0n _: Nil{}
     case _ Nil{}: Nil{}
-    case 1n+p Con{h, t}: Con{h, low_take_u32(p, t)}
-def low_drop(-A: Data, n: Nat, xs: List<&2, A>) -> List<&2, A>:
-  match n xs:
-    case 0n _: xs
+    case 1n+p Con{h,t}: Con{h,lfb(p,t)}
+def low_drop(-A: Data,n: Nat,a: List<&2,A>) -> List<&2,A>:
+  match n a:
+    case 0n _: a
     case _ Nil{}: Nil{}
-    case 1n+p Con{_, t}: low_drop(A, p, t)
-def low_bank_next_cid(bk: CloBank) -> U32:
-  CloBank{_, nc, _, _, _, _, _, _} = bk; nc
-def low_bank_finish_lam(+ncaps: U32, ar: U32, lam_st: CfgSt) -> CloBank:
-  match lam_st:
-    case CfgSt{_, nregs, _, _, _, blks_rev, _, _, _, _, _, _, CloBank{+lam_fid, +lam_cid, cr, fr, er, ns, sr, sm}}:
-      CloBank{U32.add(lam_fid, 1), U32.add(lam_cid, 1),
-        Con{IrCtor{lam_cid, String.append("__clo_", b5k_u32_to_str(lam_fid)), ncaps, False{}}, cr},
-        Con{IrFn{lam_fid, String.append("__lam_", b5k_u32_to_str(lam_fid)), ar, nregs, True{}, False{}, False{},
-        b5k_list_rev(IrBlock, blks_rev)}, fr}, Con{CloEntry{lam_cid, lam_fid, ncaps}, er}, ns, sr, sm}
-def low_expr_lt32(fuel: Nat, +syms: SymTab, e: Expr) -> Bool:
-  match fuel e:
+    case 1n+p Con{_,t}: low_drop(A,p,t)
+def le1(+d: U32,g: U32,e: QB) -> QI:
+  match e:
+    case QB{_,f,_,_,_,c,_,_,_,_,_,_,QI{+a,+b,h,i,j,k,l,m}}:
+      QI{U32.add(a,1),U32.add(b,1),Con{IrCtor{b,String.append("__clo_",b5k_u32_to_str(a)),d,False{}},h},
+        Con{IrFn{a,String.append("__lam_",b5k_u32_to_str(a)),g,f,True{},False{},False{},
+        b5k_list_rev(IrBlock,c)},i},Con{QO{b,a,d},j},k,l,m}
+def lbe(d: Nat,+c: SymTab,e: Expr) -> Bool:
+  match d e:
     case 0n _: False{}
-    case 1n+_ ENum{v}: U32.is_lt(v, 32)
-    case 1n+p EAnn{v, _}: low_expr_lt32(p, syms, v)
-    case 1n+p EApp{f, Con{x, Nil{}}}:
-      +s1 = chk_expr_sym1(f)
-      +nm = symtab_name(syms, U32.sub(s1, 1))
-      Bool.and(U32.is_ne(s1, 0),
-        Bool.and(Bool.or(b5k_str_eq(nm, "U32.to_nat"), b5k_str_eq(nm, "U32.from_nat")), low_expr_lt32(p, syms, x)))
-    case 1n++p EApp{f, Con{a, Con{b, Nil{}}}}:
-      +s1 = chk_expr_sym1(f)
-      Bool.and(U32.is_ne(s1, 0),
-        Bool.and(b5k_str_eq(symtab_name(syms, U32.sub(s1, 1)), "U32.and"),
-        Bool.or(low_expr_lt32(p, syms, a), low_expr_lt32(p, syms, b))))
-    case 1n++p EOp{5, a, b}: Bool.or(low_expr_lt32(p, syms, a), low_expr_lt32(p, syms, b))
+    case 1n+_ ENum{v}: U32.is_lt(v,32)
+    case 1n+p EAnn{v,_}: lbe(p,c,v)
+    case 1n+p EApp{f,Con{x,Nil{}}}:
+      +g = chk_expr_sym1(f)
+      +h = symtab_name(c,U32.sub(g,1))
+      Bool.and(U32.is_ne(g,0),Bool.and(Bool.or(b5k_str_eq(h,"U32.to_nat"),b5k_str_eq(h,"U32.from_nat")),lbe(p,c,x)))
+    case 1n++p EApp{f,Con{a,Con{b,Nil{}}}}:
+      +g = chk_expr_sym1(f)
+      Bool.and(U32.is_ne(g,0),Bool.and(b5k_str_eq(symtab_name(c,U32.sub(g,1)),"U32.and"),
+        Bool.or(lbe(p,c,a),lbe(p,c,b))))
+    case 1n++p EOp{5,a,b}: Bool.or(lbe(p,c,a),lbe(p,c,b))
     case 1n+_ _: False{}
-def low_shift_code(syms: SymTab, +skind: U32Map, +icode: U32, args: List<&2, Expr>) -> U32:
-  match args:
-    case Con{_, Con{eb, Nil{}}}:
-      Bool.pick(U32, Bool.and(Bool.or(U32.is_eq(icode, 24), U32.is_eq(icode, 25)), low_expr_lt32(16n, syms, eb)),
-        U32.add(icode, 4), icode)
-    case Con{+ty, _}:
-      Bool.pick(U32, Bool.and(U32.is_eq(icode, 62), low_is_scalar_type(skind, ty)), 68,
-        Bool.pick(U32, Bool.and(U32.is_eq(icode, 61), low_is_u32_scalar_type(skind, ty)), 69, icode))
-    case _: icode
-def low_intr_is_bin(+ic: U32) -> Bool:
-  Bool.or(Bool.and(U32.is_ge(ic, 1), U32.is_le(ic, 18)),
-    Bool.or(Bool.or(U32.is_eq(ic, 24), U32.is_eq(ic, 25)),
-    Bool.or(Bool.and(U32.is_ge(ic, 40), U32.is_le(ic, 49)),
-    Bool.or(Bool.or(U32.is_eq(ic, 66), Bool.and(U32.is_ge(ic, 154), U32.is_le(ic, 156))),
-    Bool.or(Bool.and(U32.is_ge(ic, 162), U32.is_le(ic, 164)),
-    Bool.or(U32.is_eq(ic, 166), Bool.or(U32.is_eq(ic, 167), U32.is_eq(ic, 170))))))))
-def low_const_log2_go(fuel: Nat, +n: U32, acc: U32, done: Bool) -> U32:
-  match fuel done:
-    case 1n+p False{}: low_const_log2_go(p, U32.shr(n), U32.add(acc, 1), U32.is_le(U32.shr(n), 1))
-    case _ _: acc
-def low_is_lam_mat_cases(cs: List<&2, Case>, has_ref: Bool) -> Bool:
-  match cs:
-    case Nil{}: has_ref
-    case Con{Case{Con{PWild{}, Nil{}}, EAnn{_, ERef{_}}}, t}: low_is_lam_mat_cases(t, True{})
-    case Con{Case{Con{PWild{}, Nil{}}, _}, t}: low_is_lam_mat_cases(t, has_ref)
+def ld9(c: SymTab,+b: U32Map,+a: U32,d: List<&2,Expr>) -> U32:
+  match d:
+    case Con{_,Con{h,Nil{}}}:
+      Bool.pick(U32,Bool.and(Bool.or(U32.is_eq(a,24),U32.is_eq(a,25)),lbe(16n,c,h)),U32.add(a,4),a)
+    case Con{+g,_}:
+      Bool.pick(U32,Bool.and(U32.is_eq(a,62),lax(b,g)),68,
+        Bool.pick(U32,Bool.and(U32.is_eq(a,61),(+e = chk_expr_sym1(g);+f = Bool.pick(U32,U32.is_ne(e,0),um_get(b,
+          U32.sub(e,1)),0);Bool.or(U32.is_eq(f,14),Bool.or(U32.is_eq(f,17),U32.is_eq(f,18))))),69,a))
+    case _: a
+def ldi(a: Nat,+n: U32,b: U32,c: Bool) -> U32:
+  match a c:
+    case 1n+p False{}: ldi(p,U32.shr(n),U32.add(b,1),U32.is_le(U32.shr(n),1))
+    case _ _: b
+def lb2(b: List<&2,Case>,a: Bool) -> Bool:
+  match b:
+    case Nil{}: a
+    case Con{Case{Con{PWild{},Nil{}},EAnn{_,ERef{_}}},t}: lb2(t,True{})
+    case Con{Case{Con{PWild{},Nil{}},_},t}: lb2(t,a)
     case _: False{}
-def low_mk_fvars_go(n: Nat, +base: U32, +i: U32, ps: List<&2, Pat>, es: List<&2,
-  Expr>) -> List<&2, Pat> & List<&2, Expr>:
+def ld7(n: Nat,+a: U32,+i: U32,b: List<&2,Pat>,c: List<&2,Expr>) -> List<&2,Pat> & List<&2,Expr>:
   match n:
-    case 0n: (b5k_list_rev(Pat, ps), b5k_list_rev(Expr, es))
+    case 0n: (b5k_list_rev(Pat,b),b5k_list_rev(Expr,c))
     case 1n+p:
-      +s = U32.add(base, i)
-      low_mk_fvars_go(p, base, U32.add(i, 1), Con{PVar{s, False{}}, ps}, Con{EVar{s}, es})
-def low_rw_lam_mat_arm(csym: U32, ar: U32, +rhs: Expr, p: List<&2, Pat> & List<&2, Expr>) -> Case:
-  (fps, fes) = p; Case{[PCtr{csym, fps}], Bool.pick(Expr, U32.is_zero(ar), rhs, EApp{rhs, fes})}
-def low_rw_lam_mat_case(+env: LowEnv, +sc: U32, +fbase: U32, c: Case) -> Case:
+      +s = U32.add(a,i)
+      ld7(p,a,U32.add(i,1),Con{PVar{s,False{}},b},Con{EVar{s},c})
+def le3(+f: QD,+l: U32,+d: U32,c: Case) -> Case:
   match c:
-    case Case{Con{PWild{}, Nil{}}, EAnn{rhs, ERef{+csym}}}:
-      +ar0 = um_get(env_map(env, 8), csym); +k = um_get(env_map(env, 6), csym)
-      +ar = Bool.pick(U32, U32.is_zero(ar0),
-        Bool.pick(U32, U32.is_eq(k, 20), 2,
-        Bool.pick(U32, Bool.or(U32.is_eq(k, 4), Bool.or(U32.is_eq(k, 5), Bool.or(U32.is_eq(k, 14), U32.is_eq(k, 16)))),
-        1, 0)), U32.sub(ar0, 1))
-      low_rw_lam_mat_arm(csym, ar, rhs, low_mk_fvars_go(U32.to_nat(ar), fbase, 0, Nil{}, Nil{}))
-    case Case{Con{PWild{}, Nil{}}, rhs}: Case{[PWild{}], EApp{rhs, [EVar{sc}]}}
-    case other: other
-def low_rw_lam_mat_cases(+env: LowEnv, +sc: U32, +fbase: U32, cs: List<&2, Case>) -> List<&2, Case>:
-  match cs:
+    case Case{Con{PWild{},Nil{}},EAnn{+b,ERef{+a}}}:
+      +g = um_get(lae(f,8),a);+k = um_get(lae(f,6),a)
+      +j = Bool.pick(U32,U32.is_zero(g),Bool.pick(U32,U32.is_eq(k,20),2,
+        Bool.pick(U32,Bool.or(U32.is_eq(k,4),Bool.or(U32.is_eq(k,5),Bool.or(U32.is_eq(k,14),U32.is_eq(k,16)))),
+        1,0)),U32.sub(g,1))
+      ld8(List<&2,Pat>,List<&2,Expr>,Case,ld7(U32.to_nat(j),d,0,Nil{},Nil{}),
+        h => i => Case{[PCtr{a,h}],Bool.pick(Expr,U32.is_zero(j),b,EApp{b,i})})
+    case Case{Con{PWild{},Nil{}},b}: Case{[PWild{}],EApp{b,[EVar{l}]}}
+    case e: e
+def lcw(+b: QD,+d: U32,+a: U32,e: List<&2,Case>) -> List<&2,Case>:
+  match e:
     case Nil{}: Nil{}
-    case Con{c, t}: Con{low_rw_lam_mat_case(env, sc, fbase, c), low_rw_lam_mat_cases(env, sc, fbase, t)}
-def low_lam_is_mat(p0: Param, body: Expr) -> Bool:
-  match p0 body:
-    case Param{0, None{}, False{}, True{}} EMat{Con{EVar{0}, Nil{}}, cs}: low_is_lam_mat_cases(cs, False{})
+    case Con{c,t}: Con{le3(b,d,a,c),lcw(b,d,a,t)}
+def lfv(b: Param,a: Expr) -> Bool:
+  match b a:
+    case Param{0,None{},False{},True{}} EMat{Con{EVar{0},Nil{}},c}: lb2(c,False{})
     case _ _: False{}
-def low_lam_rw_body(+env: LowEnv, +sc: U32, +fb: U32, body: Expr) -> Expr:
-  match body:
-    case EMat{Con{EVar{0}, Nil{}}, cs}: EMat{[EVar{sc}], low_rw_lam_mat_cases(env, sc, fb, cs)}
-    case other: other
-def low_do_head_from_expr(+syms: SymTab, +co: U32Map, e: Expr) -> String:
+def lfs(+c: QD,+d: U32,+e: U32,b: Expr) -> Expr:
+  match b:
+    case EMat{Con{EVar{0},Nil{}},f}: EMat{[EVar{d}],lcw(c,d,e,f)}
+    case a: a
+def lco(+a: SymTab,+f: U32Map,e: Expr) -> String:
   match e:
-    case EAnn{_, typ}: low_type_head(syms, typ)
-    case ECtr{csym, _}:
-      +ow = um_get(co, csym)
-      Bool.pick(String, U32.is_zero(ow), "", symtab_name(syms, U32.sub(ow, 1)))
+    case EAnn{_,c}: la4(a,c)
+    case ECtr{b,_}:
+      +d = um_get(f,b)
+      Bool.pick(String,U32.is_zero(d),"",symtab_name(a,U32.sub(d,1)))
     case _: ""
-def low_do_head_from_stmts(+syms: SymTab, +co: U32Map, ss: List<&2, Stmt>) -> String:
-  match ss:
+def la3(+a: SymTab,+b: U32Map,d: List<&2,Stmt>) -> String:
+  match d:
     case Nil{}: ""
-    case Con{StBind{_, v}, t}:
-      +hd = low_do_head_from_expr(syms, co, v)
-      Bool.pick(String, String.is_empty(hd), low_do_head_from_stmts(syms, co, t), hd)
-    case Con{StExpr{v}, t}:
-      +hd = low_do_head_from_expr(syms, co, v)
-      Bool.pick(String, String.is_empty(hd), low_do_head_from_stmts(syms, co, t), hd)
-    case Con{_, t}: low_do_head_from_stmts(syms, co, t)
-def low_env_with_monad(+hd: String, env: LowEnv) -> LowEnv:
-  LowEnv{+syms, ct, cm, cs, ca, co, fn, ar, em, ir, kd, mf, mp, +ib, +ip, sa, tmp, al} = env
-  +is_res = b5k_str_eq(hd, "Result")
-  +is_mb = b5k_str_eq(hd, "Maybe")
-  +is_io = Bool.or(String.is_empty(hd), b5k_str_eq(hd, "IO"))
-  +cb = Bool.pick(U32, is_io, ib, Maybe.default(&2, U32, symtab_lookup(syms, String.append(hd, ".bind")), ib))
-  +cp = Bool.pick(U32, is_io, ip, Maybe.default(&2, U32, symtab_lookup(syms, String.append(hd, ".pure")), ip))
-  LowEnv{syms, ct, cm, cs, ca, co, fn, ar, em, ir, kd, mf, mp,
-    Bool.pick(U32, is_res, Maybe.default(&2, U32, symtab_lookup(syms, "__res_bind"), ib),
-    Bool.pick(U32, is_mb, Maybe.default(&2, U32, symtab_lookup(syms, "__mb_bind"), ib), cb)),
-    Bool.pick(U32, is_res, Maybe.default(&2, U32, symtab_lookup(syms, "__res_pure"), ip),
-    Bool.pick(U32, is_mb, Maybe.default(&2, U32, symtab_lookup(syms, "__mb_pure"), ip), cp)), sa, tmp, al}
-def low_env_for_do(+env: LowEnv, ss: List<&2, Stmt>) -> LowEnv:
-  +hd = low_do_head_from_stmts(env_syms(env), env_map(env, 9), ss)
-  Bool.pick(LowEnv, String.is_empty(hd), env, low_env_with_monad(hd, env))
-def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) -> CfgSt:
-  match fuel task:
+    case Con{StBind{_,v},t}:
+      +c = lco(a,b,v)
+      Bool.pick(String,String.is_empty(c),la3(a,b,t),c)
+    case Con{StExpr{v},t}:
+      +c = lco(a,b,v)
+      Bool.pick(String,String.is_empty(c),la3(a,b,t),c)
+    case Con{_,t}: la3(a,b,t)
+def lbp(+e: String,h: QD) -> QD:
+  QD{+a,j,k,l,m,n,o,p,em,q,r,s,t,+f,+g,u,i,v} = h
+  +b = b5k_str_eq(e,"Result")
+  +c = b5k_str_eq(e,"Maybe")
+  +d = Bool.or(String.is_empty(e),b5k_str_eq(e,"IO"))
+  +w = Bool.pick(U32,d,f,Maybe.default(&2,U32,symtab_lookup(a,String.append(e,".bind")),f))
+  +x = Bool.pick(U32,d,g,Maybe.default(&2,U32,symtab_lookup(a,String.append(e,".pure")),g))
+  QD{a,j,k,l,m,n,o,p,em,q,r,s,t,Bool.pick(U32,b,Maybe.default(&2,U32,symtab_lookup(a,"__res_bind"),f),
+    Bool.pick(U32,c,Maybe.default(&2,U32,symtab_lookup(a,"__mb_bind"),f),w)),
+    Bool.pick(U32,b,Maybe.default(&2,U32,symtab_lookup(a,"__res_pure"),g),
+    Bool.pick(U32,c,Maybe.default(&2,U32,symtab_lookup(a,"__mb_pure"),g),x)),u,i,v}
+def lab(cf: Nat,+e: QD,st: QB,cg: QZ,+g: Bool) -> QB:
+  match cf cg:
     case Zero{} _: st
-    case Succ{_} LTExprs{Nil{}, acc}: cfg_set_rlist(st, b5k_list_rev(U32, acc))
-    case Succ{+p} LTExprs{Con{h, t}, acc}:
-      +st1 = low_go(p, env, st, LTExpr{h}, False{})
-      low_go(p, env, st1, LTExprs{t, Con{cfg_res(st1), acc}}, False{})
-    case Succ{_} LTCases{_, _, Nil{}, _, _, _, _, _, _}: cfg_seal(st, TFail{1})
-    case Succ{+p} LTCases{+base_vm, +base_nvm, Con{Case{+ps, +body}, rest}, +vscruts, +sc_scruts, +tregs, +res_reg,
-      +merge_blk, +drops}:
-      match rest:
+    case Succ{_} WG{Nil{},bt}: ldf(st,b5k_list_rev(U32,bt))
+    case Succ{+p} WG{Con{h,t},bt}:
+      +k = lab(p,e,st,WA{h},False{})
+      lab(p,e,k,WG{t,Con{lm(k),bt}},False{})
+    case Succ{_} WR{_,_,Nil{},_,_,_,_,_,_}: lap(st,TFail{1})
+    case Succ{+p} WR{+j,+d,Con{Case{+ps,+o},ad},+y,+u,+a1,+q,+n,+w}:
+      match ad:
         case Nil{}:
-          +st0 = st
-          prev_mg = cfg_flag(st0, True{})
-          st1 = low_match_pats_sct(64n, env, cfg_set_vm_nvm(st0, base_vm, base_nvm), ps, vscruts, sc_scruts, tregs,
-            body, 0, False{})
-          st1b = low_emit_case_sinks(drops, st1, ps, body)
-          +st2 = low_go(p, env, st1b, LTExpr{body}, is_tail)
-          cfg_fin_branch(st2, cfg_flag(st2, False{}), res_reg, cfg_res(st2), merge_blk, prev_mg)
-        case Con{+rh, +rt}:
-          pick = low_grp_find(vscruts, GPNone{}, env, ps, Con{Case{ps, body}, Con{rh, rt}}, 0)
-          low_go(p, env, st, LTCasesGrp{base_vm, base_nvm, Con{Case{ps, body}, Con{rh, rt}},
-            vscruts, sc_scruts, tregs, res_reg, merge_blk, pick, drops}, is_tail)
-    case Succ{+p} LTCasesGrp{+base_vm, +base_nvm, Con{Case{+ps, +body}, rest}, +vscruts, +sc_scruts, +tregs, +res_reg,
-      +merge_blk, GPNone{}, +drops}:
-      +st0 = st
-      prev_mg = cfg_flag(st0, True{})
-      +st_f = cfg_alloc(st0, True{})
-      +nxt_blk = cfg_res(st_f)
-      st1 = low_match_case_pats(env, cfg_set_vm_nvm(st_f, base_vm, base_nvm), ps, vscruts, sc_scruts, tregs, body,
-        nxt_blk)
-      st1b = low_emit_case_sinks(drops, st1, ps, body)
-      +st2 = low_go(p, env, st1b, LTExpr{body}, is_tail)
-      st3 = cfg_start(cfg_fin_branch(st2, cfg_flag(st2, False{}), res_reg, cfg_res(st2), merge_blk, prev_mg), nxt_blk)
-      low_go(p, env, st3, LTCases{base_vm, base_nvm, rest, vscruts, sc_scruts, tregs, res_reg, merge_blk, drops},
-        is_tail)
-    case Succ{p} LTCasesGrp{base_vm, base_nvm, _, +vscruts, +sc_scruts, +tregs, res_reg, merge_blk,
-      GPHit{+col, spec, grp, Nil{}}, drops}:
-      +st0 = st
-      gtr = low_grp_emit_take(env, st0, spec, col, vscruts, sc_scruts, tregs)
-      sgrp = opt_mapl(~Case, ~U32, ~Case, ~(cl => c => low_splice_case(cl, c)), col, grp)
-      low_go(p, env, st0,
-        LTCasesTake{base_vm, base_nvm, gtr, sgrp, Nil{}, 0, vscruts, sc_scruts, tregs, res_reg, merge_blk, drops},
-        is_tail)
-    case Succ{p} LTCasesGrp{base_vm, base_nvm, _, +vscruts, +sc_scruts, +tregs, res_reg, merge_blk,
-      GPHit{+col, HCCtr{+sym, +nf}, grp, Con{th, tt}}, drops}:
-      +st_f = cfg_alloc(st, True{})
-      +tail_blk = cfg_res(st_f)
-      +st_ok = low_opt_test_tag(True{}, st_f, low_nth(U32, U32.to_nat(col), 0, vscruts),
-        low_nth(U32, U32.to_nat(col), 0, tregs), um_get0(env_map(env, 0), sym), tail_blk)
-      gtr = low_grp_emit_take(env, st_ok, HCCtr{sym, nf}, col, vscruts, sc_scruts, tregs)
-      sgrp = opt_mapl(~Case, ~U32, ~Case, ~(cl => c => low_splice_case(cl, c)), col, grp)
-      low_go(p, env, st_ok,
-        LTCasesTake{base_vm, base_nvm, gtr, sgrp, Con{th, tt}, tail_blk, vscruts, sc_scruts, tregs, res_reg, merge_blk,
-        drops}, is_tail)
-    case Succ{_} LTCasesGrp{_, _, _, _, _, _, _, _, _, _}: cfg_seal(st, TFail{1})
-    case Succ{p} LTCasesTake{base_vm, base_nvm, GrpTakeRes{st1, vs1, scs1, trs1}, grp, Nil{}, _, _, _, _, res_reg,
-      merge_blk, drops}:
-      low_go(p, env, st1, LTCases{base_vm, base_nvm, grp, vs1, scs1, trs1, res_reg, merge_blk, drops}, is_tail)
-    case Succ{+p} LTCasesTake{+base_vm, +base_nvm, GrpTakeRes{st1, vs1, scs1, trs1}, grp, Con{th, tt}, tail_blk,
-      orig_vs, orig_scs, orig_trs, +res_reg, +merge_blk, +drops}:
-      st_g = low_go(p, env, st1, LTCases{base_vm, base_nvm, grp, vs1, scs1, trs1, res_reg, merge_blk, drops}, is_tail)
-      low_go(p, env, cfg_start(st_g, tail_blk),
-        LTCases{base_vm, base_nvm, Con{th, tt}, orig_vs, orig_scs, orig_trs, res_reg, merge_blk, drops}, is_tail)
-    case Succ{_} LTCmpCases{_, _, Nil{}, _, _, _, _, _}: cfg_seal(st, TFail{1})
-    case Succ{+p} LTCmpCases{+base_vm, +base_nvm, Con{Case{Con{_, Nil{}}, +body}, Nil{}}, _, _, +res_reg, +merge_blk,
-      drops}:
-      +st0 = st
-      prev_mg = cfg_flag(st0, True{})
-      st1 = low_emit_case_sinks(drops, cfg_set_vm_nvm(st0, base_vm, base_nvm), Nil{}, body)
-      +st2 = low_go(p, env, st1, LTExpr{body}, is_tail)
-      cfg_fin_branch(st2, cfg_flag(st2, False{}), res_reg, cfg_res(st2), merge_blk, prev_mg)
-    case Succ{p} LTCmpCases{base_vm, base_nvm, Con{Case{Con{PWild{}, Nil{}}, body}, Con{_, _}}, va, vb, res_reg,
-      merge_blk, drops}:
-      low_go(p, env, st, LTCmpCases{base_vm, base_nvm, [Case{[PWild{}], body}], va, vb, res_reg, merge_blk, drops},
-        is_tail)
-    case Succ{+p} LTCmpCases{+base_vm, +base_nvm, Con{Case{Con{p_other, Nil{}}, +body}, Con{rh, rt}}, +va, +vb,
-      +res_reg, +merge_blk, +drops}:
-      +st0 = st
-      prev_mg = cfg_flag(st0, True{})
-      +code = low_pat_code(env_map(env, 6), True{}, p_other)
-      cop = Bool.pick(U32, U32.is_eq(code, 1), B5K_CMP_LT(),
-        Bool.pick(U32, U32.is_eq(code, 2), B5K_CMP_EQ(), B5K_CMP_GT()))
-      +st_c = cfg_alloc(st0, False{})
-      +st_o = cfg_alloc(cfg_emit(st_c, ICmp{cfg_res(st_c), cop, va, vb}), True{})
-      +st_f = cfg_alloc(st_o, True{})
-      +nxt_blk = cfg_res(st_f)
-      st_b0 = cfg_set_vm_nvm(cfg_start(cfg_seal(st_f, TBr{cfg_res(st_c), cfg_res(st_o), nxt_blk}), cfg_res(st_o)),
-        base_vm, base_nvm)
-      +st2 = low_go(p, env, low_emit_case_sinks(drops, st_b0, Nil{}, body), LTExpr{body}, is_tail)
-      st3 = cfg_start(cfg_fin_branch(st2, cfg_flag(st2, False{}), res_reg, cfg_res(st2), merge_blk, prev_mg), nxt_blk)
-      low_go(p, env, st3, LTCmpCases{base_vm, base_nvm, Con{rh, rt}, va, vb, res_reg, merge_blk, drops}, is_tail)
-    case Succ{+p} LTMatStart{+base_vm, +base_nvm, +cs1, +vscruts1, sc_scruts1}:
-      +st_t = low_emit_tag_cache(vscruts1, env, st, cs1, 0, Nil{})
-      +st2 = cfg_alloc(st_t, False{})
-      +st3 = cfg_alloc(st2, True{})
-      drops = low_mat_drops_cs(base_vm, base_nvm, cs1)
-      st4 = low_go(p, env, cfg_set_merged(st3, False{}),
-        LTCases{base_vm, base_nvm, cs1, vscruts1, sc_scruts1, cfg_rlist(st_t), cfg_res(st2), cfg_res(st3), drops},
-        is_tail)
-      cfg_end_merge(st4, base_vm, base_nvm, cfg_res(st3), cfg_res(st2))
-    case Succ{+p} LTMatOne{_, _, s0, _, 1, _}: low_go(p, env, st, LTExpr{s0}, is_tail)
-    case Succ{+p} LTMatOne{_, _, s0, _, 2, _}:
-      +st1 = low_go(p, env, st, LTExpr{s0}, False{})
-      low_emit_u32_intr(st1, 21, [cfg_res(st1)])
-    case Succ{+p} LTMatOne{+base_vm, +base_nvm, _, +cs, _, CMHit{ea, eb}}:
-      +st1 = low_go(p, env, st, LTExpr{ea}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{eb}, False{})
-      +st3 = cfg_alloc(st2, False{})
-      +st4 = cfg_alloc(st3, True{})
-      drops = low_mat_drops_cs(base_vm, base_nvm, cs)
-      st5 = low_go(p, env, cfg_set_merged(st4, False{}),
-        LTCmpCases{base_vm, base_nvm, cs, cfg_res(st1), cfg_res(st2), cfg_res(st3), cfg_res(st4), drops}, is_tail)
-      cfg_end_merge(st5, base_vm, base_nvm, cfg_res(st4), cfg_res(st3))
-    case Succ{+p} LTMatOne{+base_vm, +base_nvm, +s0, cs, _, CMNone{}}:
-      +st1 = low_go(p, env, st, LTExprs{[s0], Nil{}}, False{})
-      low_go(p, env, st1,
-        LTMatStart{base_vm, base_nvm, cs, cfg_rlist(st1), low_exprs_sc_codes(env, base_vm, base_nvm, [s0])}, is_tail)
-    case Succ{_} LTAppFn{_, _, fid, _, vargs, True{}, _}: low_app_direct(st, fid, vargs, is_tail)
-    case Succ{_} LTAppFn{_, _, fid, +ar, +vargs, False{}, True{}}:
-      +st1 = low_app_direct(st, fid, low_take_u32(U32.to_nat(ar), vargs), False{})
-      low_apply_chain(low_drop(U32, U32.to_nat(ar), vargs), st1, cfg_res(st1))
-    case Succ{p} LTAppFn{sym, +args, _, _, _, False{}, False{}}:
-      +tmp = U32.add(env_sym(env, 0), U32.add(b5k_list_len(Expr, args), 2))
-      low_go(p, env, st,
-        LTExpr{ELam{[Param{tmp, None{}, False{}, False{}}], EApp{EVar{sym}, b5k_list_app(Expr, args, [EVar{tmp}])}}},
-        False{})
-    case Succ{p} LTAppSym{sym, args, 0, 0, 0}:
-      +st1 = low_go(p, env, st, LTExprs{args, Nil{}}, False{})
-      low_emit_ctor_expr(env, st1, sym, cfg_rlist(st1))
-    case Succ{p} LTAppSym{+sym, Con{+ty, Con{+c, Con{+t, Con{+f, Nil{}}}}}, 0, 0, fv}:
-      +is_bp = b5k_str_eq(symtab_name(env_syms(env), sym), "Bool.pick")
-      low_go(p, env, st, LTAppPick{is_bp, sym, Con{ty, Con{c, Con{t, Con{f, Nil{}}}}}, c, t, f, fv}, is_tail)
-    case Succ{p} LTAppPick{True{}, _, _, c, +t, +f, _}:
-      +st0 = st
-      +base_vm = cfg_map(st0, False{})
-      +base_nvm = cfg_map(st0, True{})
-      fvs = fv_go(U32.to_nat(2048), base_vm, UM0{}, UIExprs{[t, f]}, Nil{})
-      st1 = low_emit_pick_sinks(fvs, st0, base_vm, base_nvm, t, f)
-      low_go(p, env, st1, LTExpr{EIf{c, t, f}}, is_tail)
-    case Succ{p} LTAppPick{False{}, sym, args, _, _, _, fv}:
-      low_go(p, env, st, LTAppDef{sym, args, fv}, is_tail)
-    case Succ{p} LTAppSym{sym, args, 0, 0, fv}:
-      low_go(p, env, st, LTAppDef{sym, args, fv}, is_tail)
-    case Succ{+p} LTAppDef{+sym, +args, fv}:
-      +fid0 = U32.sub(fv, 1)
-      +ar0 = um_get0(env_map(env, 3), fid0)
-      +sa_fid1 = um_get(env_map(env, 2), env_sym(env, 2))
-      +use_sa = Bool.and(Bool.and(U32.is_ne(ar0, 2), U32.is_eq(b5k_list_len(Expr, args), 2)),
-        Bool.and(U32.is_ne(sa_fid1, 0), b5k_str_eq(symtab_name(env_syms(env), sym), "String.append")))
-      +fid = Bool.pick(U32, use_sa, U32.sub(sa_fid1, 1), fid0)
-      +ar = Bool.pick(U32, use_sa, 2, ar0)
-      +st1 = low_go(p, env, st, LTExprs{low_filter_erased(args, um_get(env_map(env, 4), fid), 0), Nil{}}, False{})
-      +vargs = cfg_rlist(st1)
-      +nargs = b5k_u32_list_len(vargs)
-      low_go(p, env, st1, LTAppFn{sym, args, fid, ar, vargs, U32.is_eq(nargs, ar), U32.is_gt(nargs, ar)}, is_tail)
-    case Succ{p} LTAppSym{sym, Con{a, Nil{}}, 0, +icode, _}:
-      low_go(p, env, st, LTAppIntr1{sym, a, icode, low_intr_is_bin(icode)}, False{})
-    case Succ{p} LTAppIntr1{sym, a, _, True{}}:
-      +tmp = env_sym(env, 0)
-      low_go(p, env, st, LTExpr{ELam{[Param{tmp, None{}, False{}, False{}}], EApp{EVar{sym}, [a, EVar{tmp}]}}}, False{})
-    case Succ{p} LTAppIntr1{_, +a, icode, False{}}:
-      +icode2 = low_shift_code(env_syms(env), env_map(env, 6), icode, [a])
-      +st1 = low_go(p, env, st,
-        LTExprs{Bool.pick(List<&2, Expr>, Bool.and(U32.is_ge(icode2, 60), U32.is_lt(icode2, 100)), Nil{}, [a]), Nil{}},
-        False{})
-      low_emit_u32_intr(st1, icode2, cfg_rlist(st1))
-    case Succ{p} LTAppSym{_, +args, 0, +icode, _}:
-      +icode2 = low_shift_code(env_syms(env), env_map(env, 6), icode, args)
-      +st1 = low_go(p, env, st,
-        LTExprs{Bool.pick(List<&2, Expr>, Bool.and(U32.is_ge(icode2, 60), U32.is_lt(icode2, 100)),
-        low_drop(Expr, 1n, args), args), Nil{}}, False{})
-      low_emit_u32_intr(st1, icode2, cfg_rlist(st1))
-    case Succ{p} LTAppSym{_, args, lv, _, _}:
-      +st1 = low_go(p, env, st, LTExprs{args, Nil{}}, False{})
-      low_apply_chain(cfg_rlist(st1), st1, U32.sub(lv, 1))
-    case Succ{p} LTVar{+sym, 0, 0}:
-      +ic = low_intr_code(env_map(env, 5), sym)
-      +t1 = env_sym(env, 0)
-      +t2 = U32.add(t1, 1)
-      is_u1 = Bool.or(Bool.and(U32.is_ge(ic, 19), U32.is_le(ic, 23)),
-        Bool.or(Bool.or(U32.is_eq(ic, 26), U32.is_eq(ic, 27)),
-        Bool.or(Bool.and(U32.is_ge(ic, 50), U32.is_le(ic, 53)),
-        Bool.or(Bool.and(U32.is_ge(ic, 137), U32.is_le(ic, 153)),
-        Bool.or(U32.is_eq(ic, 158),
-        Bool.or(U32.is_eq(ic, 160), Bool.or(U32.is_eq(ic, 161), Bool.or(U32.is_eq(ic, 165), U32.is_eq(ic, 186)))))))))
-      low_go(p, env, st,
-        Bool.pick(LowTask, U32.is_zero(ic), LTExpr{ECtr{sym, Nil{}}},
-        LTExpr{Bool.pick(Expr, is_u1, ELam{[Param{t1, None{}, False{}, False{}}], EApp{EVar{sym}, [EVar{t1}]}},
-        ELam{[Param{t1, None{}, False{}, False{}}],
-        ELam{[Param{t2, None{}, False{}, False{}}], EApp{EVar{sym}, [EVar{t1}, EVar{t2}]}}})}), False{})
-    case Succ{p} LTVar{+sym, 0, +fid1}:
-      +ar = um_get0(env_map(env, 3), U32.sub(fid1, 1))
-      +t1 = env_sym(env, 0)
-      +t2 = U32.add(t1, 1)
-      low_go(p, env, st,
-        Bool.pick(LowTask, U32.is_zero(ar), LTExpr{EApp{EVar{sym}, Nil{}}},
-        LTExpr{Bool.pick(Expr, U32.is_eq(ar, 2),
-        ELam{[Param{t1, None{}, False{}, False{}}],
-        ELam{[Param{t2, None{}, False{}, False{}}], EApp{EVar{sym}, [EVar{t1}, EVar{t2}]}}},
-        ELam{[Param{t1, None{}, False{}, False{}}], EApp{EVar{sym}, [EVar{t1}]}})}), False{})
-    case Succ{_} LTVar{_, lv, _}: cfg_set_res(st, U32.sub(lv, 1))
-    case Succ{_} LTExpr{ENum{v}}: low_emit_const(st, v)
-    case Succ{_} LTExpr{EFlt{bits}}: (+st1 = cfg_alloc(st, False{}); cfg_emit(st1, IFlt{cfg_res(st1), bits}))
-    case Succ{_} LTExpr{EChr{c}}: low_emit_const(st, c)
-    case Succ{_} LTExpr{EUnit{}}: low_emit_ctor(st, 7, Nil{})
-    case Succ{_} LTExpr{EStr{s}}: low_str_lit(s, st)
-    case Succ{p} LTExpr{EVar{+sym}}:
-      +st0 = st
-      low_go(p, env, st0, LTVar{sym, um_get(cfg_map(st0, False{}), sym), um_get(env_map(env, 2), sym)}, is_tail)
-    case Succ{p} LTExpr{ERef{sym}}: low_go(p, env, st, LTExpr{EVar{sym}}, is_tail)
-    case Succ{+p} LTExpr{EOp{+op, +a, +b}}:
-      +st0 = st
-      +is_add = Bool.or(U32.is_eq(op, 19),
-        Bool.and(U32.is_zero(op),
-        Bool.or(low_is_num_expr(16n, env, cfg_map(st0, False{}), cfg_map(st0, True{}), a),
-        low_is_num_expr(16n, env, cfg_map(st0, False{}), cfg_map(st0, True{}), b))))
-      +is_nat = Bool.and(U32.is_zero(op), Bool.or(low_is_nat_expr(8n, env, a), low_is_nat_expr(8n, env, b)))
-      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{b}, False{})
-      low_emit_op_go(is_add, U32.is_zero(op), is_nat, env, st2, op, cfg_res(st1), cfg_res(st2))
-    case Succ{p} LTExpr{EUnOp{1, a}}: low_go(p, env, st, LTExpr{a}, is_tail)
-    case Succ{p} LTExpr{EUnOp{+op, a}}:
-      +st1 = low_go(p, env, st, LTExpr{a}, False{})
-      low_emit_un(st1, Bool.pick(U32, U32.is_eq(op, 9), 1, op), cfg_res(st1))
-    case Succ{+p} LTLetUnbox{pa, pb, UArrGet{a, i, sc}, +body}:
-      +st0 = st
-      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{i}, False{})
-      +st3 = low_emit_arr_one(st2, 78, [cfg_res(st1), cfg_res(st2)])
-      cfg_set_vm_nvm(low_go(p, env,
-        low_match_pats_sc(64n, env, st3, [pa, pb], [cfg_res(st1), cfg_res(st3)], [0, sc], body, 0, False{}),
-        LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{}))
-    case Succ{+p} LTLetUnbox{pa, pb, UArrOp2{aop, args, sc1}, +body}:
-      +st0 = st
-      +st1 = low_go(p, env, st0, LTExprs{args, Nil{}}, False{})
-      +st2 = cfg_alloc(st1, False{})
-      +st3 = cfg_alloc(st2, False{})
-      cfg_set_vm_nvm(low_go(p, env,
-        low_match_pats_sc(64n, env, cfg_emit(st3, IArrOp{[cfg_res(st2), cfg_res(st3)], aop, cfg_rlist(st1)}), [pa, pb],
-        [cfg_res(st2), cfg_res(st3)], [0, sc1], body, 0, False{}), LTExpr{body}, is_tail), cfg_map(st0, False{}),
-        cfg_map(st0, True{}))
-    case Succ{+p} LTLetUnbox{pa, pb, UArrPair{+a, +b}, +body}:
-      +st0 = st
-      sa = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), a)
-      sb = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), b)
-      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{b}, False{})
-      cfg_set_vm_nvm(low_go(p, env,
-        low_match_pats_sc(64n, env, st2, [pa, pb], [cfg_res(st1), cfg_res(st2)], [sa, sb], body, 0, False{}),
-        LTExpr{body},
-        is_tail),
-        cfg_map(st0, False{}), cfg_map(st0, True{}))
-    case Succ{+p} LTLetUnbox{pa, pb, UArrNone{val}, body}:
-      low_go(p, env, st, LTLetPat{PPair{pa, pb}, val, body}, is_tail)
-    case Succ{+p} LTLetPat{pat, +val, +body}:
-      +st0 = st
-      val_sc = low_expr_sc_code(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val)
-      +st1 = low_go(p, env, st0, LTExpr{val}, False{})
-      cfg_set_vm_nvm(low_go(p, env, low_match_pats_sc(64n, env, st1, [pat], [cfg_res(st1)], [val_sc], body, 0, False{}),
-        LTExpr{body}, is_tail), cfg_map(st0, False{}), cfg_map(st0, True{}))
-    case Succ{+p} LTExpr{ELet{PPair{pa, pb}, val, body}}:
-      +st0 = st
-      low_go(p, env, st0,
-        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val), body}, is_tail)
-    case Succ{+p} LTExpr{ELet{PCtr{+sym, Con{+pa, Con{+pb, Nil{}}}}, +val, +body}}:
-      +st0 = st
-      low_go(p, env, st0,
-        Bool.pick(LowTask, U32.is_eq(um_get(env_map(env, 6), sym), 13),
-        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val), body},
-        LTLetPat{PCtr{sym, [pa, pb]}, val, body}), is_tail)
-    case Succ{+p} LTExpr{ELet{pat, val, body}}: low_go(p, env, st, LTLetPat{pat, val, body}, is_tail)
-    case Succ{+p} LTExpr{EIf{cond, ENum{1}, ENum{0}}}: low_go(p, env, st, LTExpr{cond}, is_tail)
-    case Succ{+p} LTExpr{EIf{cond, ENum{0}, ENum{1}}}:
-      +st1 = low_go(p, env, st, LTExpr{cond}, False{})
-      low_emit_u32_intr(st1, 21, [cfg_res(st1)])
-    case Succ{+p} LTExpr{EIf{cond, +t, +f}}:
-      +st0 = st
-      +base_vm = cfg_map(st0, False{})
-      +base_nvm = cfg_map(st0, True{})
-      +fvs = fv_go(U32.to_nat(2048), base_vm, UM0{}, UIExprs{[t, f]}, Nil{})
-      +st1 = low_go(p, env, st0, LTExpr{cond}, False{})
-      +st2 = cfg_alloc(st1, True{})
-      +st3 = cfg_alloc(st2, True{})
-      +st4 = cfg_alloc(st3, True{})
-      +st5 = cfg_alloc(st4, False{})
-      st_t0 = cfg_start(cfg_seal(st5, TBr{cfg_res(st1), cfg_res(st2), cfg_res(st3)}), cfg_res(st2))
-      st_t1 = low_emit_if_sinks(fvs, st_t0, base_vm, base_nvm, t, f)
-      +st6 = low_go(p, env, st_t1, LTExpr{t}, is_tail)
-      +st7 = cfg_fin_branch(st6, cfg_flag(st6, False{}), cfg_res(st5), cfg_res(st6), cfg_res(st4), False{})
-      st_f0 = cfg_set_vm_nvm(cfg_start(st7, cfg_res(st3)), base_vm, base_nvm)
-      st_f1 = low_emit_if_sinks(fvs, st_f0, base_vm, base_nvm, f, t)
-      +st8 = low_go(p, env, st_f1, LTExpr{f}, is_tail)
-      st9 = cfg_fin_branch(st8, cfg_flag(st8, False{}), cfg_res(st5), cfg_res(st8), cfg_res(st4), cfg_flag(st7, True{}))
-      cfg_end_merge(st9, base_vm, base_nvm, cfg_res(st4), cfg_res(st5))
-    case Succ{p} LTExpr{ECtr{sym, fs}}:
-      +st1 = low_go(p, env, st, LTExprs{fs, Nil{}}, False{})
-      low_emit_ctor_expr(env, st1, sym, cfg_rlist(st1))
-    case Succ{p} LTExpr{EApp{ERef{sym}, args}}: low_go(p, env, st, LTExpr{EApp{EVar{sym}, args}}, is_tail)
-    case Succ{p} LTExpr{EApp{EVar{+sym}, args}}:
-      +st0 = st
-      low_go(p, env, st0,
-        LTAppSym{sym, args, um_get(cfg_map(st0, False{}), sym), low_intr_code(env_map(env, 5), sym),
-        um_get(env_map(env, 2), sym)}, is_tail)
-    case Succ{+p} LTExpr{EApp{other, args}}:
-      +st1 = low_go(p, env, st, LTExpr{other}, False{})
-      +st2 = low_go(p, env, st1, LTExprs{args, Nil{}}, False{})
-      low_apply_chain(cfg_rlist(st2), st2, cfg_res(st1))
-    case Succ{+p} LTExpr{EMat{Con{val, Nil{}}, Con{Case{Con{PPair{pa, pb}, Nil{}}, body}, Nil{}}}}:
-      +st0 = st
-      low_go(p, env, st0,
-        LTLetUnbox{pa, pb, low_unbox_pair(env, cfg_map(st0, False{}), cfg_map(st0, True{}), val), body}, is_tail)
-    case Succ{+p} LTExpr{EMat{Con{+s0, Nil{}}, +cs}}:
-      +st0 = st
-      +base_vm = cfg_map(st0, False{})
-      +base_nvm = cfg_map(st0, True{})
-      low_go(p, env, st0,
-        LTMatOne{base_vm, base_nvm, s0, cs, low_bool_match_kind(env_map(env, 6), cs),
-        low_cmp_match_info(env, base_vm, s0, cs)}, is_tail)
-    case Succ{+p} LTExpr{EMat{+scruts, +cs}}:
-      +st0 = st
-      +base_vm = cfg_map(st0, False{})
-      +base_nvm = cfg_map(st0, True{})
-      sc_scruts = low_exprs_sc_codes(env, base_vm, base_nvm, scruts)
-      +st1 = low_go(p, env, st0, LTExprs{scruts, Nil{}}, False{})
-      low_go(p, env, st1, LTMatStart{base_vm, base_nvm, cs, cfg_rlist(st1), sc_scruts}, is_tail)
-    case Succ{p} LTExpr{EAnn{EDo{+ss}, typ}}:
-      +th = low_type_head(env_syms(env), typ)
-      +e1 = Bool.pick(LowEnv, String.is_empty(th), low_env_for_do(env, ss), low_env_with_monad(th, env))
-      low_go(p, e1, st, LTExpr{low_desugar_do(e1, ss)}, is_tail)
-    case Succ{p} LTExpr{EAnn{+v, typ}}:
-      +syms = env_syms(env)
-      +th = low_type_head(syms, typ)
-      +is_f = b5k_str_eq(th, "F32")
-      +is_n = b5k_str_eq(th, "Nat")
-      +is_num = Bool.or(is_f, Bool.or(b5k_str_eq(th, "U32"), is_n))
-      +v2 = Bool.pick(Expr, is_num, low_map_ops(32n, Bool.pick(U32, is_f, 1, Bool.pick(U32, is_n, 2, 0)), v), v)
-      low_go(p, env, st,
-        LTExpr{Bool.pick(Expr, Bool.or(String.is_empty(th), is_num), v2, low_map_custom_ops(32n, syms, th, v2))},
-        is_tail)
-    case Succ{p} LTExpr{EList{es}}:
-      +st1 = low_go(p, env, st, LTExprs{es, Nil{}}, False{})
-      low_list_chain(cfg_rlist(st1), st1)
-    case Succ{+p} LTExpr{EPair{a, b}}:
-      +st1 = low_go(p, env, st, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{b}, False{})
-      low_emit_ctor(st2, 6, [cfg_res(st1), cfg_res(st2)])
-    case Succ{+p} LTExpr{EArrNew{es}}:
+          +l = st
+          a3 = la7(l,True{})
+          k = la1(64n,e,WN{WC{lak(l,j,d),ps,y,u,a1},0,Nil{}},Nil{},o,False{})
+          b2 = lba(w,k,ps,o)
+          +r = lab(p,e,b2,WA{o},g)
+          lbj(r,la7(r,False{}),q,lm(r),n,a3)
+        case Con{+rh,+rt}:
+          ch = le9(y,WU{},e,ps,Con{Case{ps,o},Con{rh,rt}},0)
+          lab(p,e,st,WQ{j,d,Con{Case{ps,o},Con{rh,rt}},y,u,a1,q,n,ch,w},g)
+    case Succ{+p} WQ{+j,+d,Con{Case{+ps,+o},ad},+y,+u,+a1,+q,+n,WU{},+w}:
+      +l = st
+      a3 = la7(l,True{})
+      +a9 = laa(l,True{})
+      +a5 = lm(a9)
+      k = lex(e,lak(a9,j,d),ps,y,u,a1,o,a5)
+      b2 = lba(w,k,ps,o)
+      +r = lab(p,e,b2,WA{o},g)
+      a2 = lan(lbj(r,la7(r,False{}),q,lm(r),n,a3),a5)
+      lab(p,e,a2,WR{j,d,ad,y,u,a1,q,n,w},g)
+    case Succ{p} WQ{j,d,_,+y,+u,+a1,q,n,W9{+al,ci,am,Nil{}},w}:
+      +l = st
+      bu = ldr(e,l,ci,al,y,u,a1)
+      b3 = opt_mapl(~Case,~U32,~Case,~(cl => c => ld6(cl,c)),al,am)
+      lab(p,e,l,WS{j,d,bu,b3,Nil{},0,y,u,a1,q,n,w},g)
+    case Succ{p} WQ{j,d,_,+y,+u,+a1,q,n,W9{+al,W5{+x,+nf},am,Con{th,tt}},w}:
+      +a9 = laa(st,True{})
+      +a6 = lm(a9)
+      +b4 = la5(True{},a9,low_nth(U32,U32.to_nat(al),0,y),low_nth(U32,U32.to_nat(al),0,a1),lbb(lae(e,0),x),a6)
+      bu = ldr(e,b4,W5{x,nf},al,y,u,a1)
+      b3 = opt_mapl(~Case,~U32,~Case,~(cl => c => ld6(cl,c)),al,am)
+      lab(p,e,b4,WS{j,d,bu,b3,Con{th,tt},a6,y,u,a1,q,n,w},g)
+    case Succ{_} WQ{_,_,_,_,_,_,_,_,_,_}: lap(st,TFail{1})
+    case Succ{p} WS{j,d,QM{k,bv,b5,b6},am,Nil{},_,_,_,_,q,n,w}:
+      lab(p,e,k,WR{j,d,am,bv,b5,b6,q,n,w},g)
+    case Succ{+p} WS{+j,+d,QM{k,bv,b5,b6},am,Con{th,tt},a6,b7,aw,ax,+q,+n,+w}:
+      ck = lab(p,e,k,WR{j,d,am,bv,b5,b6,q,n,w},g)
+      lab(p,e,lan(ck,a6),WR{j,d,Con{th,tt},b7,aw,ax,q,n,w},g)
+    case Succ{_} WK{_,_,Nil{},_,_,_,_,_}: lap(st,TFail{1})
+    case Succ{+p} WK{+j,+d,Con{Case{Con{_,Nil{}},+o},Nil{}},_,_,+q,+n,w}:
+      +l = st
+      a3 = la7(l,True{})
+      k = lba(w,lak(l,j,d),Nil{},o)
+      +r = lab(p,e,k,WA{o},g)
+      lbj(r,la7(r,False{}),q,lm(r),n,a3)
+    case Succ{p} WK{j,d,Con{Case{Con{PWild{},Nil{}},o},Con{_,_}},va,vb,q,n,w}:
+      lab(p,e,st,WK{j,d,[Case{[PWild{}],o}],va,vb,q,n,w},g)
+    case Succ{+p} WK{+j,+d,Con{Case{Con{b8,Nil{}},+o},Con{rh,rt}},+va,+vb,+q,+n,+w}:
+      +l = st
+      a3 = la7(l,True{})
+      +bm = lcv(lae(e,6),True{},b8)
+      cr = Bool.pick(U32,U32.is_eq(bm,1),B5K_CMP_LT(),Bool.pick(U32,U32.is_eq(bm,2),B5K_CMP_EQ(),B5K_CMP_GT()))
+      +b9 = laa(l,False{})
+      +ba = laa(lad(b9,ICmp{lm(b9),cr,va,vb}),True{})
+      +a9 = laa(ba,True{})
+      +a5 = lm(a9)
+      bw = lak(lan(lap(a9,TBr{lm(b9),lm(ba),a5}),lm(ba)),j,d)
+      +r = lab(p,e,lba(w,bw,Nil{},o),WA{o},g)
+      a2 = lan(lbj(r,la7(r,False{}),q,lm(r),n,a3),a5)
+      lab(p,e,a2,WK{j,d,Con{rh,rt},va,vb,q,n,w},g)
+    case Succ{+p} W7{+j,+d,+by,+ac,ae}:
+      +bn = lc8(ac,e,st,by,0,Nil{})
+      +r = laa(bn,False{})
+      +a2 = laa(r,True{})
+      w = ldy(j,d,by)
+      +aa = lab(p,e,lce(a2,False{}),WR{j,d,by,ac,ae,laz(bn),lm(r),lm(a2),w},g)
+      lay(lak(Bool.pick(QB,la7(aa,True{}),lan(aa,lm(a2)),aa),j,d),lm(r))
+    case Succ{+p} WW{_,_,s0,_,1,_}: lab(p,e,st,WA{s0},g)
+    case Succ{+p} WW{_,_,s0,_,2,_}:
+      +k = lab(p,e,st,WA{s0},False{})
+      lbv(k,21,[lm(k)])
+    case Succ{+p} WW{+j,+d,_,+cs,_,WA4{ea,eb}}:
+      +k = lab(p,e,st,WA{ea},False{})
+      +r = lab(p,e,k,WA{eb},False{})
+      +a2 = laa(r,False{})
+      +aa = laa(a2,True{})
+      w = ldy(j,d,cs)
+      +af = lab(p,e,lce(aa,False{}),WK{j,d,cs,lm(k),lm(r),lm(a2),lm(aa),w},g)
+      lay(lak(Bool.pick(QB,la7(af,True{}),lan(af,lm(aa)),af),j,d),lm(a2))
+    case Succ{+p} WW{+j,+d,+s0,cs,_,WAU{}}:
+      +k = lab(p,e,st,WG{[s0],Nil{}},False{})
+      lab(p,e,k,W7{j,d,cs,laz(k),lca(e,j,d,[s0])},g)
+    case Succ{_} WAH{_,_,b0,_,a7,True{},_}: lei(st,b0,a7,g)
+    case Succ{_} WAH{_,_,b0,+ar,+a7,False{},True{}}:
+      +k = lei(st,b0,lfb(U32.to_nat(ar),a7),False{})
+      lb8(low_drop(U32,U32.to_nat(ar),a7),k,lm(k))
+    case Succ{p} WAH{x,+z,_,_,_,False{},False{}}:
+      +bb = U32.add(lcp(e,0),U32.add(b5k_list_len(Expr,z),2))
+      lab(p,e,st,WA{ELam{[Param{bb,None{},False{},False{}}],EApp{EVar{x},b5k_list_app(Expr,z,[EVar{bb}])}}},False{})
+    case Succ{p} WP{x,z,0,0,0}:
+      +k = lab(p,e,st,WG{z,Nil{}},False{})
+      lda(e,k,x,laz(k))
+    case Succ{p} WP{+x,Con{+ty,Con{+c,Con{+t,Con{+f,Nil{}}}}},0,0,fv}:
+      +c0 = b5k_str_eq(symtab_name(lbm(e),x),"Bool.pick")
+      lab(p,e,st,WAE{c0,x,Con{ty,Con{c,Con{t,Con{f,Nil{}}}}},c,t,f,fv},g)
+    case Succ{p} WAE{True{},_,_,c,+t,+f,_}:
+      +l = st
+      +j = laf(l,False{})
+      +d = laf(l,True{})
+      ag = la6(U32.to_nat(2048),j,UM0{},WI{[t,f]},Nil{})
+      k = lbw(True{},ag,l,j,d,t,f)
+      lab(p,e,k,WA{EIf{c,t,f}},g)
+    case Succ{p} WAE{False{},x,z,_,_,_,fv}:
+      lab(p,e,st,WAL{x,z,fv},g)
+    case Succ{p} WP{x,z,0,0,fv}:
+      lab(p,e,st,WAL{x,z,fv},g)
+    case Succ{+p} WAL{+x,+z,fv}:
+      +bo = U32.sub(fv,1)
+      +cm = lbb(lae(e,3),bo)
+      +ah = um_get(lae(e,2),lcp(e,2))
+      +at = Bool.and(Bool.and(U32.is_ne(cm,2),U32.is_eq(b5k_list_len(Expr,z),2)),
+        Bool.and(U32.is_ne(ah,0),b5k_str_eq(symtab_name(lbm(e),x),"String.append")))
+      +b0 = Bool.pick(U32,at,U32.sub(ah,1),bo)
+      +ar = Bool.pick(U32,at,2,cm)
+      +k = lab(p,e,st,WG{ldm(z,um_get(lae(e,4),b0),0),Nil{}},False{})
+      +a7 = laz(k)
+      +bc = b5k_u32_list_len(a7)
+      lab(p,e,k,WAH{x,z,b0,ar,a7,U32.is_eq(bc,ar),U32.is_gt(bc,ar)},g)
+    case Succ{p} WP{x,Con{a,Nil{}},0,+a0,_}:
+      bf = Bool.or(Bool.and(U32.is_ge(a0,1),U32.is_le(a0,18)),Bool.or(Bool.or(U32.is_eq(a0,24),U32.is_eq(a0,25)),
+        Bool.or(Bool.and(U32.is_ge(a0,40),U32.is_le(a0,49)),
+        Bool.or(Bool.or(U32.is_eq(a0,66),Bool.and(U32.is_ge(a0,154),U32.is_le(a0,156))),
+        Bool.or(Bool.and(U32.is_ge(a0,162),U32.is_le(a0,164)),
+        Bool.or(U32.is_eq(a0,166),Bool.or(U32.is_eq(a0,167),U32.is_eq(a0,170))))))))
+      lab(p,e,st,WAB{x,a,a0,bf},False{})
+    case Succ{p} WAB{x,a,_,True{}}:
+      +bb = lcp(e,0)
+      lab(p,e,st,WA{ELam{[Param{bb,None{},False{},False{}}],EApp{EVar{x},[a,EVar{bb}]}}},False{})
+    case Succ{p} WAB{_,+a,a0,False{}}:
+      +a4 = ld9(lbm(e),lae(e,6),a0,[a])
+      +k = lab(p,e,st,WG{Bool.pick(List<&2,Expr>,Bool.and(U32.is_ge(a4,60),U32.is_lt(a4,100)),Nil{},[a]),Nil{}},False{})
+      lbv(k,a4,laz(k))
+    case Succ{p} WP{_,+z,0,+a0,_}:
+      +a4 = ld9(lbm(e),lae(e,6),a0,z)
+      +k = lab(p,e,st,WG{Bool.pick(List<&2,Expr>,Bool.and(U32.is_ge(a4,60),U32.is_lt(a4,100)),
+        low_drop(Expr,1n,z),z),Nil{}},False{})
+      lbv(k,a4,laz(k))
+    case Succ{p} WP{_,z,lv,_,_}:
+      +k = lab(p,e,st,WG{z,Nil{}},False{})
+      lb8(laz(k),k,U32.sub(lv,1))
+    case Succ{p} WAT{+x,0,0}:
+      +an = um_get(lae(e,5),x)
+      +ic = Bool.pick(U32,Bool.or(U32.is_le(an,65),U32.is_ge(an,100)),an,0)
+      +t1 = lcp(e,0)
+      +t2 = U32.add(t1,1)
+      c1 = Bool.or(Bool.and(U32.is_ge(ic,19),U32.is_le(ic,23)),Bool.or(Bool.or(U32.is_eq(ic,26),U32.is_eq(ic,27)),
+        Bool.or(Bool.and(U32.is_ge(ic,50),U32.is_le(ic,53)),Bool.or(Bool.and(U32.is_ge(ic,137),U32.is_le(ic,153)),
+        Bool.or(U32.is_eq(ic,158),
+        Bool.or(U32.is_eq(ic,160),Bool.or(U32.is_eq(ic,161),Bool.or(U32.is_eq(ic,165),U32.is_eq(ic,186)))))))))
+      lab(p,e,st,Bool.pick(QZ,U32.is_zero(ic),WA{ECtr{x,Nil{}}},
+        WA{Bool.pick(Expr,c1,ELam{[Param{t1,None{},False{},False{}}],EApp{EVar{x},[EVar{t1}]}},
+        ELam{[Param{t1,None{},False{},False{}}],
+        ELam{[Param{t2,None{},False{},False{}}],EApp{EVar{x},[EVar{t1},EVar{t2}]}}})}),False{})
+    case Succ{p} WAT{+x,0,+cn}:
+      +ar = lbb(lae(e,3),U32.sub(cn,1))
+      +t1 = lcp(e,0)
+      +t2 = U32.add(t1,1)
+      lab(p,e,st,Bool.pick(QZ,U32.is_zero(ar),WA{EApp{EVar{x},Nil{}}},WA{Bool.pick(Expr,U32.is_eq(ar,2),
+        ELam{[Param{t1,None{},False{},False{}}],
+        ELam{[Param{t2,None{},False{},False{}}],EApp{EVar{x},[EVar{t1},EVar{t2}]}}},
+        ELam{[Param{t1,None{},False{},False{}}],EApp{EVar{x},[EVar{t1}]}})}),False{})
+    case Succ{_} WAT{_,lv,_}: lay(st,U32.sub(lv,1))
+    case Succ{_} WA{ENum{v}}: lai(st,v)
+    case Succ{_} WA{EFlt{co}}: (+k = laa(st,False{});lad(k,IFlt{lm(k),co}))
+    case Succ{_} WA{EChr{c}}: lai(st,c)
+    case Succ{_} WA{EUnit{}}: lar(st,7,Nil{})
+    case Succ{_} WA{EStr{s}}: lgg(s,st)
+    case Succ{p} WA{EVar{+x}}:
+      +l = st
+      lab(p,e,l,WAT{x,um_get(laf(l,False{}),x),um_get(lae(e,2),x)},g)
+    case Succ{p} WA{ERef{x}}: lab(p,e,st,WA{EVar{x}},g)
+    case Succ{+p} WA{EOp{+op,+a,+b}}:
+      +l = st
+      +bh = Bool.or(U32.is_eq(op,19),Bool.and(U32.is_zero(op),Bool.or(lau(16n,e,laf(l,False{}),laf(l,True{}),a),
+        lau(16n,e,laf(l,False{}),laf(l,True{}),b))))
+      +bi = Bool.and(U32.is_zero(op),Bool.or(lbr(8n,e,a),lbr(8n,e,b)))
+      +k = lab(p,e,l,WA{a},False{})
+      +r = lab(p,e,k,WA{b},False{})
+      lfx(bh,U32.is_zero(op),bi,e,r,op,lm(k),lm(r))
+    case Succ{p} WA{EUnOp{1,a}}: lab(p,e,st,WA{a},g)
+    case Succ{p} WA{EUnOp{+op,a}}:
+      +k = lab(p,e,st,WA{a},False{})
+      (+su = laa(k,False{});lad(su,IUn{lm(su),Bool.pick(U32,U32.is_eq(op,9),1,op),lm(k)}))
+    case Succ{+p} WL{pa,pb,WAP{a,i,sc},+o}:
+      +l = st
+      +k = lab(p,e,l,WA{a},False{})
+      +r = lab(p,e,k,WA{i},False{})
+      +a2 = lam(r,True{},78,[lm(k),lm(r)])
+      lak(lab(p,e,lbu(64n,e,a2,[pa,pb],[lm(k),lm(a2)],[0,sc],o,0,False{}),WA{o},g),laf(l,False{}),laf(l,True{}))
+    case Succ{+p} WL{pa,pb,WAI{ct,z,cv},+o}:
+      +l = st
+      +k = lab(p,e,l,WG{z,Nil{}},False{})
+      +r = laa(k,False{})
+      +a2 = laa(r,False{})
+      lak(lab(p,e,lbu(64n,e,lad(a2,IArrOp{[lm(r),lm(a2)],ct,laz(k)}),[pa,pb],
+        [lm(r),lm(a2)],[0,cv],o,0,False{}),WA{o},g),laf(l,False{}),laf(l,True{}))
+    case Succ{+p} WL{pa,pb,WAX{+a,+b},+o}:
+      +l = st
+      sa = lb3(e,laf(l,False{}),laf(l,True{}),a)
+      sb = lb3(e,laf(l,False{}),laf(l,True{}),b)
+      +k = lab(p,e,l,WA{a},False{})
+      +r = lab(p,e,k,WA{b},False{})
+      lak(lab(p,e,lbu(64n,e,r,[pa,pb],[lm(k),lm(r)],[sa,sb],o,0,False{}),WA{o},g),laf(l,False{}),laf(l,True{}))
+    case Succ{+p} WL{pa,pb,WAJ{a8},o}:
+      lab(p,e,st,W8{PPair{pa,pb},a8,o},g)
+    case Succ{+p} W8{c2,+a8,+o}:
+      +l = st
+      bk = lb3(e,laf(l,False{}),laf(l,True{}),a8)
+      +k = lab(p,e,l,WA{a8},False{})
+      lak(lab(p,e,lbu(64n,e,k,[c2],[lm(k)],[bk],o,0,False{}),WA{o},g),laf(l,False{}),laf(l,True{}))
+    case Succ{+p} WA{ELet{PPair{pa,pb},a8,o}}:
+      +l = st
+      lab(p,e,l,WL{pa,pb,lc4(e,laf(l,False{}),laf(l,True{}),a8),o},g)
+    case Succ{+p} WA{ELet{PCtr{+x,Con{+pa,Con{+pb,Nil{}}}},+a8,+o}}:
+      +l = st
+      lab(p,e,l,Bool.pick(QZ,U32.is_eq(um_get(lae(e,6),x),13),WL{pa,pb,lc4(e,laf(l,False{}),laf(l,True{}),a8),o},
+        W8{PCtr{x,[pa,pb]},a8,o}),g)
+    case Succ{+p} WA{ELet{c2,a8,o}}: lab(p,e,st,W8{c2,a8,o},g)
+    case Succ{+p} WA{EIf{aj,ENum{1},ENum{0}}}: lab(p,e,st,WA{aj},g)
+    case Succ{+p} WA{EIf{aj,ENum{0},ENum{1}}}:
+      +k = lab(p,e,st,WA{aj},False{})
+      lbv(k,21,[lm(k)])
+    case Succ{+p} WA{EIf{aj,+t,+f}}:
+      +l = st
+      +j = laf(l,False{})
+      +d = laf(l,True{})
+      +ag = la6(U32.to_nat(2048),j,UM0{},WI{[t,f]},Nil{})
+      +k = lab(p,e,l,WA{aj},False{})
+      +r = laa(k,True{})
+      +a2 = laa(r,True{})
+      +aa = laa(a2,True{})
+      +af = laa(aa,False{})
+      c3 = lan(lap(af,TBr{lm(k),lm(r),lm(a2)}),lm(r))
+      c4 = lbw(False{},ag,c3,j,d,t,f)
+      +c5 = lab(p,e,c4,WA{t},g)
+      +cp = lbj(c5,la7(c5,False{}),lm(af),lm(c5),lm(aa),False{})
+      c6 = lak(lan(cp,lm(a2)),j,d)
+      ca = lbw(False{},ag,c6,j,d,f,t)
+      +cb = lab(p,e,ca,WA{f},g)
+      +cc = lbj(cb,la7(cb,False{}),lm(af),lm(cb),lm(aa),la7(cp,True{}))
+      lay(lak(Bool.pick(QB,la7(cc,True{}),lan(cc,lm(aa)),cc),j,d),lm(af))
+    case Succ{p} WA{ECtr{x,fs}}:
+      +k = lab(p,e,st,WG{fs,Nil{}},False{})
+      lda(e,k,x,laz(k))
+    case Succ{p} WA{EApp{ERef{x},z}}: lab(p,e,st,WA{EApp{EVar{x},z}},g)
+    case Succ{p} WA{EApp{EVar{+x},z}}:
+      +l = st
+      lab(p,e,l,
+        WP{x,z,um_get(laf(l,False{}),x),(+an = um_get(lae(e,5),x);Bool.pick(U32,Bool.or(U32.is_le(an,65),U32.is_ge(an,
+          100)),an,0)),
+        um_get(lae(e,2),x)},g)
+    case Succ{+p} WA{EApp{cd,z}}:
+      +k = lab(p,e,st,WA{cd},False{})
+      +r = lab(p,e,k,WG{z,Nil{}},False{})
+      lb8(laz(r),r,lm(k))
+    case Succ{+p} WA{EMat{Con{a8,Nil{}},Con{Case{Con{PPair{pa,pb},Nil{}},o},Nil{}}}}:
+      +l = st
+      lab(p,e,l,WL{pa,pb,lc4(e,laf(l,False{}),laf(l,True{}),a8),o},g)
+    case Succ{+p} WA{EMat{Con{+s0,Nil{}},+cs}}:
+      +l = st
+      +j = laf(l,False{})
+      +d = laf(l,True{})
+      lab(p,e,l,WW{j,d,s0,cs,le0(lae(e,6),cs),lfd(e,j,s0,cs)},g)
+    case Succ{+p} WA{EMat{+au,+cs}}:
+      +l = st
+      +j = laf(l,False{})
+      +d = laf(l,True{})
+      u = lca(e,j,d,au)
+      +k = lab(p,e,l,WG{au,Nil{}},False{})
+      lab(p,e,k,W7{j,d,cs,laz(k),u},g)
+    case Succ{p} WA{EAnn{EDo{+ss},ce}}:
+      +th = la4(lbm(e),ce)
+      +e1 = Bool.pick(QD,String.is_empty(th),(+bd = la3(lbm(e),lae(e,9),ss);Bool.pick(QD,String.is_empty(bd),e,lbp(bd,
+        e))),lbp(th,e))
+      lab(p,e1,st,WA{lbk(e1,ss)},g)
+    case Succ{p} WA{EAnn{+v,ce}}:
+      +bp = lbm(e)
+      +th = la4(bp,ce)
+      +br = b5k_str_eq(th,"F32")
+      +bs = b5k_str_eq(th,"Nat")
+      +av = Bool.or(br,Bool.or(b5k_str_eq(th,"U32"),bs))
+      +v2 = Bool.pick(Expr,av,lc7(32n,Bool.pick(U32,br,1,Bool.pick(U32,bs,2,0)),v),v)
+      lab(p,e,st,WA{Bool.pick(Expr,Bool.or(String.is_empty(th),av),v2,lbq(32n,bp,th,v2))},g)
+    case Succ{p} WA{EList{es}}:
+      +k = lab(p,e,st,WG{es,Nil{}},False{})
+      lec(laz(k),k)
+    case Succ{+p} WA{EPair{a,b}}:
+      +k = lab(p,e,st,WA{a},False{})
+      +r = lab(p,e,k,WA{b},False{})
+      lar(r,6,[lm(k),lm(r)])
+    case Succ{+p} WA{EArrNew{es}}:
       match es:
-        case Con{v, Con{dep, Con{_, Nil{}}}}:
-          +st1 = low_go(p, env, st, LTExpr{v}, False{})
-          +st2 = low_go(p, env, st1, LTExpr{dep}, False{})
-          low_emit_arr_one(st2, 71, [cfg_res(st2), cfg_res(st1)])
-        case Con{v, Con{ENum{+len}, Nil{}}}:
-          +st1 = low_go(p, env, st, LTExpr{v}, False{})
-          +st2 = low_emit_const(st1, low_const_log2_go(32n, len, 0, U32.is_le(len, 1)))
-          low_emit_arr_one(st2, 71, [cfg_res(st2), cfg_res(st1)])
-        case Con{v, Con{len, Nil{}}}: low_go(p, env, st, LTExpr{EApp{EVar{env_sym(env, 1)}, [len, v]}}, is_tail)
-        case _: low_emit_const(st, 0)
-    case Succ{+p} LTExpr{EArrGet{+a, i}}:
-      +st0 = st
-      +is_sc = U32.is_eq(low_arr_elem_sc(cfg_map(st0, True{}), a), 1)
-      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{i}, False{})
-      Bool.pick(CfgSt, is_sc, low_emit_arr_get_pair_sc(st2, cfg_res(st1), cfg_res(st2)),
-        low_emit_arr_get_pair(st2, cfg_res(st1), cfg_res(st2)))
-    case Succ{+p} LTExpr{EArrSet{+a, i, +v}}:
-      +st0 = st
-      +is_sc = Bool.or(low_is_num_expr(16n, env, cfg_map(st0, False{}), cfg_map(st0, True{}), v),
-        U32.is_eq(low_arr_elem_sc(cfg_map(st0, True{}), a), 1))
-      +st1 = low_go(p, env, st0, LTExpr{a}, False{})
-      +st2 = low_go(p, env, st1, LTExpr{i}, False{})
-      +st3 = low_go(p, env, st2, LTExpr{v}, False{})
-      low_emit_arr_one(st3, Bool.pick(U32, is_sc, 79, 73), [cfg_res(st1), cfg_res(st2), cfg_res(st3)])
-    case Succ{p} LTExpr{EDo{+ss}}:
-      +e2 = low_env_for_do(env, ss)
-      low_go(p, e2, st, LTExpr{low_desugar_do(e2, ss)}, is_tail)
-    case Succ{p} LTExpr{ELam{ps, +body}}:
+        case Con{v,Con{cw,Con{_,Nil{}}}}:
+          +k = lab(p,e,st,WA{v},False{})
+          +r = lab(p,e,k,WA{cw},False{})
+          lam(r,True{},71,[lm(r),lm(k)])
+        case Con{v,Con{ENum{+bl},Nil{}}}:
+          +k = lab(p,e,st,WA{v},False{})
+          +r = lai(k,ldi(32n,bl,0,U32.is_le(bl,1)))
+          lam(r,True{},71,[lm(r),lm(k)])
+        case Con{v,Con{bl,Nil{}}}: lab(p,e,st,WA{EApp{EVar{lcp(e,1)},[bl,v]}},g)
+        case _: lai(st,0)
+    case Succ{+p} WA{EArrGet{+a,i}}:
+      +l = st
+      +ao = U32.is_eq(lcz(laf(l,True{}),a),1)
+      +k = lab(p,e,l,WA{a},False{})
+      +r = lab(p,e,k,WA{i},False{})
+      lby(ao,r,lm(k),lm(r))
+    case Succ{+p} WA{EArrSet{+a,i,+v}}:
+      +l = st
+      +ao = Bool.or(lau(16n,e,laf(l,False{}),laf(l,True{}),v),U32.is_eq(lcz(laf(l,True{}),a),1))
+      +k = lab(p,e,l,WA{a},False{})
+      +r = lab(p,e,k,WA{i},False{})
+      +a2 = lab(p,e,r,WA{v},False{})
+      lam(a2,True{},Bool.pick(U32,ao,79,73),[lm(k),lm(r),lm(a2)])
+    case Succ{p} WA{EDo{+ss}}:
+      +bd = la3(lbm(e),lae(e,9),ss)
+      +e2 = Bool.pick(QD,String.is_empty(bd),e,lbp(bd,e))
+      lab(p,e2,st,WA{lbk(e2,ss)},g)
+    case Succ{p} WA{ELam{ps,+o}}:
       match ps:
-        case Nil{}: low_go(p, env, st, LTExpr{body}, is_tail)
-        case Con{p0, Con{p1, rest}}: low_go(p, env, st, LTExpr{low_curry_lam(Con{p0, Con{p1, rest}}, body)}, is_tail)
-        case Con{+p0, Nil{}}:
-          +st0 = st
-          +is_lm = low_lam_is_mat(p0, body)
-          +sc = U32.add(env_sym(env, 0), 32)
-          +p1 = Bool.pick(Param, is_lm, Param{sc, None{}, False{}, True{}}, p0)
-          +b1 = Bool.pick(Expr, is_lm, low_lam_rw_body(env, sc, U32.add(env_sym(env, 0), 64), body), body)
-          +fvs = b5k_list_rev(U32,
-            fv_go(U32.to_nat(2048), cfg_map(st0, False{}), fv_add_params([p1], UM0{}), UIExpr{b1}, Nil{}))
-          +ncaps = b5k_u32_list_len(fvs)
-          +ar = U32.add(ncaps, 1)
-          +lam_st1 = low_go(p, env,
-            low_bind_params(env_syms(env), env_map(env, 6), [p1],
-            low_bind_lam_caps(cfg_map(st0, True{}), fvs, cfg_new(4294967295, ar, cfg_bank(st0)), 0, b1), ncaps, b1),
-            LTExpr{b1}, True{})
-          +st1 = cfg_alloc(cfg_set_bank(st0, low_bank_finish_lam(ncaps, ar, cfg_seal(lam_st1, TRet{cfg_res(lam_st1)}))),
-            False{})
-          cfg_emit(st1,
-            ICtor{cfg_res(st1), low_bank_next_cid(cfg_bank(lam_st1)), low_lookup_fvs(fvs, cfg_map(st0, False{}))})
-    case Succ{_} _: low_emit_const(st, 0)
-# Synthetic Runtime Dispatchers (__b5k_apply, __b5k_io_run, __b5k_io_cont)
-def low_mk_apply_arms(entries: List<&2, CloEntry>, +blk_id: U32, arms: List<&2, IrSwitchArm>, blks: List<&2,
-  IrBlock>) -> List<&2, IrBlock> & List<&2, IrSwitchArm>:
-  match entries:
-    case Nil{}: (b5k_list_rev(IrBlock, blks), b5k_list_rev(IrSwitchArm, arms))
-    case Con{CloEntry{cid, +fid, +ncaps}, t}:
-      st0 = low_alloc_regs_go(U32.to_nat(ncaps), cfg_new(0, 2, CloBank{0, 0, Nil{}, Nil{}, Nil{}, 0, Nil{}, RVEmpty{}}),
+        case Nil{}: lab(p,e,st,WA{o},g)
+        case Con{p0,Con{p1,ad}}: lab(p,e,st,WA{lev(Con{p0,Con{p1,ad}},o)},g)
+        case Con{+p0,Nil{}}:
+          +l = st
+          +be = lfv(p0,o)
+          +sc = U32.add(lcp(e,0),32)
+          +p1 = Bool.pick(Param,be,Param{sc,None{},False{},True{}},p0)
+          +b1 = Bool.pick(Expr,be,lfs(e,sc,U32.add(lcp(e,0),64),o),o)
+          +ag = b5k_list_rev(U32,la6(U32.to_nat(2048),laf(l,False{}),um_set(UM0{},chk_pm_sym(p1),1),WB{b1},Nil{}))
+          +ap = b5k_u32_list_len(ag)
+          +ar = U32.add(ap,1)
+          +ab = lab(p,e,lcr(lbm(e),lae(e,6),[p1],
+            ldn(laf(l,True{}),ag,QB{4294967295,ar,1,0,Nil{},Nil{},False{},0,Nil{},UM0{},UM0{},False{},lgo(l)},0,b1),
+              ap,b1),
+            WA{b1},True{})
+          +k = laa(lc3(l,le1(ap,ar,lap(ab,TRet{lm(ab)}))),False{})
+          lad(k,ICtor{lm(k),lgn(ab),opt_mapl(~U32,~U32Map,~U32,~(m => s => lbb(m,s)),laf(l,False{}),ag)})
+    case Succ{_} _: lai(st,0)
+def ldq(e: List<&2,QO>,+c: U32,f: List<&2,IrSwitchArm>,g: List<&2,IrBlock>) -> List<&2,IrBlock> & List<&2,IrSwitchArm>:
+  match e:
+    case Nil{}: (b5k_list_rev(IrBlock,g),b5k_list_rev(IrSwitchArm,f))
+    case Con{QO{i,+h,+d},t}:
+      j = lbh(U32.to_nat(d),QB{0,2,1,0,Nil{},Nil{},False{},0,Nil{},UM0{},UM0{},False{},QI{0,0,Nil{},Nil{},Nil{},0,
+        Nil{},RVEmpty{}}},
         Nil{})
-      +res_reg = U32.add(2, ncaps)
-      +cap_regs = cfg_rlist(st0)
-      ops = Bool.pick(List<&2, IrOp>, U32.is_zero(ncaps), [ISink{0}, ICallDirect{res_reg, fid, [1]}],
-        [ITake{cap_regs, 0}, ICallDirect{res_reg, fid, b5k_list_app(U32, cap_regs, [1])}])
-      low_mk_apply_arms(t, U32.add(blk_id, 1), Con{IrArm{cid, blk_id}, arms},
-        Con{IrBlock{blk_id, ops, TRet{res_reg}}, blks})
-def low_max_caps_one(e: CloEntry, acc: U32) -> U32:
-  CloEntry{_, _, nc} = e; U32.max(acc, nc)
-def low_mk_apply_fn(+entries: List<&2, CloEntry>) -> IrFn:
-  low_un_pair(List<&2, IrBlock>, List<&2, IrSwitchArm>, IrFn, low_mk_apply_arms(entries, 3, Nil{}, Nil{}),
-    arm_blks => arms => IrFn{0, "__b5k_apply", 2,
-    U32.max(5, U32.add(4, opt_foldl0(~CloEntry, ~U32, ~low_max_caps_one, entries, 0))), True{}, False{}, False{},
-    Con{IrBlock{0, [ITag{2, 0}], TSwitch{2, Con{IrArm{38, 1}, arms}, 2}},
-    Con{IrBlock{1, [ISink{0}, IConst{3, 0}, ICtor{4, 12, [1, 3]}], TRet{4}},
-    Con{IrBlock{2, Nil{}, TFail{1}}, arm_blks}}}})
-# Main Return Type & show_desc Builder
-type ShowInfo is Data:
-  ShowInfo{is_pure: Bool, desc: List<&2, U32>, names: List<&2, String>}
-def low_find_law_ret(laws: List<&2, LawDef>, +msym: U32) -> Maybe<&2, Expr>:
-  match laws:
+      +a = U32.add(2,d)
+      +b = laz(j)
+      k = Bool.pick(List<&2,IrOp>,U32.is_zero(d),[ISink{0},ICallDirect{a,h,[1]}],
+        [ITake{b,0},ICallDirect{a,h,b5k_list_app(U32,b,[1])}])
+      ldq(t,U32.add(c,1),Con{IrArm{i,c},f},Con{IrBlock{c,k,TRet{a}},g})
+def lfm(e: QO,a: U32) -> U32:
+  QO{_,_,b} = e;U32.max(a,b)
+def lft(+a: List<&2,QO>) -> IrFn:
+  ld8(List<&2,IrBlock>,List<&2,IrSwitchArm>,IrFn,ldq(a,3,Nil{},Nil{}),b => c => IrFn{0,"__b5k_apply",2,
+    U32.max(5,U32.add(4,opt_foldl0(~QO,~U32,~lfm,a,0))),True{},False{},False{},
+    Con{IrBlock{0,[ITag{2,0}],TSwitch{2,Con{IrArm{38,1},c},2}},
+    Con{IrBlock{1,[ISink{0},IConst{3,0},ICtor{4,12,[1,3]}],TRet{4}},Con{IrBlock{2,Nil{},TFail{1}},b}}}})
+type QQ is Data:
+  QQ{is_pure: Bool,desc: List<&2,U32>,names: List<&2,String>}
+def lb1(b: List<&2,LawDef>,+a: U32) -> Maybe<&2,Expr>:
+  match b:
     case Nil{}: None{}
-    case Con{LawDef{s, _, ret}, t}: Bool.pick(Maybe<&2, Expr>, U32.is_eq(s, msym), Some{ret}, low_find_law_ret(t, msym))
-def low_find_main_ret(defs: List<&2, Def>, +laws: List<&2, LawDef>, +msym: U32) -> Maybe<&2, Expr>:
-  match defs:
-    case Nil{}: low_find_law_ret(laws, msym)
-    case Con{Def{s, _, Some{r}, _, _, _}, t}:
-      Bool.pick(Maybe<&2, Expr>, U32.is_eq(s, msym), Some{r}, low_find_main_ret(t, laws, msym))
-    case Con{Def{s, _, None{}, _, _, _}, t}:
-      Bool.pick(Maybe<&2, Expr>, U32.is_eq(s, msym), low_find_law_ret(laws, msym), low_find_main_ret(t, laws, msym))
-def low_amp_spine(fuel: Nat, e: Expr, acc: List<&2, Expr>) -> List<&2, Expr>:
-  match fuel e:
-    case 0n _: Con{e, acc}
-    case 1n+p EOp{5, l, r}: low_amp_spine(p, l, Con{r, acc})
-    case 1n+_ other: Con{other, acc}
-def low_amp_build(es: List<&2, Expr>) -> Expr:
-  match es:
+    case Con{LawDef{s,_,ret},t}: Bool.pick(Maybe<&2,Expr>,U32.is_eq(s,a),Some{ret},lb1(t,a))
+def lch(c: List<&2,Def>,+b: List<&2,LawDef>,+a: U32) -> Maybe<&2,Expr>:
+  match c:
+    case Nil{}: lb1(b,a)
+    case Con{Def{s,_,Some{r},_,_,_},t}:
+      Bool.pick(Maybe<&2,Expr>,U32.is_eq(s,a),Some{r},lch(t,b,a))
+    case Con{Def{s,_,None{},_,_,_},t}:
+      Bool.pick(Maybe<&2,Expr>,U32.is_eq(s,a),lb1(b,a),lch(t,b,a))
+def ler(c: Nat,e: Expr,a: List<&2,Expr>) -> List<&2,Expr>:
+  match c e:
+    case 0n _: Con{e,a}
+    case 1n+p EOp{5,l,r}: ler(p,l,Con{r,a})
+    case 1n+_ b: Con{b,a}
+def lew(a: List<&2,Expr>) -> Expr:
+  match a:
     case Nil{}: EUnit{}
-    case Con{h, Nil{}}: h
-    case Con{h, t}: EOp{5, h, low_amp_build(t)}
-def low_reassoc_amp(fuel: Nat, e: Expr) -> Expr: low_amp_build(low_amp_spine(fuel, e, Nil{}))
-def low_last_expr(es: List<&2, Expr>, def_e: Expr) -> Expr:
-  match es:
-    case Nil{}: def_e
-    case Con{h, Nil{}}: h
-    case Con{_, t}: low_last_expr(t, def_e)
-def low_type_args(e: Expr) -> List<&2, Expr>:
+    case Con{h,Nil{}}: h
+    case Con{h,t}: EOp{5,h,lew(t)}
+def las(a: Nat,e: Expr) -> Expr: lew(ler(a,e,Nil{}))
+def lbf(b: List<&2,Expr>,a: Expr) -> Expr:
+  match b:
+    case Nil{}: a
+    case Con{h,Nil{}}: h
+    case Con{_,t}: lbf(t,a)
+def lbg(e: Expr) -> List<&2,Expr>:
   match e:
-    case EApp{_, args}: args
+    case EApp{_,a}: a
     case _: Nil{}
-def low_type_elem(e: Expr) -> Expr: low_last_expr(low_type_args(e), ENum{0})
-def low_show_code(+hd: String) -> U32:
-  r1 = Bool.pick(U32, b5k_str_eq(hd, "Cmp"), 8,
-    Bool.pick(U32, b5k_str_eq(hd, "Pair"), 9,
-    Bool.pick(U32, b5k_str_eq(hd, "Unit"), 10,
-    Bool.pick(U32, b5k_str_eq(hd, "Equal"), 11,
-    Bool.pick(U32, b5k_str_eq(hd, "Maybe"), 12,
-    Bool.pick(U32, b5k_str_eq(hd, "Result"), 13,
-    Bool.pick(U32, b5k_str_eq(hd, "Either"), 14,
-    Bool.pick(U32, b5k_str_eq(hd, "Sigma"), 15, Bool.pick(U32, b5k_str_eq(hd, "Array"), 16, 0)))))))))
-  Bool.pick(U32, b5k_str_eq(hd, "IO"), 1,
-    Bool.pick(U32, b5k_str_eq(hd, "F32"), 2,
-    Bool.pick(U32, b5k_str_eq(hd, "Nat"), 3,
-    Bool.pick(U32, b5k_str_eq(hd, "Char"), 4,
-    Bool.pick(U32, b5k_str_eq(hd, "String"), 5,
-    Bool.pick(U32, b5k_str_eq(hd, "Bool"), 6, Bool.pick(U32, b5k_str_eq(hd, "List"), 7, r1)))))))
-type ShowBuild is Data:
-  ShowBuild{words: List<&2, U32>, names: List<&2, String>, nnames: U32, seen: List<&2, ShowSeen>}
-type EqWork is Data:
-  EWOne{a: Expr, b: Expr}
-  EWList{xs: List<&2, Expr>, ys: List<&2, Expr>}
-def low_eq_go(+fuel: Nat, w: EqWork) -> Bool:
-  match fuel w:
+def lcl(+a: String) -> U32:
+  b = Bool.pick(U32,b5k_str_eq(a,"Cmp"),8,Bool.pick(U32,b5k_str_eq(a,"Pair"),9,Bool.pick(U32,b5k_str_eq(a,"Unit"),10,
+    Bool.pick(U32,b5k_str_eq(a,"Equal"),11,Bool.pick(U32,b5k_str_eq(a,"Maybe"),12,
+    Bool.pick(U32,b5k_str_eq(a,"Result"),13,Bool.pick(U32,b5k_str_eq(a,"Either"),14,
+    Bool.pick(U32,b5k_str_eq(a,"Sigma"),15,Bool.pick(U32,b5k_str_eq(a,"Array"),16,0)))))))))
+  Bool.pick(U32,b5k_str_eq(a,"IO"),1,Bool.pick(U32,b5k_str_eq(a,"F32"),2,Bool.pick(U32,b5k_str_eq(a,"Nat"),3,
+    Bool.pick(U32,b5k_str_eq(a,"Char"),4,Bool.pick(U32,b5k_str_eq(a,"String"),5,
+    Bool.pick(U32,b5k_str_eq(a,"Bool"),6,Bool.pick(U32,b5k_str_eq(a,"List"),7,b)))))))
+type QC is Data:
+  QC{words: List<&2,U32>,names: List<&2,String>,nnames: U32,seen: List<&2,QV>}
+type QAA is Data:
+  WJ{a: Expr,b: Expr}
+  W3{xs: List<&2,Expr>,ys: List<&2,Expr>}
+def lbi(+a: Nat,w: QAA) -> Bool:
+  match a w:
     case 0n _: False{}
-    case 1n+_ EWList{Nil{}, Nil{}}: True{}
-    case 1n++p EWList{Con{x, xt}, Con{y, yt}}: Bool.and(low_eq_go(p, EWOne{x, y}), low_eq_go(p, EWList{xt, yt}))
-    case 1n+_ EWList{_, _}: False{}
-    case 1n+_ EWOne{EVar{s1}, EVar{s2}}: U32.is_eq(s1, s2)
-    case 1n+_ EWOne{ERef{s1}, ERef{s2}}: U32.is_eq(s1, s2)
-    case 1n+_ EWOne{ENum{v1}, ENum{v2}}: U32.is_eq(v1, v2)
-    case 1n++p EWOne{EApp{f1, a1}, EApp{f2, a2}}: Bool.and(low_eq_go(p, EWOne{f1, f2}), low_eq_go(p, EWList{a1, a2}))
-    case 1n++p EWOne{ECtr{s1, a1}, ECtr{s2, a2}}: Bool.and(U32.is_eq(s1, s2), low_eq_go(p, EWList{a1, a2}))
-    case 1n++p EWOne{EOp{o1, a1, b1}, EOp{o2, a2, b2}}:
-      Bool.and(U32.is_eq(o1, o2), Bool.and(low_eq_go(p, EWOne{a1, a2}), low_eq_go(p, EWOne{b1, b2})))
-    case 1n+p EWOne{EAnn{v1, _}, e2}: low_eq_go(p, EWOne{v1, e2})
-    case 1n+p EWOne{e1, EAnn{v2, _}}: low_eq_go(p, EWOne{e1, v2})
-    case 1n+_ EWOne{_, _}: False{}
-type ShowSeen is Data:
-  ShowSeen{ty: Expr, base: U32}
-def low_show_seen_get(xs: List<&2, ShowSeen>, +ty: Expr) -> Maybe<&2, U32>:
-  match xs:
+    case 1n+_ W3{Nil{},Nil{}}: True{}
+    case 1n++p W3{Con{x,h},Con{y,i}}: Bool.and(lbi(p,WJ{x,y}),lbi(p,W3{h,i}))
+    case 1n+_ W3{_,_}: False{}
+    case 1n+_ WJ{EVar{b},EVar{c}}: U32.is_eq(b,c)
+    case 1n+_ WJ{ERef{b},ERef{c}}: U32.is_eq(b,c)
+    case 1n+_ WJ{ENum{f},ENum{g}}: U32.is_eq(f,g)
+    case 1n++p WJ{EApp{j,d},EApp{k,e}}: Bool.and(lbi(p,WJ{j,k}),lbi(p,W3{d,e}))
+    case 1n++p WJ{ECtr{b,d},ECtr{c,e}}: Bool.and(U32.is_eq(b,c),lbi(p,W3{d,e}))
+    case 1n++p WJ{EOp{l,d,m},EOp{n,e,o}}:
+      Bool.and(U32.is_eq(l,n),Bool.and(lbi(p,WJ{d,e}),lbi(p,WJ{m,o})))
+    case 1n+p WJ{EAnn{f,_},q}: lbi(p,WJ{f,q})
+    case 1n+p WJ{r,EAnn{g,_}}: lbi(p,WJ{r,g})
+    case 1n+_ WJ{_,_}: False{}
+type QV is Data:
+  QV{ty: Expr,base: U32}
+def ldj(c: List<&2,QV>,+a: Expr) -> Maybe<&2,U32>:
+  match c:
     case Nil{}: None{}
-    case Con{ShowSeen{s, b}, t}:
-      Bool.pick(Maybe<&2, U32>, low_eq_go(U32.to_nat(128), EWOne{s, ty}), Some{b}, low_show_seen_get(t, ty))
-def low_penult_expr(es: List<&2, Expr>, def_e: Expr) -> Expr:
-  match es:
-    case Con{a, Con{_, Nil{}}}: a
-    case Con{_, t}: low_penult_expr(t, def_e)
-    case Nil{}: def_e
-def low_unwrap_lam(e: Expr) -> Expr:
+    case Con{QV{s,b},t}:
+      Bool.pick(Maybe<&2,U32>,lbi(U32.to_nat(128),WJ{s,a}),Some{b},ldj(t,a))
+def lb7(c: List<&2,Expr>,b: Expr) -> Expr:
+  match c:
+    case Con{a,Con{_,Nil{}}}: a
+    case Con{_,t}: lb7(t,b)
+    case Nil{}: b
+def lfy(e: Expr) -> Expr:
   match e:
-    case ELam{_, b}: b
-    case other: other
-def low_subst_lookup(ps: List<&2, Param>, args: List<&2, Expr>, +sym: U32) -> Maybe<&2, Expr>:
-  match ps args:
-    case Con{Param{s, _, _, _}, pt} Con{a, at}:
-      Bool.pick(Maybe<&2, Expr>, U32.is_eq(s, sym), Some{a}, low_subst_lookup(pt, at, sym))
+    case ELam{_,b}: b
+    case a: a
+def ldz(d: List<&2,Param>,b: List<&2,Expr>,+c: U32) -> Maybe<&2,Expr>:
+  match d b:
+    case Con{Param{s,_,_,_},e} Con{a,f}:
+      Bool.pick(Maybe<&2,Expr>,U32.is_eq(s,c),Some{a},ldz(e,f,c))
     case _ _: None{}
-type SubstWork is Data:
-  SWOne{e: Expr}
-  SWMany{es: List<&2, Expr>}
-  SWCases{cs: List<&2, Case>}
-def low_un_emat_cs(e: Expr) -> List<&2, Case>:
+type Q5 is Data:
+  WH{e: Expr}
+  WY{es: List<&2,Expr>}
+  W2{cs: List<&2,Case>}
+def leh(e: Expr) -> List<&2,Case>:
   match e:
-    case EMat{_, cs}: cs
+    case EMat{_,a}: a
     case _: Nil{}
-def low_subst_go(+fuel: Nat, +ps: List<&2, Param>, +args: List<&2, Expr>, w: SubstWork) -> Expr:
-  match fuel w:
-    case 0n SWOne{e}: e
-    case 0n SWMany{es}: EList{es}
-    case 0n SWCases{cs}: EMat{Nil{}, cs}
-    case 1n+_ SWMany{Nil{}}: EList{Nil{}}
-    case 1n++p SWMany{Con{h, t}}:
-      EList{Con{low_subst_go(p, ps, args, SWOne{h}), b5k_chk_un_elist(low_subst_go(p, ps, args, SWMany{t}))}}
-    case 1n+_ SWCases{Nil{}}: EMat{Nil{}, Nil{}}
-    case 1n++p SWCases{Con{Case{cps, body}, t}}:
-      EMat{Nil{},
-        Con{Case{cps, low_subst_go(p, ps, args, SWOne{body})}, low_un_emat_cs(low_subst_go(p, ps, args, SWCases{t}))}}
-    case 1n+_ SWOne{EVar{+s}}: Maybe.default(&2, Expr, low_subst_lookup(ps, args, s), EVar{s})
-    case 1n++p SWOne{EApp{f, es}}:
-      EApp{low_subst_go(p, ps, args, SWOne{f}), b5k_chk_un_elist(low_subst_go(p, ps, args, SWMany{es}))}
-    case 1n+p SWOne{ECtr{s, es}}: ECtr{s, b5k_chk_un_elist(low_subst_go(p, ps, args, SWMany{es}))}
-    case 1n++p SWOne{EOp{op, a, b}}: EOp{op, low_subst_go(p, ps, args, SWOne{a}), low_subst_go(p, ps, args, SWOne{b})}
-    case 1n+p SWOne{ELam{lps, b}}: ELam{lps, low_subst_go(p, ps, args, SWOne{b})}
-    case 1n+p SWOne{EUnOp{op, a}}: EUnOp{op, low_subst_go(p, ps, args, SWOne{a})}
-    case 1n++p SWOne{EAnn{v, ty}}: EAnn{low_subst_go(p, ps, args, SWOne{v}), low_subst_go(p, ps, args, SWOne{ty})}
-    case 1n++p SWOne{EMat{scrs, cs}}:
-      EMat{b5k_chk_un_elist(low_subst_go(p, ps, args, SWMany{scrs})),
-        low_un_emat_cs(low_subst_go(p, ps, args, SWCases{cs}))}
-    case 1n+_ SWOne{other}: other
-def low_subst_expr(fuel: Nat, ps: List<&2, Param>, args: List<&2, Expr>, e: Expr) -> Expr:
-  low_subst_go(fuel, ps, args, SWOne{e})
-def low_ctors_hdr_len(cs: List<&2, CtorDef>, acc: U32) -> U32:
-  match cs:
-    case Nil{}: acc
-    case Con{CtorDef{_, _, fs}, t}: low_ctors_hdr_len(t, U32.add(acc, U32.add(3, U32.mul(2, b5k_list_len(Param, fs)))))
-def low_sb_pre(pre: List<&2, U32>, sb: ShowBuild) -> ShowBuild:
-  ShowBuild{wb, nb, nnb, ss} = sb; ShowBuild{b5k_list_app(U32, pre, wb), nb, nnb, ss}
-type ShowTask is Data:
-  STEnc{e: Expr, base: U32, names: List<&2, String>, nnames: U32, in_adt: Bool}
-  STHead{code: U32, o: Expr, base: U32, names: List<&2, String>, nnames: U32, in_adt: Bool}
-  STTupA{b: Expr, nnames: U32, fst_idx: U32, sb: ShowBuild, in_adt: Bool}
-  STBinA{b: Expr, nnames: U32, c0: U32, c1: U32, idx_a: U32, sb: ShowBuild}
-  STAdtOpt{mt: Maybe<&2, TypeDef>, o: Expr, base: U32, names: List<&2, String>, nnames: U32}
-  STAdtCs{cs: List<&2, CtorDef>, tps: List<&2, Param>, targs: List<&2, Expr>, sub_idx: U32, hdr_acc: List<&2, U32>,
-    sub_acc: List<&2, U32>, names: List<&2, String>, nnames: U32}
-  STAdtFs{fs: List<&2, Param>, j: U32, rest_cs: List<&2, CtorDef>, tps: List<&2, Param>, targs: List<&2, Expr>,
-    sub_idx: U32, hdr_acc: List<&2, U32>, sub_acc: List<&2, U32>, names: List<&2, String>, nnames: U32}
-  STAdtFHit{hit: Maybe<&2, U32>, ft: Expr, ft_rest: List<&2, Param>, j: U32, rest_cs: List<&2, CtorDef>, tps: List<&2,
-    Param>, targs: List<&2, Expr>, sub_idx: U32, hdr_acc: List<&2, U32>, sub_acc: List<&2, U32>, names: List<&2,
-    String>, nnames: U32}
-  STAdtFSub{sb: ShowBuild, ft_rest: List<&2, Param>, j: U32, rest_cs: List<&2, CtorDef>, tps: List<&2, Param>,
-    targs: List<&2, Expr>, sub_idx: U32, hdr_acc: List<&2, U32>, sub_acc: List<&2, U32>}
-def low_find_def(ds: List<&2, Def>, +sym: U32) -> Maybe<&2, Def>:
-  match ds:
+def lao(+i: Nat,+d: List<&2,Param>,+c: List<&2,Expr>,w: Q5) -> Expr:
+  match i w:
+    case 0n WH{e}: e
+    case 0n WY{j}: EList{j}
+    case 0n W2{m}: EMat{Nil{},m}
+    case 1n+_ WY{Nil{}}: EList{Nil{}}
+    case 1n++p WY{Con{h,t}}:
+      EList{Con{lao(p,d,c,WH{h}),b5k_chk_un_elist(lao(p,d,c,WY{t}))}}
+    case 1n+_ W2{Nil{}}: EMat{Nil{},Nil{}}
+    case 1n++p W2{Con{Case{n,k},t}}:
+      EMat{Nil{},Con{Case{n,lao(p,d,c,WH{k})},leh(lao(p,d,c,W2{t}))}}
+    case 1n+_ WH{EVar{+s}}: Maybe.default(&2,Expr,ldz(d,c,s),EVar{s})
+    case 1n++p WH{EApp{f,j}}:
+      EApp{lao(p,d,c,WH{f}),b5k_chk_un_elist(lao(p,d,c,WY{j}))}
+    case 1n+p WH{ECtr{s,j}}: ECtr{s,b5k_chk_un_elist(lao(p,d,c,WY{j}))}
+    case 1n++p WH{EOp{o,a,b}}: EOp{o,lao(p,d,c,WH{a}),lao(p,d,c,WH{b})}
+    case 1n+p WH{ELam{q,b}}: ELam{q,lao(p,d,c,WH{b})}
+    case 1n+p WH{EUnOp{o,a}}: EUnOp{o,lao(p,d,c,WH{a})}
+    case 1n++p WH{EAnn{v,r}}: EAnn{lao(p,d,c,WH{v}),lao(p,d,c,WH{r})}
+    case 1n++p WH{EMat{l,m}}:
+      EMat{b5k_chk_un_elist(lao(p,d,c,WY{l})),leh(lao(p,d,c,W2{m}))}
+    case 1n+_ WH{g}: g
+def lcd(a: Nat,c: List<&2,Param>,b: List<&2,Expr>,e: Expr) -> Expr:
+  lao(a,c,b,WH{e})
+def ldt(b: List<&2,CtorDef>,a: U32) -> U32:
+  match b:
+    case Nil{}: a
+    case Con{CtorDef{_,_,c},t}: ldt(t,U32.add(a,U32.add(3,U32.mul(2,b5k_list_len(Param,c)))))
+def lc1(a: List<&2,U32>,c: QC) -> QC:
+  QC{d,e,b,f} = c;QC{b5k_list_app(U32,a,d),e,b,f}
+type Q6 is Data:
+  WE{e: Expr,base: U32,names: List<&2,String>,nnames: U32,in_adt: Bool}
+  WAV{code: U32,o: Expr,base: U32,names: List<&2,String>,nnames: U32,in_adt: Bool}
+  WAO{b: Expr,nnames: U32,fst_idx: U32,sb: QC,in_adt: Bool}
+  WAW{b: Expr,nnames: U32,c0: U32,c1: U32,idx_a: U32,sb: QC}
+  WAA{mt: Maybe<&2,TypeDef>,o: Expr,base: U32,names: List<&2,String>,nnames: U32}
+  WAG{cs: List<&2,CtorDef>,tps: List<&2,Param>,targs: List<&2,Expr>,sub_idx: U32,hdr_acc: List<&2,U32>,
+    sub_acc: List<&2,U32>,names: List<&2,String>,nnames: U32}
+  W4{fs: List<&2,Param>,j: U32,rest_cs: List<&2,CtorDef>,tps: List<&2,Param>,targs: List<&2,Expr>,
+    sub_idx: U32,hdr_acc: List<&2,U32>,sub_acc: List<&2,U32>,names: List<&2,String>,nnames: U32}
+  WAC{hit: Maybe<&2,U32>,ft: Expr,ft_rest: List<&2,Param>,j: U32,rest_cs: List<&2,CtorDef>,tps: List<&2,
+    Param>,targs: List<&2,Expr>,sub_idx: U32,hdr_acc: List<&2,U32>,sub_acc: List<&2,U32>,names: List<&2,
+    String>,nnames: U32}
+  WAR{sb: QC,ft_rest: List<&2,Param>,j: U32,rest_cs: List<&2,CtorDef>,tps: List<&2,Param>,
+    targs: List<&2,Expr>,sub_idx: U32,hdr_acc: List<&2,U32>,sub_acc: List<&2,U32>}
+def lb9(e: List<&2,Def>,+a: U32) -> Maybe<&2,Def>:
+  match e:
     case Nil{}: None{}
-    case Con{Def{+s, ps, ret, body, imp, uns}, t}:
-      Bool.pick(Maybe<&2, Def>, U32.is_eq(s, sym), Some{Def{s, ps, ret, body, imp, uns}}, low_find_def(t, sym))
-def low_strip_tilde1(e: Expr) -> Expr:
+    case Con{Def{+s,f,ret,b,c,d},t}:
+      Bool.pick(Maybe<&2,Def>,U32.is_eq(s,a),Some{Def{s,f,ret,b,c,d}},lb9(t,a))
+def ld2(e: Expr) -> Expr:
   match e:
-    case EUnOp{1, x}: x
-    case other: other
-def low_strip_tildes(es: List<&2, Expr>) -> List<&2, Expr>: opt_mapl0(~Expr, ~Expr, ~low_strip_tilde1, es)
-type PmStep is Data:
-  PmFail{}
-  PmNext{pfs: List<&2, Pat>, efs: List<&2, Expr>, ps: List<&2, Param>, vs: List<&2, Expr>}
-def low_pm_step(+syms: SymTab, pat: Pat, e: Expr, pt: List<&2, Pat>, et: List<&2, Expr>, ps: List<&2, Param>,
-  vs: List<&2, Expr>) -> PmStep:
-  match pat e:
-    case PWild{} _: PmNext{pt, et, ps, vs}
-    case PVar{s, _} ex: PmNext{pt, et, Con{Param{s, None{}, False{}, False{}}, ps}, Con{ex, vs}}
-    case PNum{n} ENum{m}: Bool.pick(PmStep, U32.is_eq(n, m), PmNext{pt, et, ps, vs}, PmFail{})
-    case PCtr{s1, Nil{}} ENum{0}:
-      Bool.pick(PmStep, b5k_str_eq(symtab_name(syms, s1), "Zero"), PmNext{pt, et, ps, vs}, PmFail{})
-    case PCtr{s1, Con{p1, Nil{}}} ENum{+m}:
-      Bool.pick(PmStep, Bool.and(U32.is_gt(m, 0), b5k_str_eq(symtab_name(syms, s1), "Succ")),
-        PmNext{Con{p1, pt}, Con{ENum{U32.sub(m, 1)}, et}, ps, vs}, PmFail{})
-    case PCtr{s1, pfs} ECtr{s2, efs}:
-      Bool.pick(PmStep, U32.is_eq(s1, s2), PmNext{b5k_list_app(Pat, pfs, pt), b5k_list_app(Expr, efs, et), ps, vs},
-        PmFail{})
-    case PPair{pa, pb} EPair{ea, eb}: PmNext{Con{pa, Con{pb, pt}}, Con{ea, Con{eb, et}}, ps, vs}
-    case _ _: PmFail{}
-type PmRes is Data:
-  PmNone{}
-  PmHit{ps: List<&2, Param>, vs: List<&2, Expr>}
-def low_pm_go(fuel: Nat, +syms: SymTab, st: PmStep) -> PmRes:
-  match fuel st:
-    case 0n _: PmNone{}
-    case _ PmFail{}: PmNone{}
-    case _ PmNext{Nil{}, Nil{}, ps, vs}: PmHit{ps, vs}
-    case 1n+p PmNext{Con{pf, pt}, Con{ef, et}, ps, vs}: low_pm_go(p, syms, low_pm_step(syms, pf, ef, pt, et, ps, vs))
-    case _ _: PmNone{}
-type UnfTask is Data:
-  UTExpr{e: Expr}
-  UTList{es: List<&2, Expr>, acc: List<&2, Expr>, cs: List<&2, Case>, orig: Expr}
-  UTCases{scrs: List<&2, Expr>, cs: List<&2, Case>, orig: Expr}
-  UTCasesK{r: PmRes, scrs: List<&2, Expr>, body: Expr, t: List<&2, Case>, orig: Expr}
-  UTAppDef{md: Maybe<&2, Def>, args: List<&2, Expr>, orig: Expr}
-def low_unf_app_body_k(ok: Bool, dps: List<&2, Param>, body: Expr, +args: List<&2, Expr>) -> Maybe<&2, Expr>:
-  match ok dps body:
-    case True{} _ _: Some{low_subst_expr(16n, dps, low_strip_tildes(args), body)}
-    case False{} Nil{} ELam{+lps, lbody}:
-      Bool.pick(Maybe<&2, Expr>, U32.is_eq(b5k_list_len(Param, lps), b5k_list_len(Expr, args)),
-        Some{low_subst_expr(16n, lps, low_strip_tildes(args), lbody)}, None{})
+    case EUnOp{1,x}: x
+    case a: a
+type QY is Data:
+  W0{}
+  WO{pfs: List<&2,Pat>,efs: List<&2,Expr>,ps: List<&2,Param>,vs: List<&2,Expr>}
+def lgf(+a: SymTab,h: Pat,e: Expr,b: List<&2,Pat>,c: List<&2,Expr>,d: List<&2,Param>,f: List<&2,Expr>) -> QY:
+  match h e:
+    case PWild{} _: WO{b,c,d,f}
+    case PVar{s,_} k: WO{b,c,Con{Param{s,None{},False{},False{}},d},Con{k,f}}
+    case PNum{n} ENum{m}: Bool.pick(QY,U32.is_eq(n,m),WO{b,c,d,f},W0{})
+    case PCtr{g,Nil{}} ENum{0}:
+      Bool.pick(QY,b5k_str_eq(symtab_name(a,g),"Zero"),WO{b,c,d,f},W0{})
+    case PCtr{g,Con{l,Nil{}}} ENum{+m}:
+      Bool.pick(QY,Bool.and(U32.is_gt(m,0),b5k_str_eq(symtab_name(a,g),"Succ")),
+        WO{Con{l,b},Con{ENum{U32.sub(m,1)},c},d,f},W0{})
+    case PCtr{g,i} ECtr{o,j}:
+      Bool.pick(QY,U32.is_eq(g,o),WO{b5k_list_app(Pat,i,b),b5k_list_app(Expr,j,c),d,f},W0{})
+    case PPair{p,q} EPair{r,t}: WO{Con{p,Con{q,b}},Con{r,Con{t,c}},d,f}
+    case _ _: W0{}
+type Q8 is Data:
+  WAN{}
+  WA3{ps: List<&2,Param>,vs: List<&2,Expr>}
+def lf1(b: Nat,+a: SymTab,e: QY) -> Q8:
+  match b e:
+    case 0n _: WAN{}
+    case _ W0{}: WAN{}
+    case _ WO{Nil{},Nil{},c,d}: WA3{c,d}
+    case 1n+p WO{Con{f,g},Con{h,i},c,d}: lf1(p,a,lgf(a,f,h,g,i,c,d))
+    case _ _: WAN{}
+type Q3 is Data:
+  WF{e: Expr}
+  WAD{es: List<&2,Expr>,acc: List<&2,Expr>,cs: List<&2,Case>,orig: Expr}
+  W1{scrs: List<&2,Expr>,cs: List<&2,Case>,orig: Expr}
+  W6{r: Q8,scrs: List<&2,Expr>,body: Expr,t: List<&2,Case>,orig: Expr}
+  WX{md: Maybe<&2,Def>,args: List<&2,Expr>,orig: Expr}
+def le6(f: Bool,d: List<&2,Param>,b: Expr,+a: List<&2,Expr>) -> Maybe<&2,Expr>:
+  match f d b:
+    case True{} _ _: Some{lcd(16n,d,opt_mapl0(~Expr,~Expr,~ld2,a),b)}
+    case False{} Nil{} ELam{+e,c}:
+      Bool.pick(Maybe<&2,Expr>,U32.is_eq(b5k_list_len(Param,e),b5k_list_len(Expr,a)),
+        Some{lcd(16n,e,opt_mapl0(~Expr,~Expr,~ld2,a),c)},None{})
     case _ _ _: None{}
-
-def low_unfold_go(fuel: Nat, +syms: SymTab, +ds: List<&2, Def>, task: UnfTask) -> Expr:
-  match fuel task:
-    case 0n UTExpr{ex}: ex
-    case 0n UTList{_, _, _, orig}: orig
-    case 0n UTCases{_, _, orig}: orig
-    case 0n UTCasesK{_, _, _, _, orig}: orig
-    case 0n UTAppDef{_, _, orig}: orig
-    case 1n+p UTExpr{EUnOp{1, a}}: low_unfold_go(p, syms, ds, UTExpr{a})
-    case 1n+p UTExpr{EAnn{v, _}}: low_unfold_go(p, syms, ds, UTExpr{v})
-    case 1n+p UTExpr{EMat{+scrs, +cs}}: low_unfold_go(p, syms, ds, UTList{scrs, Nil{}, cs, EMat{scrs, cs}})
-    case 1n+p UTExpr{EVar{+s}}:
-      low_unfold_go(p, syms, ds,
-        Bool.pick(UnfTask, U32.is_zero(low_show_code(symtab_name(syms, s))),
-        UTAppDef{low_find_def(ds, s), Nil{}, EVar{s}}, UTExpr{EVar{s}}))
-    case 1n+p UTExpr{EApp{EAnn{f, _}, args}}: low_unfold_go(p, syms, ds, UTExpr{EApp{f, args}})
-    case 1n+p UTExpr{EApp{EVar{+s}, +args}}:
-      low_unfold_go(p, syms, ds,
-        Bool.pick(UnfTask, U32.is_zero(low_show_code(symtab_name(syms, s))),
-        UTAppDef{low_find_def(ds, s), args, EApp{EVar{s}, args}}, UTExpr{EApp{EVar{s}, args}}))
-    case _ UTExpr{other}: other
-    case 1n+p UTList{Nil{}, acc, cs, orig}: low_unfold_go(p, syms, ds, UTCases{b5k_list_rev(Expr, acc), cs, orig})
-    case 1n++p UTList{Con{h, t}, acc, cs, orig}:
-      low_unfold_go(p, syms, ds, UTList{t, Con{low_unfold_go(p, syms, ds, UTExpr{h}), acc}, cs, orig})
-    case _ UTCases{_, Nil{}, orig}: orig
-    case 1n+p UTCases{+scrs, Con{Case{pats, body}, t}, orig}:
-      low_unfold_go(p, syms, ds, UTCasesK{low_pm_go(32n, syms, PmNext{pats, scrs, Nil{}, Nil{}}), scrs, body, t, orig})
-    case 1n+p UTCasesK{PmHit{bps, bvs}, _, body, _, _}:
-      low_unfold_go(p, syms, ds, UTExpr{low_subst_expr(16n, bps, bvs, body)})
-    case 1n+p UTCasesK{PmNone{}, scrs, _, t, orig}: low_unfold_go(p, syms, ds, UTCases{scrs, t, orig})
-    case _ UTAppDef{None{}, _, orig}: orig
-    case 1n+p UTAppDef{Some{Def{_, +dps, _, body, _, _}}, +args, orig}:
-      low_unfold_go(p, syms, ds,
-        UTExpr{Maybe.default(&2, Expr,
-        low_unf_app_body_k(U32.is_eq(b5k_list_len(Param, dps), b5k_list_len(Expr, args)), dps, body, args), orig)})
-def low_unfold_type(fuel: Nat, syms: SymTab, ds: List<&2, Def>, e: Expr) -> Expr:
-  low_unfold_go(fuel, syms, ds, UTExpr{e})
-def low_nat_is_local(+syms: SymTab, mt: Maybe<&2, TypeDef>) -> Bool:
-  chk_maybe(TypeDef, Bool, mt, False{},
-    td => Bool.not(chk_any(~CtorDef, ~SymTab, ~(sy => c => b5k_str_eq(symtab_name(sy, chk_cd_sym(c)), "Zero")), syms,
-    chk_td_cs(td))))
-type UnitFamT is Data:
-  UFE{e: Expr}
-  UFC{cs: List<&2, Case>, acc: U32}
-  UFD{s: U32, md: Maybe<&2, Def>}
-def low_unit_fam_go(fuel: Nat, +syms: SymTab, +defs: List<&2, Def>, +fn_sym: U32, t: UnitFamT) -> U32:
-  match fuel t:
+def laq(m: Nat,+c: SymTab,+i: List<&2,Def>,n: Q3) -> Expr:
+  match m n:
+    case 0n WF{w}: w
+    case 0n WAD{_,_,_,b}: b
+    case 0n W1{_,_,b}: b
+    case 0n W6{_,_,_,_,b}: b
+    case 0n WX{_,_,b}: b
+    case 1n+p WF{EUnOp{1,a}}: laq(p,c,i,WF{a})
+    case 1n+p WF{EAnn{v,_}}: laq(p,c,i,WF{v})
+    case 1n+p WF{EMat{+e,+l}}: laq(p,c,i,WAD{e,Nil{},l,EMat{e,l}})
+    case 1n+p WF{EVar{+s}}:
+      laq(p,c,i,Bool.pick(Q3,U32.is_zero(lcl(symtab_name(c,s))),WX{lb9(i,s),Nil{},EVar{s}},WF{EVar{s}}))
+    case 1n+p WF{EApp{EAnn{f,_},d}}: laq(p,c,i,WF{EApp{f,d}})
+    case 1n+p WF{EApp{EVar{+s},+d}}:
+      laq(p,c,i,Bool.pick(Q3,U32.is_zero(lcl(symtab_name(c,s))),WX{lb9(i,s),d,EApp{EVar{s},d}},WF{EApp{EVar{s},d}}))
+    case _ WF{j}: j
+    case 1n+p WAD{Nil{},k,l,b}: laq(p,c,i,W1{b5k_list_rev(Expr,k),l,b})
+    case 1n++p WAD{Con{h,t},k,l,b}:
+      laq(p,c,i,WAD{t,Con{laq(p,c,i,WF{h}),k},l,b})
+    case _ W1{_,Nil{},b}: b
+    case 1n+p W1{+e,Con{Case{o,g},t},b}:
+      laq(p,c,i,W6{lf1(32n,c,WO{o,e,Nil{},Nil{}}),e,g,t,b})
+    case 1n+p W6{WA3{r,u},_,g,_,_}:
+      laq(p,c,i,WF{lcd(16n,r,u,g)})
+    case 1n+p W6{WAN{},e,_,t,b}: laq(p,c,i,W1{e,t,b})
+    case _ WX{None{},_,b}: b
+    case 1n+p WX{Some{Def{_,+q,_,g,_,_}},+d,b}:
+      laq(p,c,i,WF{Maybe.default(&2,Expr,le6(U32.is_eq(b5k_list_len(Param,q),b5k_list_len(Expr,d)),q,g,d),b)})
+def lb6(a: Nat,b: SymTab,c: List<&2,Def>,e: Expr) -> Expr:
+  laq(a,b,c,WF{e})
+type Q7 is Data:
+  WAS{e: Expr}
+  WA0{cs: List<&2,Case>,acc: U32}
+  WA2{s: U32,md: Maybe<&2,Def>}
+def la9(g: Nat,+b: SymTab,+d: List<&2,Def>,+a: U32,t: Q7) -> U32:
+  match g t:
     case 0n _: 0
-    case 1n+_ UFE{EUnit{}}: 2
-    case 1n+_ UFE{EEmpty{}}: 1
-    case 1n+_ UFE{EVar{s}}:
-      +nm = symtab_name(syms, s)
-      Bool.pick(U32, b5k_str_eq(nm, "Unit"), 2, Bool.pick(U32, b5k_str_eq(nm, "Empty"), 1, 0))
-    case 1n+p UFE{EApp{EVar{+s}, _}}:
-      Bool.pick(U32, U32.is_eq(s, fn_sym), 1,
-        Bool.pick(U32, U32.is_eq(fn_sym, 4294967295),
-        low_unit_fam_go(p, syms, defs, fn_sym, UFD{s, low_find_def(defs, s)}), 0))
-    case 1n+p UFD{s, Some{Def{_, _, _, body, _, _}}}: low_unit_fam_go(p, syms, defs, s, UFE{body})
-    case _ UFD{_, None{}}: 0
-    case 1n+p UFE{EMat{_, cs}}: low_unit_fam_go(p, syms, defs, fn_sym, UFC{cs, 0})
-    case _ UFE{_}: 0
-    case _ UFC{Nil{}, acc}: acc
-    case 1n++p UFC{Con{Case{_, body}, rest}, +acc}:
-      +c = low_unit_fam_go(p, syms, defs, fn_sym, UFE{body})
-      Bool.pick(U32, U32.is_zero(c), 0, low_unit_fam_go(p, syms, defs, fn_sym, UFC{rest, U32.max(acc, c)}))
-def low_def_is_unit_fam(+syms: SymTab, +defs: List<&2, Def>, e: Expr) -> Bool:
+    case 1n+_ WAS{EUnit{}}: 2
+    case 1n+_ WAS{EEmpty{}}: 1
+    case 1n+_ WAS{EVar{s}}:
+      +i = symtab_name(b,s)
+      Bool.pick(U32,b5k_str_eq(i,"Unit"),2,Bool.pick(U32,b5k_str_eq(i,"Empty"),1,0))
+    case 1n+p WAS{EApp{EVar{+s},_}}:
+      Bool.pick(U32,U32.is_eq(s,a),1,Bool.pick(U32,U32.is_eq(a,4294967295),la9(p,b,d,a,WA2{s,lb9(d,s)}),0))
+    case 1n+p WA2{s,Some{Def{_,_,_,e,_,_}}}: la9(p,b,d,s,WAS{e})
+    case _ WA2{_,None{}}: 0
+    case 1n+p WAS{EMat{_,j}}: la9(p,b,d,a,WA0{j,0})
+    case _ WAS{_}: 0
+    case _ WA0{Nil{},f}: f
+    case 1n++p WA0{Con{Case{_,e},h},+f}:
+      +c = la9(p,b,d,a,WAS{e})
+      Bool.pick(U32,U32.is_zero(c),0,la9(p,b,d,a,WA0{h,U32.max(f,c)}))
+def ley(+b: SymTab,+a: List<&2,Def>,e: Expr) -> Bool:
   match e:
-    case EApp{EVar{+s}, _}: U32.is_eq(low_unit_fam_go(16n, syms, defs, 4294967295, UFD{s, low_find_def(defs, s)}), 2)
-    case EMat{_, cs}: U32.is_eq(low_unit_fam_go(16n, syms, defs, 4294967295, UFC{cs, 0}), 2)
+    case EApp{EVar{+s},_}: U32.is_eq(la9(16n,b,a,4294967295,WA2{s,lb9(a,s)}),2)
+    case EMat{_,c}: U32.is_eq(la9(16n,b,a,4294967295,WA0{c,0}),2)
     case _: False{}
-def low_is_u32_box(syms: SymTab, cs: List<&2, CtorDef>) -> Bool:
-  match cs:
-    case Con{CtorDef{csym, _, _}, Nil{}}: b5k_str_eq(symtab_name(syms, csym), "U32")
+def lfw(a: SymTab,c: List<&2,CtorDef>) -> Bool:
+  match c:
+    case Con{CtorDef{b,_,_},Nil{}}: b5k_str_eq(symtab_name(a,b),"U32")
     case _: False{}
-def low_show_go(+fuel: Nat, +syms: SymTab, +types: List<&2, TypeDef>, +defs: List<&2, Def>, +cbs: U32Map,
-  +seen: List<&2, ShowSeen>, task: ShowTask) -> ShowBuild:
-  match fuel task:
-    case 0n _: ShowBuild{[0], Nil{}, 0, seen}
-    case 1n+p STTupA{b, nnames, +fst_idx, ShowBuild{+wa, na, nna, _}, in_adt}:
-      +snd_idx = U32.add(fst_idx, b5k_u32_list_len(wa))
-      low_sb_pre(b5k_list_app(U32, [7, 1, 1, nnames, 6, 2, 0, fst_idx, 1, snd_idx], wa),
-        low_show_go(p, syms, types, defs, cbs, seen,
-        STEnc{low_unfold_type(64n, syms, defs, b), snd_idx, na, nna, in_adt}))
-    case 1n+p STBinA{b, +nnames, c0, c1, +idx_a, ShowBuild{+wa, na, nna, _}}:
-      +idx_b = U32.add(idx_a, b5k_u32_list_len(wa))
-      low_sb_pre(b5k_list_app(U32, [7, 1, 2, nnames, c0, 1, 0, idx_a, U32.add(nnames, 1), c1, 1, 0, idx_b], wa),
-        low_show_go(p, syms, types, defs, cbs, seen, STEnc{low_reassoc_amp(64n, b), idx_b, na, nna, True{}}))
-    case 1n+_ STAdtOpt{None{}, o, _, +names, +nnames}:
-      Bool.pick(ShowBuild, low_def_is_unit_fam(syms, defs, o),
-        ShowBuild{[7, 1, 1, nnames, 7, 0], b5k_list_app(String, names, ["Unit"]), U32.add(nnames, 1), seen},
-        ShowBuild{[0], names, nnames, seen})
-    case 1n+p STAdtOpt{Some{TypeDef{_, tps, _, +ctors}}, +o, +base, +names, +nnames}:
-      +sub_idx = U32.add(base, U32.add(3, low_ctors_hdr_len(ctors, 0)))
-      low_if(ShowBuild, low_is_u32_box(syms, ctors), _ => ShowBuild{[0], names, nnames, seen},
-        _ => low_show_go(p, syms, types, defs, cbs, Con{ShowSeen{o, base}, seen},
-        STAdtCs{ctors, tps, low_type_args(o), sub_idx, [7, 1, b5k_list_len(CtorDef, ctors)], Nil{}, names, nnames}))
-    case 1n+_ STAdtCs{Nil{}, _, _, _, hdr, sub, names, nnames}:
-      ShowBuild{b5k_list_app(U32, hdr, sub), names, nnames, seen}
-    case 1n+p STAdtCs{Con{CtorDef{+csym, _, +fs}, rest_cs}, tps, targs, sub_idx, hdr, sub, names, +nnames}:
-      hdr2 = b5k_list_app(U32, hdr, [nnames, um_get0(cbs, csym), b5k_list_len(Param, fs)])
-      low_show_go(p, syms, types, defs, cbs, seen,
-        STAdtFs{fs, 0, rest_cs, tps, targs, sub_idx, hdr2, sub, b5k_list_app(String, names, [symtab_name(syms, csym)]),
-        U32.add(nnames, 1)})
-    case 1n+p STAdtFs{Nil{}, _, rest_cs, tps, targs, sub_idx, hdr, sub, names, nnames}:
-      low_show_go(p, syms, types, defs, cbs, seen, STAdtCs{rest_cs, tps, targs, sub_idx, hdr, sub, names, nnames})
-    case 1n+p STAdtFs{Con{Param{_, fty, _, _}, ft_rest}, j, rest_cs, +tps, +targs, sub_idx, hdr, sub, names, nnames}:
-      +ft = low_unfold_type(64n, syms, defs, low_subst_expr(16n, tps, targs, Maybe.default(&2, Expr, fty, ENum{0})))
-      low_show_go(p, syms, types, defs, cbs, seen,
-        STAdtFHit{low_show_seen_get(seen, ft), ft, ft_rest, j, rest_cs, tps, targs, sub_idx, hdr, sub, names, nnames})
-    case 1n+p STAdtFHit{Some{rec_b}, _, ft_rest, +j, rest_cs, tps, targs, sub_idx, hdr, sub, names, nnames}:
-      low_show_go(p, syms, types, defs, cbs, seen,
-        STAdtFs{ft_rest, U32.add(j, 1), rest_cs, tps, targs, sub_idx, b5k_list_app(U32, hdr, [j, rec_b]), sub, names,
-        nnames})
-    case 1n++p STAdtFHit{None{}, ft, ft_rest, j, rest_cs, tps, targs, +sub_idx, hdr, sub, names, nnames}:
-      low_show_go(p, syms, types, defs, cbs, seen,
-        STAdtFSub{low_show_go(p, syms, types, defs, cbs, seen,
-        STEnc{low_reassoc_amp(64n, ft), sub_idx, names, nnames, True{}}), ft_rest, j, rest_cs, tps, targs, sub_idx, hdr,
-        sub})
-    case 1n+p STAdtFSub{ShowBuild{+sw, sn, snn, ss}, ft_rest, +j, rest_cs, tps, targs, +sub_idx, hdr, sub}:
-      low_show_go(p, syms, types, defs, cbs, ss,
-        STAdtFs{ft_rest, U32.add(j, 1), rest_cs, tps, targs, U32.add(sub_idx, b5k_u32_list_len(sw)),
-        b5k_list_app(U32, hdr, [j, sub_idx]), b5k_list_app(U32, sub, sw), sn, snn})
-    case 1n++p STHead{code, +o, +base, +names, +nnames, +in_adt}:
-      match code:
-        case 2: ShowBuild{[1], names, nnames, seen}
+def lag(+a7: Nat,+h: SymTab,+g: List<&2,TypeDef>,+i: List<&2,Def>,+t: U32Map,+f: List<&2,QV>,a8: Q6) -> QC:
+  match a7 a8:
+    case 0n _: QC{[0],Nil{},0,f}
+    case 1n+p WAO{b,d,+q,QC{+wa,na,a5,_},m}:
+      +a1 = U32.add(q,b5k_u32_list_len(wa))
+      lc1(b5k_list_app(U32,[7,1,1,d,6,2,0,q,1,a1],wa),lag(p,h,g,i,t,f,WE{lb6(64n,h,i,b),a1,na,a5,m}))
+    case 1n+p WAW{b,+d,c0,c1,+w,QC{+wa,na,a5,_}}:
+      +a2 = U32.add(w,b5k_u32_list_len(wa))
+      lc1(b5k_list_app(U32,[7,1,2,d,c0,1,0,w,U32.add(d,1),c1,1,0,a2],wa),
+        lag(p,h,g,i,t,f,WE{las(64n,b),a2,na,a5,True{}}))
+    case 1n+_ WAA{None{},o,_,+e,+d}:
+      Bool.pick(QC,ley(h,i,o),QC{[7,1,1,d,7,0],b5k_list_app(String,e,["Unit"]),U32.add(d,1),f},QC{[0],e,d,f})
+    case 1n+p WAA{Some{TypeDef{_,x,_,+a0}},+o,+n,+e,+d}:
+      +k = U32.add(n,U32.add(3,ldt(a0,0)))
+      low_if(QC,lfw(h,a0),_ => QC{[0],e,d,f},_ => lag(p,h,g,i,t,Con{QV{o,n},f},
+        WAG{a0,x,lbg(o),k,[7,1,b5k_list_len(CtorDef,a0)],Nil{},e,d}))
+    case 1n+_ WAG{Nil{},_,_,_,y,z,e,d}:
+      QC{b5k_list_app(U32,y,z),e,d,f}
+    case 1n+p WAG{Con{CtorDef{+a4,_,+fs},r},x,l,k,y,z,e,+d}:
+      a9 = b5k_list_app(U32,y,[d,lbb(t,a4),b5k_list_len(Param,fs)])
+      lag(p,h,g,i,t,f,W4{fs,0,r,x,l,k,a9,z,b5k_list_app(String,e,[symtab_name(h,a4)]),U32.add(d,1)})
+    case 1n+p W4{Nil{},_,r,x,l,k,y,z,e,d}:
+      lag(p,h,g,i,t,f,WAG{r,x,l,k,y,z,e,d})
+    case 1n+p W4{Con{Param{_,ab,_,_},u},j,r,+x,+l,k,y,z,e,d}:
+      +ft = lb6(64n,h,i,lcd(16n,x,l,Maybe.default(&2,Expr,ab,ENum{0})))
+      lag(p,h,g,i,t,f,WAC{ldj(f,ft),ft,u,j,r,x,l,k,y,z,e,d})
+    case 1n+p WAC{Some{a6},_,u,+j,r,x,l,k,y,z,e,d}:
+      lag(p,h,g,i,t,f,W4{u,U32.add(j,1),r,x,l,k,b5k_list_app(U32,y,[j,a6]),z,e,d})
+    case 1n++p WAC{None{},ft,u,j,r,x,l,+k,y,z,e,d}:
+      lag(p,h,g,i,t,f,WAR{lag(p,h,g,i,t,f,WE{las(64n,ft),k,e,d,True{}}),u,j,r,x,l,k,y,z})
+    case 1n+p WAR{QC{+sw,sn,ac,ss},u,+j,r,x,l,+k,y,z}:
+      lag(p,h,g,i,t,ss,W4{u,U32.add(j,1),r,x,l,U32.add(k,b5k_u32_list_len(sw)),
+        b5k_list_app(U32,y,[j,k]),b5k_list_app(U32,z,sw),sn,ac})
+    case 1n++p WAV{aa,+o,+n,+e,+d,+m}:
+      match aa:
+        case 2: QC{[1],e,d,f}
         case 3:
-          +mt = chk_maybe(U32, Maybe<&2, TypeDef>, low_type_head_sym(o), None{},
-            s => b5k_chk_find_tdef(syms, types, True{}, s, ""))
-          Bool.pick(ShowBuild, low_nat_is_local(syms, mt),
-            low_show_go(p, syms, types, defs, cbs, seen, STAdtOpt{mt, o, base, names, nnames}),
-            ShowBuild{[2], names, nnames, seen})
-        case 4: ShowBuild{[3, 0], names, nnames, seen}
-        case 5: ShowBuild{[4], names, nnames, seen}
+          +mt = chk_maybe(U32,Maybe<&2,TypeDef>,la2(o),None{},s => b5k_chk_find_tdef(h,g,True{},s,""))
+          a3 = chk_maybe(TypeDef,Bool,mt,False{},td => Bool.not(chk_any(~CtorDef,~SymTab,
+              ~(sy => c => b5k_str_eq(symtab_name(sy,chk_cd_sym(c)),"Zero")),h,chk_td_cs(td))))
+          Bool.pick(QC,a3,lag(p,h,g,i,t,f,WAA{mt,o,n,e,d}),QC{[2],e,d,f})
+        case 4: QC{[3,0],e,d,f}
+        case 5: QC{[4],e,d,f}
         case 6:
-          ShowBuild{[7, 0, 2, nnames, 18, 0, U32.add(nnames, 1), 14, 0], b5k_list_app(String, names, ["False", "True"]),
-            U32.add(nnames, 2), seen}
+          QC{[7,0,2,d,18,0,U32.add(d,1),14,0],b5k_list_app(String,e,["False","True"]),U32.add(d,2),f}
         case 7:
-          low_sb_pre([7, 1, 2, nnames, 4, 0, U32.add(nnames, 1), 5, 2, 0, U32.add(base, 13), 1, base],
-            low_show_go(p, syms, types, defs, cbs, seen,
-            STEnc{low_reassoc_amp(64n, low_type_elem(o)), U32.add(base, 13),
-            b5k_list_app(String, names, ["Nil", "Con"]), U32.add(nnames, 2), True{}}))
+          lc1([7,1,2,d,4,0,U32.add(d,1),5,2,0,U32.add(n,13),1,n],lag(p,h,g,i,t,f,
+            WE{las(64n,lbf(lbg(o),ENum{0})),U32.add(n,13),b5k_list_app(String,e,["Nil","Con"]),U32.add(d,2),True{}}))
         case 8:
-          ShowBuild{[7, 1, 3, nnames, 15, 0, U32.add(nnames, 1), 16, 0, U32.add(nnames, 2), 17, 0],
-            b5k_list_app(String, names, ["LT", "EQ", "GT"]), U32.add(nnames, 3), seen}
+          QC{[7,1,3,d,15,0,U32.add(d,1),16,0,U32.add(d,2),17,0],b5k_list_app(String,e,["LT","EQ","GT"]),U32.add(d,3),f}
         case 9:
           match o:
-            case EApp{_, Con{a, Con{b, Nil{}}}}:
-              +fst_idx = U32.add(base, 10)
-              low_show_go(p, syms, types, defs, cbs, seen,
-                STTupA{b, nnames, fst_idx,
-                low_show_go(p, syms, types, defs, cbs, seen,
-                STEnc{low_reassoc_amp(64n, a), fst_idx, b5k_list_app(String, names, ["Tuple"]), U32.add(nnames, 1),
-                in_adt}), in_adt})
-            case _: ShowBuild{[0], names, nnames, seen}
-        case 10: ShowBuild{[7, 1, 1, nnames, 7, 0], b5k_list_app(String, names, ["Unit"]), U32.add(nnames, 1), seen}
-        case 11: ShowBuild{[5], names, nnames, seen}
+            case EApp{_,Con{a,Con{b,Nil{}}}}:
+              +q = U32.add(n,10)
+              lag(p,h,g,i,t,f,WAO{b,d,q,lag(p,h,g,i,t,f,WE{las(64n,a),q,b5k_list_app(String,e,["Tuple"]),U32.add(d,1),
+                m}),m})
+            case _: QC{[0],e,d,f}
+        case 10: QC{[7,1,1,d,7,0],b5k_list_app(String,e,["Unit"]),U32.add(d,1),f}
+        case 11: QC{[5],e,d,f}
         case 12:
-          low_sb_pre([7, 1, 2, nnames, 8, 0, U32.add(nnames, 1), 9, 1, 0, U32.add(base, 11)],
-            low_show_go(p, syms, types, defs, cbs, seen,
-            STEnc{low_reassoc_amp(64n, low_type_elem(o)), U32.add(base, 11),
-            b5k_list_app(String, names, ["None", "Some"]), U32.add(nnames, 2), True{}}))
+          lc1([7,1,2,d,8,0,U32.add(d,1),9,1,0,U32.add(n,11)],lag(p,h,g,i,t,f,
+            WE{las(64n,lbf(lbg(o),ENum{0})),U32.add(n,11),b5k_list_app(String,e,["None","Some"]),U32.add(d,2),True{}}))
         case 13:
-          +idx_a = U32.add(base, 13)
-          +targs = low_type_args(o)
-          low_show_go(p, syms, types, defs, cbs, seen,
-            STBinA{low_last_expr(targs, ENum{0}), nnames, 10, 11, idx_a,
-            low_show_go(p, syms, types, defs, cbs, seen,
-            STEnc{low_reassoc_amp(64n, low_penult_expr(targs, ENum{0})), idx_a,
-            b5k_list_app(String, names, ["Fail", "Done"]), U32.add(nnames, 2), True{}})})
+          +w = U32.add(n,13)
+          +l = lbg(o)
+          lag(p,h,g,i,t,f,WAW{lbf(l,ENum{0}),d,10,11,w,lag(p,h,g,i,t,f,WE{las(64n,lb7(l,ENum{0})),w,
+            b5k_list_app(String,e,["Fail","Done"]),U32.add(d,2),True{}})})
         case 14:
-          +idx_a = U32.add(base, 13)
-          +targs = low_type_args(o)
-          low_show_go(p, syms, types, defs, cbs, seen,
-            STBinA{low_last_expr(targs, ENum{0}), nnames, 20, 21, idx_a,
-            low_show_go(p, syms, types, defs, cbs, seen,
-            STEnc{low_reassoc_amp(64n, low_penult_expr(targs, ENum{0})), idx_a,
-            b5k_list_app(String, names, ["Inl", "Inr"]), U32.add(nnames, 2), True{}})})
+          +w = U32.add(n,13)
+          +l = lbg(o)
+          lag(p,h,g,i,t,f,WAW{lbf(l,ENum{0}),d,20,21,w,lag(p,h,g,i,t,f,WE{las(64n,lb7(l,ENum{0})),w,
+            b5k_list_app(String,e,["Inl","Inr"]),U32.add(d,2),True{}})})
         case 15:
-          +targs = low_type_args(o)
-          +fst_idx = U32.add(base, 10)
-          low_show_go(p, syms, types, defs, cbs, seen,
-            STTupA{low_unwrap_lam(low_last_expr(targs, ENum{0})), nnames, fst_idx,
-            low_show_go(p, syms, types, defs, cbs, seen,
-            STEnc{low_reassoc_amp(64n, low_penult_expr(targs, ENum{0})), fst_idx,
-            b5k_list_app(String, names, ["Tuple"]), U32.add(nnames, 1), in_adt}), in_adt})
+          +l = lbg(o)
+          +q = U32.add(n,10)
+          lag(p,h,g,i,t,f,WAO{lfy(lbf(l,ENum{0})),d,q,lag(p,h,g,i,t,f,WE{las(64n,lb7(l,ENum{0})),q,
+            b5k_list_app(String,e,["Tuple"]),U32.add(d,1),m}),m})
         case 16:
-          low_if(ShowBuild, in_adt,
-            _ => low_sb_pre([6, U32.add(base, 3), 0],
-            low_show_go(p, syms, types, defs, cbs, seen,
-            STEnc{low_reassoc_amp(64n, low_type_elem(o)), U32.add(base, 3), names, nnames, True{}})),
-            _ => low_show_go(p, syms, types, defs, cbs, seen, STHead{7, o, base, names, nnames, False{}}))
+          low_if(QC,m,_ => lc1([6,U32.add(n,3),0],lag(p,h,g,i,t,f,
+            WE{las(64n,lbf(lbg(o),ENum{0})),U32.add(n,3),e,d,True{}})),_ => lag(p,h,g,i,t,f,WAV{7,o,n,e,d,False{}}))
         case _:
-          low_show_go(p, syms, types, defs, cbs, seen,
-            STAdtOpt{chk_maybe(U32, Maybe<&2, TypeDef>, low_type_head_sym(o), None{},
-            s => b5k_chk_find_tdef(syms, types, True{}, s, "")), o, base, names, nnames})
-    case 1n+_ STEnc{EEq{_, _}, _, names, nnames, _}: ShowBuild{[5], names, nnames, seen}
-    case 1n+_ STEnc{EOp{20, _, _}, _, names, nnames, _}: ShowBuild{[5], names, nnames, seen}
-    case 1n+p STEnc{EAnn{v, _}, base, names, nnames, in_adt}:
-      low_show_go(p, syms, types, defs, cbs, seen, STEnc{v, base, names, nnames, in_adt})
-    case 1n++p STEnc{EOp{5, a, b}, base, names, +nnames, +in_adt}:
-      +fst_idx = U32.add(base, 10)
-      low_show_go(p, syms, types, defs, cbs, seen,
-        STTupA{b, nnames, fst_idx,
-        low_show_go(p, syms, types, defs, cbs, seen,
-        STEnc{low_reassoc_amp(64n, low_unfold_type(64n, syms, defs, a)), fst_idx,
-        b5k_list_app(String, names, ["Tuple"]), U32.add(nnames, 1), in_adt}), in_adt})
-    case 1n+p STEnc{EAll{Param{0, _, _, _}, _}, _, names, nnames, _}: ShowBuild{[0], names, nnames, seen}
-    case 1n+p STEnc{EAll{Param{_, Some{a}, _, _}, b}, base, names, nnames, in_adt}:
-      low_show_go(p, syms, types, defs, cbs, seen, STEnc{EOp{5, a, b}, base, names, nnames, in_adt})
-    case 1n+p STEnc{+o, base, names, nnames, in_adt}:
-      low_show_go(p, syms, types, defs, cbs, seen,
-        STHead{low_show_code(low_type_head(syms, o)), o, base, names, nnames, in_adt})
-def low_show_from_sb(is_io: Bool, sb: ShowBuild) -> ShowInfo:
-  ShowBuild{ws, ns, _, _} = sb
-  Bool.pick(ShowInfo, is_io, ShowInfo{False{}, Nil{}, Nil{}}, ShowInfo{True{}, ws, ns})
-def low_show_info(+syms: SymTab, types: List<&2, TypeDef>, +defs: List<&2, Def>, cbs: U32Map, mret: Maybe<&2,
-  Expr>) -> ShowInfo:
-  match mret:
-    case None{}: ShowInfo{True{}, [0], Nil{}}
+          lag(p,h,g,i,t,f,WAA{chk_maybe(U32,Maybe<&2,TypeDef>,la2(o),None{},
+            s => b5k_chk_find_tdef(h,g,True{},s,"")),o,n,e,d})
+    case 1n+_ WE{EEq{_,_},_,e,d,_}: QC{[5],e,d,f}
+    case 1n+_ WE{EOp{20,_,_},_,e,d,_}: QC{[5],e,d,f}
+    case 1n+p WE{EAnn{v,_},n,e,d,m}:
+      lag(p,h,g,i,t,f,WE{v,n,e,d,m})
+    case 1n++p WE{EOp{5,a,b},n,e,+d,+m}:
+      +q = U32.add(n,10)
+      lag(p,h,g,i,t,f,WAO{b,d,q,lag(p,h,g,i,t,f,WE{las(64n,lb6(64n,h,i,a)),q,
+        b5k_list_app(String,e,["Tuple"]),U32.add(d,1),m}),m})
+    case 1n+p WE{EAll{Param{0,_,_,_},_},_,e,d,_}: QC{[0],e,d,f}
+    case 1n+p WE{EAll{Param{_,Some{a},_,_},b},n,e,d,m}:
+      lag(p,h,g,i,t,f,WE{EOp{5,a,b},n,e,d,m})
+    case 1n+p WE{+o,n,e,d,m}:
+      lag(p,h,g,i,t,f,WAV{lcl(la4(h,o)),o,n,e,d,m})
+def lfn(a: Bool,b: QC) -> QQ:
+  QC{c,d,_,_} = b
+  Bool.pick(QQ,a,QQ{False{},Nil{},Nil{}},QQ{True{},c,d})
+def lga(+a: SymTab,c: List<&2,TypeDef>,+b: List<&2,Def>,f: U32Map,d: Maybe<&2,Expr>) -> QQ:
+  match d:
+    case None{}: QQ{True{},[0],Nil{}}
     case Some{e}:
-      +eu = low_unfold_type(64n, syms, defs, e)
-      low_show_from_sb(U32.is_eq(low_show_code(low_type_head(syms, eu)), 1),
-        low_show_go(U32.to_nat(2048), syms, types, defs, cbs, Nil{},
-        STEnc{low_reassoc_amp(64n, eu), 0, Nil{}, 0, False{}}))
-def low_has_arr(+fuel: Nat, +syms: SymTab, e: Expr) -> Bool:
-  match fuel e:
+      +g = lb6(64n,a,b,e)
+      lfn(U32.is_eq(lcl(la4(a,g)),1),lag(U32.to_nat(2048),a,c,b,f,Nil{},WE{las(64n,g),0,Nil{},0,False{}}))
+def lck(+f: Nat,+c: SymTab,e: Expr) -> Bool:
+  match f e:
     case 0n _: False{}
-    case 1n+p EOp{_, a, b}: Bool.or(low_has_arr(p, syms, a), low_has_arr(p, syms, b))
-    case 1n+_ other: b5k_str_eq(low_type_head(syms, other), "Array")
-def low_norm_arr(+fuel: Nat, +syms: SymTab, +t1: U32, +t2: U32, +a2l: U32, +e: Expr, ty: Expr) -> Expr:
-  match fuel ty:
+    case 1n+p EOp{_,a,b}: Bool.or(lck(p,c,a),lck(p,c,b))
+    case 1n+_ d: b5k_str_eq(la4(c,d),"Array")
+def ld0(+g: Nat,+c: SymTab,+h: U32,+i: U32,+d: U32,+e: Expr,j: Expr) -> Expr:
+  match g j:
     case 0n _: e
-    case 1n+p EOp{_, +a, +b}:
-      Bool.pick(Expr, Bool.or(low_has_arr(p, syms, a), low_has_arr(p, syms, b)),
-        ELet{PPair{PVar{t1, False{}}, PVar{t2, False{}}}, e,
-          EPair{low_norm_arr(p, syms, t1, t2, a2l, EVar{t1}, a), low_norm_arr(p, syms, t1, t2, a2l, EVar{t2}, b)}}, e)
-    case 1n+_ other: Bool.pick(Expr, b5k_str_eq(low_type_head(syms, other), "Array"), EApp{EVar{a2l}, [EUnit{}, e]}, e)
-def low_patch_main(ds: List<&2, Def>, +msym: U32, +syms: SymTab, +t1: U32, +t2: U32, +a2l: U32,
-  +rty: Expr) -> List<&2, Def>:
-  match ds:
+    case 1n+p EOp{_,+a,+b}:
+      Bool.pick(Expr,Bool.or(lck(p,c,a),lck(p,c,b)),ELet{PPair{PVar{h,False{}},PVar{i,False{}}},e,
+          EPair{ld0(p,c,h,i,d,EVar{h},a),ld0(p,c,h,i,d,EVar{i},b)}},e)
+    case 1n+_ f: Bool.pick(Expr,b5k_str_eq(la4(c,f),"Array"),EApp{EVar{d},[EUnit{},e]},e)
+def lef(k: List<&2,Def>,+a: U32,+b: SymTab,+h: U32,+i: U32,+d: U32,+e: Expr) -> List<&2,Def>:
+  match k:
     case Nil{}: Nil{}
-    case Con{Def{+s, +ps, +ret, +body, +imp, +uns}, t}:
-      d2 = Bool.pick(Def, U32.is_eq(s, msym),
-        Def{s, ps, ret, low_norm_arr(32n, syms, t1, t2, a2l, body, low_reassoc_amp(64n, rty)), imp, uns},
-        Def{s, ps, ret, body, imp, uns})
-      Con{d2, low_patch_main(t, msym, syms, t1, t2, a2l, rty)}
-# Function & Book Lowering
-type DefAcc is Data:
-  DefAcc{fns_rev: List<&2, IrFn>, bank: CloBank}
-def low_def_fin(syms: SymTab, +fid: U32, main_fid: U32, sym: U32, ar: U32, acc: List<&2, IrFn>, st: CfgSt) -> DefAcc:
-  CfgSt{_, nregs, _, _, _, blks_rev, _, _, _, _, _, _, bk} = st
-  DefAcc{Con{IrFn{fid, symtab_name(syms, sym), ar, nregs, False{}, False{}, U32.is_eq(fid, main_fid),
-    b5k_list_rev(IrBlock, blks_rev)}, acc}, bk}
-def low_def(+env: LowEnv, laws: List<&2, LawDef>, +fid: U32, d: Def, da: DefAcc) -> DefAcc:
-  LowEnv{+syms, _, _, _, _, _, _, _, _, _, skind, +main_fid, +main_pure, _, _, _, _, _} = env
-  Def{+sym, +params, mret, +body, _, _} = d
-  DefAcc{acc, bank} = da
-  +ar = low_param_arity_live(syms, body, params, 0)
-  +st2 = low_go(U32.to_nat(2048),
-    chk_maybe(Expr, LowEnv, Maybe.or(&2, Expr, mret, low_find_law_ret(laws, sym)), env,
-    r => low_env_with_monad(low_type_head(syms, r), env)),
-    low_bind_params(syms, skind, params, cfg_new(fid, ar, bank), 0, body), LTExpr{body},
-    Bool.or(U32.is_ne(fid, main_fid), main_pure))
-  +st1 = cfg_alloc(st2, False{})
-  low_def_fin(syms, fid, main_fid, sym, ar, acc,
-    Bool.pick(CfgSt, Bool.and(U32.is_eq(fid, main_fid), Bool.not(main_pure)),
-    cfg_seal(cfg_emit(st1, ICallClosure{cfg_res(st1), 1, [cfg_res(st2)]}), TRet{cfg_res(st1)}),
-    cfg_seal(st2, TRet{cfg_res(st2)})))
-def low_defs(ds: List<&2, Def>, +env: LowEnv, +laws: List<&2, LawDef>, +fid: U32, da: DefAcc) -> DefAcc:
-  match ds:
-    case Nil{}: da
-    case Con{d, t}: low_defs(t, env, laws, U32.add(fid, 1), low_def(env, laws, fid, d, da))
-def low_maybe_patch_main(is_pure: Bool, mret: Maybe<&2, Expr>, +defs: List<&2, Def>, msym: U32, +syms: SymTab, t1: U32,
-  t2: U32, a2l: U32) -> List<&2, Def>:
-  match is_pure mret:
-    case True{} Some{+rty}:
-      Bool.pick(List<&2, Def>, low_has_arr(32n, syms, rty), low_patch_main(defs, msym, syms, t1, t2, a2l, rty), defs)
-    case _ _: defs
-def low_filter_pdefs(+um: U32Map, ps: List<&2, Def>) -> List<&2, Def>:
-  match ps:
+    case Con{Def{+s,+j,+ret,+c,+f,+g},t}:
+      l = Bool.pick(Def,U32.is_eq(s,a),Def{s,j,ret,ld0(32n,b,h,i,d,c,las(64n,e)),f,g},Def{s,j,ret,c,f,g})
+      Con{l,lef(t,a,b,h,i,d,e)}
+type QR is Data:
+  QR{fns_rev: List<&2,IrFn>,bank: QI}
+def lgh(d: SymTab,+e: U32,a: U32,f: U32,h: U32,g: List<&2,IrFn>,i: QB) -> QR:
+  QB{_,c,_,_,_,b,_,_,_,_,_,_,j} = i
+  QR{Con{IrFn{e,symtab_name(d,f),h,c,False{},False{},U32.is_eq(e,a),b5k_list_rev(IrBlock,b)},g},j}
+def lgp(+k: QD,n: List<&2,LawDef>,+i: U32,d: Def,w: QR) -> QR:
+  QD{+f,_,_,_,_,_,_,_,_,_,l,+c,+e,_,_,_,_,_} = k
+  Def{+o,+g,q,+h,_,_} = d
+  QR{u,t} = w
+  +v = opt_foldl2(~Param,~SymTab,~Expr,~U32,~(s => b => p => a => U32.add(a,Bool.pick(U32,lbn(s,b,p),0,1))),f,h,g,0)
+  +j = lab(U32.to_nat(2048),chk_maybe(Expr,QD,Maybe.or(&2,Expr,q,lb1(n,o)),k,r => lbp(la4(f,r),k)),
+    lcr(f,l,g,QB{i,v,1,0,Nil{},Nil{},False{},0,Nil{},UM0{},UM0{},False{},t},0,h),WA{h},Bool.or(U32.is_ne(i,c),e))
+  +m = laa(j,False{})
+  lgh(f,i,c,o,v,u,Bool.pick(QB,Bool.and(U32.is_eq(i,c),Bool.not(e)),
+    lap(lad(m,ICallClosure{lm(m),1,[lm(j)]}),TRet{lm(m)}),lap(j,TRet{lm(j)})))
+def lge(f: List<&2,Def>,+b: QD,+a: List<&2,LawDef>,+c: U32,e: QR) -> QR:
+  match f:
+    case Nil{}: e
+    case Con{d,t}: lge(t,b,a,U32.add(c,1),lgp(b,a,c,d,e))
+def ldx(+g: U32Map,h: List<&2,Def>) -> List<&2,Def>:
+  match h:
     case Nil{}: Nil{}
-    case Con{Def{+s, a, b, c, d, e}, t}:
-      +rest = low_filter_pdefs(um, t)
-      Bool.pick(List<&2, Def>, U32.is_ne(um_get(um, s), 0), rest, Con{Def{s, a, b, c, d, e}, rest})
-def b5k_lower_fin(da: DefAcc, ctors_rev: List<&2, IrCtor>, main_fid: U32, is_pure: Bool, sdesc: List<&2, U32>,
-  snames: List<&2, String>) -> LowerRes:
-  DefAcc{def_fns_rev, CloBank{_, _, lam_ctors_rev, lam_fns_rev, entries_rev, _, stats_rev, _}} = da
-  LowerRes{True{}, "",
-    IrProg{Con{low_mk_apply_fn(b5k_list_rev(CloEntry, entries_rev)),
-      Con{IrFn{1, "__b5k_io_run", 2, 4, True{}, False{}, False{},
-        [IrBlock{0, [ISink{1}, ICtor{2, 38, Nil{}}, ICallDirect{3, 0, [0, 2]}], TRet{3}}]},
-        Con{IrFn{2, "__b5k_io_cont", 2, 3, True{}, False{}, False{},
-          [IrBlock{0, [ICallDirect{2, 0, [0, 1]}], TRet{2}}]},
-          b5k_list_app(IrFn, b5k_list_rev(IrFn, def_fns_rev), b5k_list_rev(IrFn, lam_fns_rev))}}},
-      b5k_list_app(IrCtor, b5k_list_rev(IrCtor, ctors_rev), b5k_list_rev(IrCtor, lam_ctors_rev)),
-        b5k_list_rev(U32, stats_rev), main_fid, is_pure, Nil{}, sdesc,
-      snames}}
-def b5k_lower_run(si: ShowInfo, mret: Maybe<&2, Expr>, +st: SymTab, +sym_tmp: U32, sym_t2: U32, defs: List<&2, Def>,
-  laws: List<&2, LawDef>, ca: CtorTabAcc, fa: FnTabAcc) -> LowerRes:
-  ShowInfo{+is_pure, sdesc, snames} = si
-  CtorTabAcc{_, next_cid, ctor_by_sym, ctor_smask, ctor_single, ctor_arity, ctor_owner, ctors_rev} = ca
-  FnTabAcc{next_fid, fn_by_sym, fn_arity, fn_emask, +main_fid, main_sym} = fa
-  b5k_lower_fin(low_defs(low_maybe_patch_main(is_pure, mret, defs, main_sym, st, sym_tmp, sym_t2,
-    Maybe.default(&2, U32, symtab_lookup(st, "Array.to_list"), 0)),
-    LowEnv{st, ctor_by_sym, ctor_smask, ctor_single, ctor_arity, ctor_owner, fn_by_sym, fn_arity, fn_emask,
-      low_seed_u32_map(st, low_intr_specs(), UM0{}),
-      low_seed_u32_map(st, low_kind_specs(), UM0{}), main_fid, is_pure,
-        Maybe.default(&2, U32, symtab_lookup(st, "IO.bind"), 0),
-      Maybe.default(&2, U32, symtab_lookup(st, "IO.pure"), 0),
-        Maybe.default(&2, U32, symtab_lookup(st, "__b5k_str_append"), 0), sym_tmp,
-      Maybe.default(&2, U32, symtab_lookup(st, "__arr_len"), 0)},
-    laws, 3, DefAcc{Nil{}, CloBank{next_fid, next_cid, Nil{}, Nil{}, Nil{}, 0, Nil{}, RVEmpty{}}}),
-    ctors_rev, main_fid, is_pure, sdesc, snames)
-def b5k_lower_s2(+cta: CtorTabAcc, +fta: FnTabAcc, sr1: SymRes, sr2: SymRes, types: List<&2, TypeDef>, +defs: List<&2,
-  Def>, +laws: List<&2, LawDef>) -> LowerRes:
-  CtorTabAcc{_, _, ctor_by_sym, _, _, _, _, _} = cta
-  FnTabAcc{_, _, _, _, _, +main_sym} = fta
-  SymRes{_, sym_tmp} = sr1
-  SymRes{+st, sym_t2} = sr2
-  +mret = low_find_main_ret(defs, laws, main_sym)
-  b5k_lower_run(low_show_info(st, types, defs, ctor_by_sym, mret), mret, st, sym_tmp, sym_t2, defs, laws, cta, fta)
-def b5k_lower_i1(cta: CtorTabAcc, fta: FnTabAcc, sr1: SymRes, types: List<&2, TypeDef>, defs: List<&2, Def>,
-  laws: List<&2, LawDef>) -> LowerRes:
-  SymRes{+s4, sym_tmp} = sr1
-  b5k_lower_s2(cta, fta, SymRes{s4, sym_tmp}, symtab_intern(s4, "__b5k_t2"), types, defs, laws)
-def b5k_lower_cta(+cta: CtorTabAcc, types: List<&2, TypeDef>, +defs: List<&2, Def>, laws: List<&2, LawDef>) -> LowerRes:
-  CtorTabAcc{+syms2, _, _, _, _, _, _, _} = cta
-  b5k_lower_i1(cta, low_add_defs(syms2, defs, FnTabAcc{3, UM0{}, UM0{}, UM0{}, 3, 0}),
-    symtab_intern(syms2, "__b5k_tmp"), types, defs, laws)
-def b5k_lower_pre(pr: ParseRes, +types: List<&2, TypeDef>, +udefs: List<&2, Def>, laws: List<&2, LawDef>) -> LowerRes:
-  ParseRes{_, _, Book{_, pdefs, _, +syms1}} = pr
-  b5k_lower_cta(low_add_types(low_seed_u32_map(syms1, low_kind_specs(), UM0{}), types,
-    low_seed_core(low_core_specs(), CtorTabAcc{syms1, 0, UM0{}, UM0{}, UM0{}, UM0{}, UM0{}, Nil{}})), types,
-    b5k_list_app(Def,
-    low_filter_pdefs(opt_foldl0(~Def, ~U32Map, ~(d => a => um_set(a, chk_def_sym(d), 1)), udefs, UM0{}), pdefs), udefs),
-    laws)
-def low_peel_all_pms(fuel: Nat, e: Expr, acc: List<&2, Param>) -> List<&2, Param>:
-  match fuel e:
-    case 0n _: b5k_list_rev(Param, acc)
-    case 1n+p EAll{pm, body}: low_peel_all_pms(p, body, Con{pm, acc})
-    case _ _: b5k_list_rev(Param, acc)
-def low_find_law_pms(laws: List<&2, LawDef>, +sym: U32) -> List<&2, Param>:
-  match laws:
+    case Con{Def{+s,a,b,c,d,e},t}:
+      +f = ldx(g,t)
+      Bool.pick(List<&2,Def>,U32.is_ne(um_get(g,s),0),f,Con{Def{s,a,b,c,d,e},f})
+def lgb(k: QR,e: List<&2,IrCtor>,g: U32,h: Bool,j: List<&2,U32>,i: List<&2,String>) -> LowerRes:
+  QR{b,QI{_,_,a,c,d,_,f,_}} = k
+  LowerRes{True{},"",IrProg{Con{lft(b5k_list_rev(QO,d)),Con{IrFn{1,"__b5k_io_run",2,4,True{},False{},False{},
+      [IrBlock{0,[ISink{1},ICtor{2,38,Nil{}},ICallDirect{3,0,[0,2]}],TRet{3}}]},
+      Con{IrFn{2,"__b5k_io_cont",2,3,True{},False{},False{},[IrBlock{0,[ICallDirect{2,0,[0,1]}],TRet{2}}]},
+        b5k_list_app(IrFn,b5k_list_rev(IrFn,b),b5k_list_rev(IrFn,c))}}},
+    b5k_list_app(IrCtor,b5k_list_rev(IrCtor,e),b5k_list_rev(IrCtor,a)),b5k_list_rev(U32,f),g,h,Nil{},j,i}}
+def lgc(si: QQ,y: QG,z: QN,+q: SymTab,+e: U32,r: U32,
+  +k: List<&2,Def>,v: List<&2,LawDef>,+w: Maybe<&2,Expr>) -> LowerRes:
+  QQ{+a,t,s} = si
+  QG{_,l,c,f,d,g,h,i} = y
+  QN{m,j,n,o,+b,p} = z
+  a0 = Maybe.default(&2,U32,symtab_lookup(q,"Array.to_list"),0)
+  u = low_if(List<&2,Def>,a,_ => chk_maybe(Expr,List<&2,Def>,w,k,+x => Bool.pick(List<&2,Def>,lck(32n,q,x),
+        lef(k,p,q,e,r,a0,x),k)),_ => k)
+  lgb(lge(u,QD{q,c,f,d,g,h,j,n,o,lb4(q,lfz(),UM0{}),lb4(q,leg(),UM0{}),b,a,
+    Maybe.default(&2,U32,symtab_lookup(q,"IO.bind"),0),Maybe.default(&2,U32,symtab_lookup(q,"IO.pure"),0),
+    Maybe.default(&2,U32,symtab_lookup(q,"__b5k_str_append"),0),e,
+    Maybe.default(&2,U32,symtab_lookup(q,"__arr_len"),0)},v,3,QR{Nil{},QI{m,l,Nil{},Nil{},Nil{},0,Nil{},RVEmpty{}}}),
+    i,b,a,t,s)
+def lf8(+j: QN,k: QG,+h: SymTab,a: U32Map,i: List<&2,TypeDef>,+c: List<&2,Def>,+f: List<&2,LawDef>) -> LowerRes:
+  QN{_,_,_,_,_,b} = j
+  +g = lch(c,f,b)
+  le7(LowerRes,symtab_intern(h,"__b5k_tmp"),m => d => le7(LowerRes,symtab_intern(m,"__b5k_t2"),+l => e =>
+      lgc(lga(l,i,c,a,g),k,j,l,d,e,c,f,g)))
+def lf7(+e: QG,d: List<&2,TypeDef>,+c: List<&2,Def>,f: List<&2,LawDef>) -> LowerRes:
+  QG{+b,_,a,_,_,_,_,_} = e
+  lf8(lfc(b,c,QN{3,UM0{},UM0{},UM0{},3,0}),e,b,a,d,c,f)
+def lf5(i: ParseRes,+b: List<&2,TypeDef>,+c: List<&2,Def>,g: List<&2,LawDef>) -> LowerRes:
+  ParseRes{_,_,Book{_,f,_,+e}} = i
+  h = b5k_list_app(Def,ldx(opt_foldl0(~Def,~U32Map,~(d => a => um_set(a,chk_def_sym(d),1)),c,UM0{}),f),c)
+  lf7(ldc(lb4(e,leg(),UM0{}),b,lep(lf0(),QG{e,0,UM0{},UM0{},UM0{},UM0{},UM0{},Nil{}})),b,h,g)
+def ld1(b: Nat,e: Expr,a: List<&2,Param>) -> List<&2,Param>:
+  match b e:
+    case 0n _: b5k_list_rev(Param,a)
+    case 1n+p EAll{d,c}: ld1(p,c,Con{d,a})
+    case _ _: b5k_list_rev(Param,a)
+def ld3(a: List<&2,LawDef>,+b: U32) -> List<&2,Param>:
+  match a:
     case Nil{}: Nil{}
-    case Con{LawDef{s, lps, ret}, t}:
-      Bool.pick(List<&2, Param>, U32.is_eq(s, sym),
-        b5k_list_app(Param, lps, low_peel_all_pms(32n, ret, Nil{})), low_find_law_pms(t, sym))
-def low_collect_tpms(+syms: SymTab, ps: List<&2, Param>, +acc: U32Map) -> U32Map:
-  match ps:
-    case Nil{}: acc
-    case Con{Param{s, Some{ty}, _, _}, t}:
-      low_collect_tpms(syms, t, Bool.pick(U32Map, low_is_ty_univ(syms, ty), um_set(acc, s, 1), acc))
-    case Con{_, t}: low_collect_tpms(syms, t, acc)
-def low_ty_is_open_arr(+fuel: Nat, +syms: SymTab, +tpms: U32Map, ty: Expr) -> Bool:
-  match fuel ty:
+    case Con{LawDef{s,c,ret},t}:
+      Bool.pick(List<&2,Param>,U32.is_eq(s,b),b5k_list_app(Param,c,ld1(32n,ret,Nil{})),ld3(t,b))
+def lcn(+a: SymTab,c: List<&2,Param>,+b: U32Map) -> U32Map:
+  match c:
+    case Nil{}: b
+    case Con{Param{s,Some{d},_,_},t}:
+      lcn(a,t,Bool.pick(U32Map,lc5(a,d),um_set(b,s,1),b))
+    case Con{_,t}: lcn(a,t,b)
+def lbs(+e: Nat,+c: SymTab,+d: U32Map,i: Expr) -> Bool:
+  match e i:
     case 0n _: False{}
-    case 1n+p EAnn{v, _}: low_ty_is_open_arr(p, syms, tpms, v)
-    case 1n++p EOp{5, a, b}: Bool.or(low_ty_is_open_arr(p, syms, tpms, a), low_ty_is_open_arr(p, syms, tpms, b))
-    case 1n+_ EApp{f, Con{elem, Nil{}}}:
-      Bool.and(b5k_str_eq(low_type_head(syms, f), "Array"),
-        chk_maybe(U32, Bool, low_type_head_sym(elem), False{}, h => U32.is_ne(um_get(tpms, h), 0)))
+    case 1n+p EAnn{v,_}: lbs(p,c,d,v)
+    case 1n++p EOp{5,a,b}: Bool.or(lbs(p,c,d,a),lbs(p,c,d,b))
+    case 1n+_ EApp{f,Con{g,Nil{}}}:
+      Bool.and(b5k_str_eq(la4(c,f),"Array"),chk_maybe(U32,Bool,la2(g),False{},h => U32.is_ne(um_get(d,h),0)))
     case _ _: False{}
-def low_pms_have_open_arr(+syms: SymTab, +tpms: U32Map, ps: List<&2, Param>) -> Bool:
-  match ps:
+def lbz(+a: SymTab,+b: U32Map,c: List<&2,Param>) -> Bool:
+  match c:
     case Nil{}: False{}
-    case Con{Param{_, Some{ty}, _, _}, t}:
-      Bool.or(low_ty_is_open_arr(16n, syms, tpms, ty), low_pms_have_open_arr(syms, tpms, t))
-    case Con{_, t}: low_pms_have_open_arr(syms, tpms, t)
-type OaWork is Data:
-  OAE{e: Expr}
-  OAEs{es: List<&2, Expr>}
-  OAPs{ps: List<&2, Pat>}
-  OACs{cs: List<&2, Case>}
-  OASs{ss: List<&2, Stmt>}
-def low_oa_body(+fuel: Nat, +syms: SymTab, +tpms: U32Map, +has_oa: Bool, w: OaWork) -> Bool:
-  match fuel w:
+    case Con{Param{_,Some{d},_,_},t}:
+      Bool.or(lbs(16n,a,b,d),lbz(a,b,t))
+    case Con{_,t}: lbz(a,b,t)
+type Q9 is Data:
+  WT{e: Expr}
+  WAK{es: List<&2,Expr>}
+  WV{ps: List<&2,Pat>}
+  WAZ{cs: List<&2,Case>}
+  WZ{ss: List<&2,Stmt>}
+def lah(+l: Nat,+e: SymTab,+g: U32Map,+d: Bool,w: Q9) -> Bool:
+  match l w:
     case 0n _: False{}
-    case 1n+_ OAEs{Nil{}}: False{}
-    case 1n++p OAEs{Con{h, t}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{h}), low_oa_body(p, syms, tpms, has_oa, OAEs{t}))
-    case 1n+_ OAPs{Nil{}}: False{}
-    case 1n++p OAPs{Con{PCtr{s, ps}, t}}:
-      +nm = symtab_name(syms, s)
-      Bool.or(Bool.and(has_oa, Bool.or(b5k_str_eq(nm, "ALeaf"), b5k_str_eq(nm, "ANode"))),
-        Bool.or(low_oa_body(p, syms, tpms, has_oa, OAPs{ps}), low_oa_body(p, syms, tpms, has_oa, OAPs{t})))
-    case 1n+p OAPs{Con{PPair{a, b}, t}}: low_oa_body(p, syms, tpms, has_oa, OAPs{Con{a, Con{b, t}}})
-    case 1n+p OAPs{Con{_, t}}: low_oa_body(p, syms, tpms, has_oa, OAPs{t})
-    case 1n+_ OACs{Nil{}}: False{}
-    case 1n++p OACs{Con{Case{ps, b}, t}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAPs{ps}),
-        Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{b}), low_oa_body(p, syms, tpms, has_oa, OACs{t})))
-    case 1n+_ OASs{Nil{}}: False{}
-    case 1n++p OASs{Con{StBind{pt, v}, t}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAPs{[pt]}),
-        Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{v}), low_oa_body(p, syms, tpms, has_oa, OASs{t})))
-    case 1n++p OASs{Con{StLet{pt, v}, t}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAPs{[pt]}),
-        Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{v}), low_oa_body(p, syms, tpms, has_oa, OASs{t})))
-    case 1n++p OASs{Con{StExpr{v}, t}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{v}), low_oa_body(p, syms, tpms, has_oa, OASs{t}))
-    case 1n++p OASs{Con{StRet{v}, t}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{v}), low_oa_body(p, syms, tpms, has_oa, OASs{t}))
-    case 1n+p OAE{EApp{EVar{s}, Con{+t0, rest}}}:
-      +nm = symtab_name(syms, s)
-      is_arr_op = Bool.and(String.starts_with(nm, "Array."),
-        Bool.not(Bool.or(b5k_str_eq(nm, "Array.fork"), b5k_str_eq(nm, "Array.join"))))
-      hit = Bool.and(is_arr_op,
-        chk_maybe(U32, Bool, low_type_head_sym(t0), False{}, h => U32.is_ne(um_get(tpms, h), 0)))
-      Bool.or(hit, low_oa_body(p, syms, tpms, has_oa, OAEs{Con{t0, rest}}))
-    case 1n++p OAE{EMat{scrs, cs}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAEs{scrs}), low_oa_body(p, syms, tpms, has_oa, OACs{cs}))
-    case 1n++p OAE{ELet{pt, v, b}}:
-      Bool.or(low_oa_body(p, syms, tpms, has_oa, OAPs{[pt]}),
-        Bool.or(low_oa_body(p, syms, tpms, has_oa, OAE{v}), low_oa_body(p, syms, tpms, has_oa, OAE{b})))
-    case 1n+p OAE{EIf{c, t, f}}: low_oa_body(p, syms, tpms, has_oa, OAEs{[c, t, f]})
-    case 1n+p OAE{ELam{_, b}}: low_oa_body(p, syms, tpms, has_oa, OAE{b})
-    case 1n+p OAE{EDo{ss}}: low_oa_body(p, syms, tpms, has_oa, OASs{ss})
-    case 1n+p OAE{other}: low_oa_body(p, syms, tpms, has_oa, OAEs{low_expr_kids(other)})
-def low_def_has_open_arr(+syms: SymTab, +laws: List<&2, LawDef>, d: Def) -> Bool:
-  Def{sym, dps, _, body, _, _} = d
-  +ps = b5k_list_app(Param, dps, low_find_law_pms(laws, sym))
-  +tpms = low_collect_tpms(syms, ps, UM0{})
-  low_oa_body(U32.to_nat(256), syms, tpms, low_pms_have_open_arr(syms, tpms, ps), OAE{body})
-def low_defs_has_open_arr(+syms: SymTab, +laws: List<&2, LawDef>, ds: List<&2, Def>) -> Bool:
-  match ds:
+    case 1n+_ WAK{Nil{}}: False{}
+    case 1n++p WAK{Con{h,t}}:
+      Bool.or(lah(p,e,g,d,WT{h}),lah(p,e,g,d,WAK{t}))
+    case 1n+_ WV{Nil{}}: False{}
+    case 1n++p WV{Con{PCtr{s,q},t}}:
+      +k = symtab_name(e,s)
+      Bool.or(Bool.and(d,Bool.or(b5k_str_eq(k,"ALeaf"),b5k_str_eq(k,"ANode"))),
+        Bool.or(lah(p,e,g,d,WV{q}),lah(p,e,g,d,WV{t})))
+    case 1n+p WV{Con{PPair{a,b},t}}: lah(p,e,g,d,WV{Con{a,Con{b,t}}})
+    case 1n+p WV{Con{_,t}}: lah(p,e,g,d,WV{t})
+    case 1n+_ WAZ{Nil{}}: False{}
+    case 1n++p WAZ{Con{Case{q,b},t}}:
+      Bool.or(lah(p,e,g,d,WV{q}),Bool.or(lah(p,e,g,d,WT{b}),lah(p,e,g,d,WAZ{t})))
+    case 1n+_ WZ{Nil{}}: False{}
+    case 1n++p WZ{Con{StBind{m,v},t}}:
+      Bool.or(lah(p,e,g,d,WV{[m]}),Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t})))
+    case 1n++p WZ{Con{StLet{m,v},t}}:
+      Bool.or(lah(p,e,g,d,WV{[m]}),Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t})))
+    case 1n++p WZ{Con{StExpr{v},t}}:
+      Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t}))
+    case 1n++p WZ{Con{StRet{v},t}}:
+      Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t}))
+    case 1n+p WT{EApp{EVar{s},Con{+u,n}}}:
+      +k = symtab_name(e,s)
+      i = Bool.and(String.starts_with(k,"Array."),
+        Bool.not(Bool.or(b5k_str_eq(k,"Array.fork"),b5k_str_eq(k,"Array.join"))))
+      r = Bool.and(i,chk_maybe(U32,Bool,la2(u),False{},h => U32.is_ne(um_get(g,h),0)))
+      Bool.or(r,lah(p,e,g,d,WAK{Con{u,n}}))
+    case 1n++p WT{EMat{o,x}}:
+      Bool.or(lah(p,e,g,d,WAK{o}),lah(p,e,g,d,WAZ{x}))
+    case 1n++p WT{ELet{m,v,b}}:
+      Bool.or(lah(p,e,g,d,WV{[m]}),Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WT{b})))
+    case 1n+p WT{EIf{c,t,f}}: lah(p,e,g,d,WAK{[c,t,f]})
+    case 1n+p WT{ELam{_,b}}: lah(p,e,g,d,WT{b})
+    case 1n+p WT{EDo{y}}: lah(p,e,g,d,WZ{y})
+    case 1n+p WT{j}: lah(p,e,g,d,WAK{ldd(j)})
+def lcq(+a: SymTab,+b: List<&2,LawDef>,h: List<&2,Def>) -> Bool:
+  match h:
     case Nil{}: False{}
-    case Con{d, t}: Bool.or(low_def_has_open_arr(syms, laws, d), low_defs_has_open_arr(syms, laws, t))
-def b5k_lower(book: Book) -> LowerRes:
-  Book{+types, +udefs, +laws, +syms} = book
-  low_if(LowerRes, low_defs_has_open_arr(syms, laws, udefs),
-    _ => LowerRes{False{}, "Error: an open Array element type",
-      IrProg{Nil{}, Nil{}, Nil{}, 0, False{}, Nil{}, Nil{}, Nil{}}},
-    _ => b5k_lower_pre(b5k_parse(b5k_prelude_src(), syms), types, udefs, laws))
+    case Con{Def{e,f,_,d,_,_},t}:
+      +g = b5k_list_app(Param,f,ld3(b,e))
+      +c = lcn(a,g,UM0{})
+      Bool.or(lah(U32.to_nat(256),a,c,lbz(a,c,g),WT{d}),lcq(a,b,t))
+def b5k_lower_with_pre(f: Book,a: String) -> LowerRes:
+  Book{+e,+b,+c,+d} = f
+  low_if(LowerRes,lcq(d,c,b),_ => LowerRes{False{},"Error: an open Array element type",
+      IrProg{Nil{},Nil{},Nil{},0,False{},Nil{},Nil{},Nil{}}},_ => lf5(b5k_parse(a,d),e,b,c))
+def b5k_lower(a: Book) -> LowerRes: b5k_lower_with_pre(a,b5k_prelude_src())
+type QE is Data:
+  QE{id: U32,name: String,deps: List<&2,U32>,src: String}
+type QK is Data:
+  QK{cnt: U32,vec: RaVec<Maybe<&2,QE>>,ents: List<&2,QE>}
+type QU is Data:
+  QU{line: String,rest: String}
+type QF is Data:
+  QF{wl: List<&2,U32>,vis: U32Map}
+type QP is Data:
+  QP{s: String,id: U32,cur_nm: String,cur_rev: String,acc: List<&2,QE>}
+type QH is Data:
+  QH{s: String,id: U32,nm: String,deps: List<&2,U32>,has: Bool,cur_rev: String,cnt: U32,vec: RaVec<Maybe<&2,QE>>}
+def lfk(a: Bool,e: QE) -> String:
+  QE{_,c,_,b} = e;Bool.pick(String,a,b,c)
+def lgd(e: QE) -> List<&2,U32>:
+  QE{_,_,a,_} = e;a
+def lgl(e: QE,m: RaVec<List<&2,StrEnt>>) -> RaVec<List<&2,StrEnt>>:
+  QE{a,b,_,_} = e;strmap_set(m,b,U32.add(a,1))
+def lcj(-R: Type,a: QU,k: String -> String -> R) -> R:
+  QU{l,r} = a;k(l,r)
+def lgm(-R: Type,a: QF,k: List<&2,U32> -> U32Map -> R) -> R:
+  QF{w,v} = a;k(w,v)
+def lgk(-R: Type,a: QK,k: U32 -> RaVec<Maybe<&2,QE>> -> List<&2,QE> -> R) -> R:
+  QK{c,v,e} = a;k(c,v,e)
+def pre_srev_app(s: String,a: String) -> String:
+  match s:
+    case SNil{}: a
+    case SCon{c,t}: pre_srev_app(t,SCon{c,a})
+def lbx(+d: U32,+b: Bool,s: String,+a: String) -> QU:
+  match s:
+    case SNil{}: QU{String.reverse(a),SNil{}}
+    case SCon{Chr{+c},+t}:
+      low_if(QU,U32.is_eq(c,d),_ => QU{String.reverse(Bool.pick(String,b,SCon{Chr{c},a},a)),t},
+        _ => lbx(d,b,t,SCon{Chr{c},a}))
+def ldp(s: String,a: String) -> String:
+  match s:
+    case SNil{}: String.reverse(a)
+    case SCon{Chr{40},_}: String.reverse(a)
+    case SCon{Chr{32},_}: String.reverse(a)
+    case SCon{Chr{10},_}: String.reverse(a)
+    case SCon{c,t}: ldp(t,SCon{c,a})
+def lej(g: Nat,m: QP) -> List<&2,QE>:
+  match g m:
+    case 0n QP{_,f,+a,b,+d}:
+      Bool.pick(List<&2,QE>,String.is_empty(a),b5k_list_rev(QE,d),
+        b5k_list_rev(QE,Con{QE{f,a,Nil{},String.reverse(b)},d}))
+    case _ QP{SNil{},f,+a,b,+d}:
+      Bool.pick(List<&2,QE>,String.is_empty(a),b5k_list_rev(QE,d),
+        b5k_list_rev(QE,Con{QE{f,a,Nil{},String.reverse(b)},d}))
+    case 1n+p QP{n,+f,+a,+b,+d}:
+      lcj(List<&2,QE>,lbx(10,True{},n,SNil{}),+k => h => (+c = String.starts_with(k,"def ");
+        +e = Bool.and(c,Bool.not(String.is_empty(a)));
+        i = Bool.pick(List<&2,QE>,e,Con{QE{f,a,Nil{},String.reverse(b)},d},d);
+        l = Bool.pick(String,c,ldp(String.drop(k,4n),SNil{}),a);
+        j = Bool.pick(String,c,pre_srev_app(k,SNil{}),pre_srev_app(k,b));
+        lej(p,QP{h,Bool.pick(U32,e,U32.add(f,1),f),l,j,i})))
+def lfj(+v: U32,+c: U32,+a: U32Map,+b: List<&2,U32>) -> QF:
+  +d = Bool.and(U32.is_ne(v,0),Bool.and(U32.is_ne(U32.sub(v,1),c),U32.is_zero(um_get(a,U32.sub(v,1)))))
+  QF{Bool.pick(List<&2,U32>,d,Con{U32.sub(v,1),b},b),Bool.pick(U32Map,d,um_set(a,U32.sub(v,1),1),a)}
+def lcm(+a: RaVec<List<&2,StrEnt>>,+d: U32,s: String,+e: String,+f: QF) -> List<&2,U32>:
+  match s f:
+    case SNil{} QF{+c,b}:
+      low_if(List<&2,U32>,String.is_empty(e),_ => b5k_list_rev(U32,c),
+        _ => lgm(List<&2,U32>,lfj(strmap_get(a,String.reverse(e)),d,b,c),g => _ => b5k_list_rev(U32,g)))
+    case SCon{Chr{+u},+t} QF{+c,+b}:
+      h = Bool.or(Bool.and(U32.is_ge(u,65),U32.is_le(u,90)),Bool.and(U32.is_ge(u,97),U32.is_le(u,122)))
+      i = Bool.or(Bool.and(U32.is_ge(u,48),U32.is_le(u,57)),Bool.or(U32.is_eq(u,95),U32.is_eq(u,46)))
+      low_if(List<&2,U32>,Bool.or(h,i),_ => lcm(a,d,t,SCon{Chr{u},e},QF{c,b}),
+        _ => low_if(List<&2,U32>,String.is_empty(e),_ => lcm(a,d,t,SNil{},QF{c,b}),
+          _ => lcm(a,d,t,SNil{},lfj(strmap_get(a,String.reverse(e)),d,b,c))))
+def les(+a: RaVec<List<&2,StrEnt>>,h: List<&2,QE>,+b: U32,+c: RaVec<Maybe<&2,QE>>,d: List<&2,QE>) -> QK:
+  match h:
+    case Nil{}: QK{b,c,b5k_list_rev(QE,d)}
+    case Con{QE{+g,+i,_,+e},t}:
+      +f: QE = QE{g,i,lcm(a,g,e,SNil{},QF{Nil{},UM0{}}),e}
+      les(a,t,U32.max(b,U32.add(g,1)),ra_vec_set(Maybe<&2,QE>,5n,g,Some{f},c),Con{f,d})
+def pre_build_tab() -> QK:
+  +a = lej(U32.to_nat(2048),QP{b5k_prelude_src(),0,SNil{},SNil{},Nil{}})
+  b = opt_foldl0(~QE,~RaVec<List<&2,StrEnt>>,~lgl,a,RVEmpty{})
+  les(b,a,0,RVEmpty{},Nil{})
+def lfa(c: List<&2,U32>,a: Bool,+b: String) -> String:
+  match c:
+    case Nil{}: b
+    case Con{d,t}:
+      lfa(t,False{},pre_srev_app(b5k_u32_to_str(d),Bool.pick(String,a,b,SCon{Chr{44},b})))
+def le5(d: List<&2,QE>,a: String) -> String:
+  match d:
+    case Nil{}: String.reverse(a)
+    case Con{QE{e,f,b,c},t}:
+      g = pre_srev_app(b5k_u32_to_str(e),SCon{Chr{64},a})
+      h = pre_srev_app(f,SCon{Chr{124},g})
+      i = lfa(b,True{},SCon{Chr{124},h})
+      le5(t,pre_srev_app(c,SCon{Chr{10},i}))
+def pre_serialize_tab(b: QK) -> String:
+  QK{_,_,a} = b;le5(a,pre_srev_app("B5K_BASE_CACHE_V1\n",SNil{}))
+def leo(s: String,+a: U32) -> U32:
+  match s:
+    case SNil{}: a
+    case SCon{Chr{+u},t}:
+      low_if(U32,Bool.and(U32.is_ge(u,48),U32.is_le(u,57)),_ => leo(t,U32.add(U32.mul(a,10),U32.sub(u,48))),_ => a)
+def lcf(s: String,+b: U32,+c: Bool,+a: List<&2,U32>) -> List<&2,U32>:
+  match s:
+    case SNil{}: b5k_list_rev(U32,Bool.pick(List<&2,U32>,c,Con{b,a},a))
+    case SCon{Chr{44},t}: lcf(t,0,False{},Bool.pick(List<&2,U32>,c,Con{b,a},a))
+    case SCon{Chr{+u},+t}:
+      low_if(List<&2,U32>,Bool.and(U32.is_ge(u,48),U32.is_le(u,57)),
+        _ => lcf(t,U32.add(U32.mul(b,10),U32.sub(u,48)),True{},a),_ => lcf(t,b,c,a))
+def lcy(e: Bool,+f: U32,g: String,b: List<&2,U32>,a: String,+c: U32,d: RaVec<Maybe<&2,QE>>) -> QK:
+  match e:
+    case False{}: QK{c,d,Nil{}}
+    case True{}:
+      QK{U32.max(c,U32.add(f,1)),ra_vec_set(Maybe<&2,QE>,5n,f,Some{QE{f,g,b,String.reverse(a)}},d),Nil{}}
+def lfe(i: Nat,q: QH) -> QK:
+  match i q:
+    case 0n QH{_,g,h,b,c,a,d,e}: lcy(c,g,h,b,a,d,e)
+    case _ QH{SNil{},g,h,b,c,a,d,e}:
+      lcy(c,g,h,b,a,d,e)
+    case 1n+p QH{r,+g,+h,+b,+c,+a,+d,+e}:
+      lcj(QK,lbx(10,True{},r,SNil{}),+m => +f => (n = low_if(QH,String.starts_with(m,"@"),
+          _ => lgk(QH,lcy(c,g,h,b,a,d,e),j => k => _ => lcj(QH,lbx(124,False{},String.drop(m,1n),SNil{}),l => s =>
+            lcj(QH,lbx(124,False{},s,SNil{}),o => t => QH{f,leo(l,0),o,lcf(t,0,False{},Nil{}),True{},SNil{},j,k}))),
+          _ => QH{f,g,h,b,c,pre_srev_app(m,a),d,e});
+        lfe(p,n)))
+def pre_deserialize_tab(b: String) -> QK:
+  lcj(QK,lbx(10,True{},b,SNil{}),_ => a => lfe(U32.to_nat(2048),QH{a,0,SNil{},Nil{},False{},SNil{},0,RVEmpty{}}))
+def led(j: Nat,+i: U32,+k: U32,+l: RaVec<Maybe<&2,QE>>,+g: SymTab,+a: Bool,
+  +b: Bool,+c: Bool,+d: Bool,+h: Bool,q: QF) -> QF:
+  match j q:
+    case 0n r: r
+    case 1n+p QF{+wl,+e}:
+      low_if(QF,U32.is_ge(i,k),_ => QF{wl,e},_ => (n = chk_maybe(QE,QF,ra_vec_get(Maybe<&2,QE>,5n,None{},i,l),QF{wl,e},
+          o => (+f = lfk(False{},o);
+            s = b5k_chk_str_match(False{},["IO.bind","IO.pure","__b5k_str_append","__arr_len"],f);
+            t = Bool.and(a,String.eq(f,"Array.to_list"));
+            u = Bool.and(d,Bool.or(String.eq(f,"__res_bind"),String.eq(f,"__res_pure")));
+            v = Bool.and(h,Bool.or(String.eq(f,"__mb_bind"),String.eq(f,"__mb_pure")));
+            w = Bool.and(b,b5k_chk_str_match(False{},["String.is_lt","String.is_le","String.is_gt","String.is_ge"],f));
+            x = Bool.and(c,b5k_chk_str_match(False{},["Nat.is_lt","Nat.is_le","Nat.is_gt","Nat.is_ge"],f));
+            +m = Bool.or(b5k_chk_is_some(U32,symtab_lookup(g,f)),
+              Bool.or(s,Bool.or(t,Bool.or(u,Bool.or(v,Bool.or(w,x))))));
+            QF{Bool.pick(List<&2,U32>,m,Con{i,wl},wl),Bool.pick(U32Map,m,um_set(e,i,1),e)}));
+          led(p,U32.add(i,1),k,l,g,a,b,c,d,h,n)))
+def lem(c: List<&2,U32>,+wl: List<&2,U32>,+b: U32Map) -> QF:
+  match c:
+    case Nil{}: QF{wl,b}
+    case Con{+d,t}:
+      +a = U32.is_zero(um_get(b,d))
+      lem(t,Bool.pick(List<&2,U32>,a,Con{d,wl},wl),Bool.pick(U32Map,a,um_set(b,d,1),b))
+def lgj(c: Nat,+d: RaVec<Maybe<&2,QE>>,g: QF) -> U32Map:
+  match c g:
+    case 0n QF{_,a}: a
+    case _ QF{Nil{},a}: a
+    case 1n+p QF{Con{h,+b},+a}:
+      e = chk_maybe(QE,QF,ra_vec_get(Maybe<&2,QE>,5n,None{},h,d),QF{b,a},f => lem(lgd(f),b,a))
+      lgj(p,d,e)
+def lct(e: Nat,+i: U32,+b: U32,+c: RaVec<Maybe<&2,QE>>,+d: U32Map,+a: String) -> String:
+  match e:
+    case 0n: String.reverse(a)
+    case 1n++p:
+      low_if(String,U32.is_ge(i,b),_ => String.reverse(a),_ => low_if(String,U32.is_zero(um_get(d,i)),
+          _ => lct(p,U32.add(i,1),b,c,d,a),_ => lct(p,U32.add(i,1),b,c,d,
+            chk_maybe(QE,String,ra_vec_get(Maybe<&2,QE>,5n,None{},i,c),a,f => pre_srev_app(lfk(True{},f),a)))))
+def pre_select_src(i: QK,+a: SymTab) -> String:
+  QK{+g,+b,_} = i
+  c = b5k_chk_is_some(U32,symtab_lookup(a,"Array"))
+  d = b5k_chk_is_some(U32,symtab_lookup(a,"String"))
+  e = b5k_chk_is_some(U32,symtab_lookup(a,"Nat"))
+  f = b5k_chk_is_some(U32,symtab_lookup(a,"Result"))
+  h = b5k_chk_is_some(U32,symtab_lookup(a,"Maybe"))
+  j = lgj(U32.to_nat(1024),b,led(U32.to_nat(512),0,g,b,a,c,d,e,f,h,QF{Nil{},UM0{}}))
+  lct(U32.to_nat(512),0,g,b,j,SNil{})

@@ -12,12 +12,12 @@
 | `check.bend` | 1-pass scope, arity, affine, termination, and head-type checker |
 | `lower.bend` | Direct-first ANF/CFG lowerer (`Book -> IrProg`) with defunctionalized closures (`__b5k_apply`) and `show_desc` metadata |
 | `opt.bend` | Target-independent IR optimizer (`-O2`) |
-| `wasm.bend` | Pure-Bend WebAssembly + SIMD128 (`v128`/`f32x4`) binary backend (`IrProg -> ByteBuf`, 2,295 LOC, `0 @unsafe`, `0` lines `> 120` chars) |
+| `wasm.bend` | Pure-Bend WebAssembly + SIMD128 (`v128`/`f32x4`) binary backend (`IrProg -> ByteBuf`, 2,684 LOC, `0 @unsafe`, `0` lines `> 120` chars) |
 | `main.bend` | Standalone CLI driver (`-O0`, `-O2`, `--check-only`, `--manifest`, `--base-cache <path>`, `-o <out.wasm>`) |
 | `run_wasm.mjs` | Bun/Node host runner: validates with `WebAssembly.validate`, instantiates `env` IO/File imports, runs `exports.main()`, prints stdout and optional `--time` (`elapsed_ms`, `peak_mib`) |
 | `playground.html` | Zero-dependency browser playground: non-blocking inline-Blob **Web Worker** compiler (with graceful main-thread fallback & live elapsed timer), live HTML5 `<canvas>` renderer (`BEND_CANVAS` & PPM `P3` + `Mandelbrot Canvas` `320x200` color preset), `--base-cache` toggle & Cold/Warm badge, and 1-click in-browser Self-Host Compiler (`s1 == s2`, plus Stage 3 promotion) |
-| `build_playground.py` | Reproducible bundler & verifier: gzip-compresses (`-9`) and embeds `bend5_wasm.wasm` + `bend5_wasm.manifest` + all 8 `*.bend` compiler sources into `playground_standalone.html` (`--verify` tests decompression, Base-cached 6 presets Cold/Warm including `Mandelbrot Canvas`, and bit-identical in-playground Self-Host in both default-stack Bun and Node V8 `--stack-size=512`) |
-| `playground_standalone.html` | 100% self-contained single-file HTML playground (`1.02 MiB` / `1,065,098 B`): opens directly on `file://` in Chrome/Firefox/Safari with zero server, zero CORS, non-blocking Web Worker compiler, live HTML5 `<canvas>` graphics, fast `<0.5s` Base-cached warm compiles, and live in-browser Self-Host Compiler (`s1 == s2`) |
+| `build_playground.py` | Reproducible bundler & verifier: gzip-compresses (`-9`) and embeds `bend5_wasm.wasm` + `bend5_wasm.manifest` + all 8 `*.bend` compiler sources into `playground_standalone.html` (`--verify` tests decompression, Base-cached 6 presets Cold/Warm including `Mandelbrot Canvas`, and bit-identical in-playground Self-Host in both default-stack Bun and Node V8) |
+| `playground_standalone.html` | 100% self-contained single-file HTML playground (`896.1 KiB` / `0.88 MiB`): opens directly on `file://` in Chrome/Firefox/Safari with zero server, zero CORS, non-blocking Web Worker compiler, live HTML5 `<canvas>` graphics, fast `<0.5s` Base-cached warm compiles, and live in-browser Self-Host Compiler (`s1 == s2`) |
 | `test_wasm.py` | End-to-end Milestone 1, 2 & 3 verification, self-hosting (`--selfhost`), full-size benchmarks (`--full-bench`), and playground virtual-FS (`--playground`) harness |
 
 ### Wasm Codegen, SIMD128 & Runtime Design (Milestones 2, 3 & 4)
@@ -67,37 +67,28 @@ python3 -m http.server 8080 --directory selfhost/bend5_wasm
 python3 selfhost/bend5_wasm/test_wasm.py --opt O2 --full-bench --selfhost --playground
 ```
 
-## Milestone 4 Verification Results
+## Milestone 5 Verification Results
 
-Every `.wasm` binary is validated with `WebAssembly.validate(bytes)` and verified **bit-identical** against native `bend5k_o2` x86-64 output (pinned to CPU 1):
+Every `.wasm` binary is validated with `WebAssembly.validate(bytes)` and verified **bit-identical** against native `bend5k_o2` x86-64 output (pinned to CPU 3):
 
 | Suite | Mode | Pass Rate | Notes |
 |---|---|---|---|
-| Upstream `bend2 --check-only` on assembled `bend5_wasm` | — | **ALL PROOFS CHECK** | `0 @unsafe`, `0` lines `> 120` chars in `wasm.bend` (2,295 LOC) |
+| Upstream `bend2 --check-only` on assembled `bend5_wasm` | — | **ALL PROOFS CHECK** | `0 @unsafe`, `0` lines `> 120` chars in `wasm.bend` (2,684 LOC) & `check.bend` |
+| **Full Upstream `tests/**` Conformance Audit (730 runnable)** | `-O0` / `-O2` | **721 / 730 (98.77%)** | **0 `-O0`/`-O2` divergences** (44/44 fixed!), `730/730` `WebAssembly.validate` PASS, beats native `bend5k_o2` (`720/730` `-O0`, `716/730` `-O2`); + `2/5` bonus x86-fixed-ABI PASS |
 | Milestone 1 Unit Tests (`u32`, `f32`, `nat`, `adt`, `closures`, `array_u32`, `array_f32`, `string_io`) | `-O2` | **8 / 8 (100%)** | Bit-identical vs `bend5k_o2` native |
 | Milestone 1 Real Benchmarks (`queens_small`, `nbody_small`, `editdist_small`, `nbody_full`) | `-O2` | **4 / 4 (100%)** | Exact checksums verified vs native |
 | Phase182 Qualification Catalog (all 64 cases: 61 exec + 3 reject) | `-O2` | **64 / 64 (100%)** | `mandelbrot`, `editdist`, `raytrace`, `tree-bitonic`, `lexer`, `symreg`, `coverage-*` |
-| Full-Size 5-Benchmark Suite (`queens`, `nbody`, `editdist`, `mandelbrot`, `tree-bitonic`) | `-O2` | **5 / 5 (100%)** | **0.964x geomean vs native `bend5k_o2` (BEATS NATIVE on 4/5!)** |
-| **True 3-Stage Self-Hosting in Wasm (`s1 == s2 == s3`)** | `-O2` | **PASS (Bit-Identical)** | Default-stack Bun **and** Node V8 `--stack-size=512` (`81.00 MiB`) |
-| **Milestone 4 Standalone Playground (`build_playground.py --verify`)** | `-O2` | **6 / 6 + Self-Host PASS** | Both Bun & Node V8 `--stack-size=512`; includes `Mandelbrot Canvas` (`320x200`, `48,207` colored px) & inline-Blob Web Worker |
+| Full-Size 5-Benchmark Suite (`queens`, `nbody`, `editdist`, `mandelbrot`, `tree-bitonic`) | `-O2` | **5 / 5 (100%)** | **0.958x geomean vs native `bend5k_o2` (BEATS NATIVE!)** |
+| **Ultra-Tight V8 Stack Self-Hosting (`s1 == s2 == s3`)** | `-O0` / `-O2` | **PASS (Bit-Identical)** | **64 KB exact Node V8 stack floor** (down from 508 KB = **7.9x reduction**!) via liveness-interval local-slot packing + tail-recursive walkers; `-34%` faster V8 self-compile (`4.75s`) |
+| **Milestone 5 Standalone Playground (`build_playground.py --verify`)** | `-O2` | **6 / 6 + Self-Host PASS** | `896.1 KiB` (`0.88 MiB`, `-14%` smaller); both Bun (`5.36s`) & Node V8 (`4.75s`) |
 
-### True 3-Stage Self-Hosting Fixed-Point Proof (`-O2`, CPU 1)
+### Milestone 5 Full-Size 5-Benchmark Suite vs Native `bend5k_o2` vs `gcc -O2` (CPU 3)
 
-| Stage | Runtime | Output Size | Elapsed Time | Peak Linear Memory | SHA-256 |
-|---|---|---:|---:|---:|---|
-| `s1.wasm` | Native `bend5_wasm` | 2,384.7 KiB | — | — | `5ad606f1dc53873157748db98ccf605bb4343815a2adb97d80b0fee670beec45` |
-| `s2.wasm` | Bun (default stack) | 2,384.7 KiB | **7,074.3 ms** | **81.00 MiB** | `5ad606f1dc53873157748db98ccf605bb4343815a2adb97d80b0fee670beec45` |
-| `s3.wasm` | Bun (default stack) | 2,384.7 KiB | **7,345.8 ms** | **81.00 MiB** | `5ad606f1dc53873157748db98ccf605bb4343815a2adb97d80b0fee670beec45` |
-| `s2.wasm` | Node V8 (`--stack-size=512`) | 2,384.7 KiB | **7,184.2 ms** | **81.00 MiB** | `5ad606f1dc53873157748db98ccf605bb4343815a2adb97d80b0fee670beec45` |
-| `s3.wasm` | Node V8 (`--stack-size=512`) | 2,384.7 KiB | **7,342.6 ms** | **81.00 MiB** | `5ad606f1dc53873157748db98ccf605bb4343815a2adb97d80b0fee670beec45` |
-
-### Milestone 4 Full-Size 5-Benchmark Suite vs Native `bend5k_o2` vs `gcc -O2` (CPU 1)
-
-| Benchmark | Checksum | M3 / `bend5k_o2` | **M4 Wasm** | Native (`bend5k_o2`) | **M4 / `bend5k_o2`** | `gcc -O2` | **M4 / `gcc -O2`** |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `nbody` | `3516450380` | 0.87x | **3,374.91 ms** | 4,210.26 ms | **0.80x (faster!)** | 11,153.07 ms | **0.30x (3.30x faster!)** |
-| `editdist` | `2229810577` | 2.30x | **18,967.65 ms** | 20,352.03 ms | **0.93x (faster! 2.47x vs M3)** | 11,298.62 ms | **1.68x** (vs 4.02x M3) |
-| `mandelbrot` | `3101455856` | 0.73x | **6,095.83 ms** | 6,468.58 ms | **0.94x (faster!)** | 7,210.52 ms | **0.85x (faster!)** |
-| `queens` | `2063750025` | 0.87x | **45,965.59 ms** | 47,422.32 ms | **0.97x (faster!)** | 7,857.29 ms | 5.85x |
-| `tree-bitonic` | `3787129428` | 1.21x | **85,739.56 ms** | 70,320.35 ms | **1.22x** | 42,776.07 ms | 2.00x |
-| **Geomean (5 full)** | **5 / 5 exact** | **1.09x** | — | — | **0.964x (BEATS NATIVE!)** | — | **1.38x** |
+| Benchmark | Checksum | **M5 Wasm** | Native (`bend5k_o2`) | **M5 / `bend5k_o2`** | `gcc -O2` | **M5 / `gcc -O2`** |
+|---|---|---:|---:|---:|---:|---:|
+| `nbody` | `3516450380` | **2,979.91 ms** | 3,636.95 ms | **0.82x (faster!)** | 10,525.61 ms | **0.28x (3.53x faster!)** |
+| `mandelbrot` | `3101455856` | **2,920.01 ms** | 3,419.73 ms | **0.85x (faster!)** | 3,487.89 ms | **0.84x (faster!)** |
+| `queens` | `2063750025` | **20,345.21 ms** | 23,289.01 ms | **0.87x (faster!)** | 6,562.58 ms | 3.10x |
+| `editdist` | `2229810577` | **8,701.85 ms** | 7,690.11 ms | **1.13x** | 5,381.65 ms | 1.62x |
+| `tree-bitonic` | `3787129428` | **43,656.89 ms** | 37,523.22 ms | **1.16x** | 20,917.22 ms | 2.09x |
+| **Geomean (5 full)** | **5 / 5 exact** | — | — | **0.958x (BEATS NATIVE!)** | — | **1.20x** |

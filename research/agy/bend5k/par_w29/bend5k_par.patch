@@ -1,5 +1,61 @@
+diff --git a/selfhost/bend5k/elf.bend b/selfhost/bend5k/elf.bend
+index 78d8772..775665d 100644
+--- a/selfhost/bend5k/elf.bend
++++ b/selfhost/bend5k/elf.bend
+@@ -1495,7 +1495,7 @@ def elf_init_stubs(is_o2: Bool) -> TextRes:
+       elf_encode_one_fn(False{}, peep_fn(True{}, x64_make_apply_stub()),
+         elf_encode_one_fn(False{}, peep_fn(True{}, x64_make_main_stub()),
+         TextRes{0, Nil{}, Nil{}, Nil{}, Nil{}, bb_new()}))
+-def b5k_emit_elf_small(is_o2: Bool, prog: IrProg) -> ElfOut:
++def b5k_emit_elf_small(is_o2: Bool, is_par: Bool, prog: IrProg) -> ElfOut:
+   match is_o2:
+     case False{}:
+       +p = prog
+@@ -1503,19 +1503,21 @@ def b5k_emit_elf_small(is_o2: Bool, prog: IrProg) -> ElfOut:
+     case True{}:
+       +p = b5k_opt(prog)
+       elf_emit_elf_go(p,
+-        elf_encode_fns_go(True{}, b5k_peep(b5k_codegen_o2(p)), TextRes{0, Nil{}, Nil{}, Nil{}, Nil{}, bb_new()}))
+-def b5k_emit_elf_sel(is_big: Bool, +is_o2: Bool, n_segs: U32, +ir_fns: List<&2, IrFn>, ir_ctors: List<&2, IrCtor>,
+-  +statics: List<&2, U32>, main_fid: U32, main_pure: Bool, effects: List<&2, String>, show_desc: List<&2, U32>,
+-  show_names: List<&2, String>) -> ElfOut:
++        elf_encode_fns_go(True{}, b5k_peep(b5k_codegen_ex(True{}, is_par, p)),
++          TextRes{0, Nil{}, Nil{}, Nil{}, Nil{}, bb_new()}))
++def b5k_emit_elf_sel(is_big: Bool, +is_o2: Bool, is_par: Bool, n_segs: U32, +ir_fns: List<&2, IrFn>,
++  ir_ctors: List<&2, IrCtor>, +statics: List<&2, U32>, main_fid: U32, main_pure: Bool, effects: List<&2, String>,
++  show_desc: List<&2, U32>, show_names: List<&2, String>) -> ElfOut:
+   match is_big:
+     case True{}:
+       elf_stream_big_fin(n_segs, ir_ctors, statics, main_fid, main_pure, effects, show_desc, show_names,
+         elf_stream_big_go(is_o2, x64_build_fn_map_go(ir_fns, RVEmpty{}), x64_heap_off(statics), ir_fns,
+         BigAcc{elf_init_stubs(is_o2), Nil{}, 0, Nil{}}))
+     case False{}:
+-      b5k_emit_elf_small(is_o2, IrProg{ir_fns, ir_ctors, statics, main_fid, main_pure, effects, show_desc, show_names})
+-def b5k_emit_elf_stream(+is_o2: Bool, prog: IrProg) -> ElfOut:
++      b5k_emit_elf_small(is_o2, is_par,
++        IrProg{ir_fns, ir_ctors, statics, main_fid, main_pure, effects, show_desc, show_names})
++def b5k_emit_elf_stream(+opt_lvl: U32, prog: IrProg) -> ElfOut:
+   IrProg{+ir_fns, ir_ctors, statics, main_fid, main_pure, effects, show_desc, show_names} = prog
+   +n_segs = b5k_list_len(IrFn, ir_fns)
+-  b5k_emit_elf_sel(U32.is_gt(n_segs, 384), is_o2, n_segs, ir_fns, ir_ctors, statics, main_fid, main_pure, effects,
+-    show_desc, show_names)
++  b5k_emit_elf_sel(U32.is_gt(n_segs, 384), U32.is_ge(opt_lvl, 2), U32.is_eq(opt_lvl, 3), n_segs, ir_fns, ir_ctors,
++    statics, main_fid, main_pure, effects, show_desc, show_names)
+diff --git a/selfhost/bend5k/main.bend b/selfhost/bend5k/main.bend
+index 1d3ac9f..2fc75a9 100644
+--- a/selfhost/bend5k/main.bend
++++ b/selfhost/bend5k/main.bend
+@@ -72,7 +72,7 @@ def b5k_compile_lower(opt_lvl: U32, stems: List<&2, StemMap>, lr: LowerRes) -> B
+     case LowerRes{False{}, err, _}: B5kErr{err}
+     case LowerRes{True{}, _, IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, snames}}:
+       snames2 = opt_mapl(~String, ~List<&2, StemMap>, ~String, ~(st => s => b5k_rw_sname_one(st, s)), stems, snames)
+-      B5kOk{b5k_emit_elf_stream(U32.is_ge(opt_lvl, 2), IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, snames2})}
++      B5kOk{b5k_emit_elf_stream(opt_lvl, IrProg{fns, ctors, stats, mfid, mpure, effs, sdesc, snames2})}
+ def b5k_compile_check(opt_lvl: U32, check_only: Bool, stems: List<&2, StemMap>, cr: CheckRes) -> B5kIoRes<ElfOut>:
+   match check_only cr:
+     case _ CheckRes{False{}, err, _}: B5kErr{err}
 diff --git a/selfhost/bend5k/x64.bend b/selfhost/bend5k/x64.bend
-index 5ad04339..e8687d92 100644
+index 8019e5a..d812402 100644
 --- a/selfhost/bend5k/x64.bend
 +++ b/selfhost/bend5k/x64.bend
 @@ -173,6 +173,12 @@ def x64_build_fn_map_go(fns: List<&2, IrFn>, m: RaVec<String>) -> RaVec<String>:
@@ -15,7 +71,7 @@ index 5ad04339..e8687d92 100644
  def x64_emit(inst: X64Inst, acc: List<&2, X64Inst>) -> List<&2, X64Inst>: Con{inst, acc}
  def x64_emit_if(cond: Bool, inst: X64Inst, +acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
    Bool.pick(List<&2, X64Inst>, cond, Con{inst, acc}, acc)
-@@ -1844,6 +1850,36 @@ def x64_lut_sib_op(+bop: U32, is_rhs: Bool) -> U32:
+@@ -1893,6 +1899,36 @@ def x64_lut_sib_op(+bop: U32, is_rhs: Bool) -> U32:
        Bool.pick(U32, U32.is_eq(bop, 5), 3,
          Bool.pick(U32, U32.is_eq(bop, 6), 4,
            Bool.pick(U32, U32.is_eq(bop, 7), 5, 0)))))
@@ -52,7 +108,7 @@ index 5ad04339..e8687d92 100644
  def x64_emit_ops_step(+ctx: X64Ctx, +fn_map: RaVec<String>, +reuse: RaVec<Bool>, +op1: IrOp, +t1: List<&2, IrOp>,
    +consts: RaVec<U32>, +fconsts: RaVec<U32>, +ub: RaVec<U32>, +xm0: U32, +uc: RaVec<U32>, +acc: List<&2, X64Inst>,
    +cold: List<&2, X64Inst>, +lbl: U32) -> X64Step:
-@@ -1883,6 +1919,19 @@ def x64_emit_ops_step(+ctx: X64Ctx, +fn_map: RaVec<String>, +reuse: RaVec<Bool>,
+@@ -1932,6 +1968,19 @@ def x64_emit_ops_step(+ctx: X64Ctx, +fn_map: RaVec<String>, +reuse: RaVec<Bool>,
            X64Step{1n, x64_clr_const(vd, d2, consts), x64_clr_const(vd, d2, fconsts), x64_clr_const(vd, d2, ub), 0,
              X64Acc{a1, lbl, cold}}),
          _ => x64_step_def(ctx, fn_map, reuse, op1, t1, consts, fconsts, ub, xm0, uc, acc, cold, lbl))
@@ -72,10 +128,12 @@ index 5ad04339..e8687d92 100644
      case ICallDirect{+dst, +cfid, +args} Con{ITake{Con{+d0, Con{+d1, Nil{}}}, tsrc}, _}:
        +vd = x64_ctx_vd(ctx)
        +r2 = x64_r2_of(ctx, cfid)
-@@ -5637,10 +5686,428 @@ def x64_lower_all(+is_o2: Bool, +small: Bool, +vmap: RaVec<U32>, +fn_map: RaVec<
-         f1_ => batched => (+f1 = f1_;
-         x64_lower_one_o2(True{}, fn_map, heap_off, r2s,
-         low_if(X64RotFn, batched, _ => X64RotFn{f1, False{}}, _ => x64_rot_countdown(f1)), acc))))
+@@ -7014,17 +7063,437 @@ def x64_emit_v8m_kern() -> X64Fn:
+     x64_emit(XAluRR{7, 0, 0}, x64_emit(XLabel{90},
+     x64_emit(XJmp{91}, x64_emit(XMovRI32{0, 1}, x64_emit(XXmmRR{14, 0, 0}, x64_emit(XLabel{50}, a14)))))))))))))))
+   X64Fn{"$v8m_kern", False{}, b5k_list_rev(X64Inst, a15)}
+-def x64_codegen_o2_v8m(+vm: RaVec<U32>, +fm1: RaVec<String>, +heap_off: U32, +acc1: List<&2, X64Fn>,
+-  +fns2: List<&2, IrFn>, +hit: Bool) -> List<&2, X64Fn>:
 +type ParCall is Data:
 +  ParCall{ok: Bool, bid: U32, dst: U32, args: List<&2, U32>}
 +type ParScan is Data:
@@ -493,12 +551,55 @@ index 5ad04339..e8687d92 100644
 +def x64_codegen_o2_par(vm: RaVec<U32>, heap_off: U32, r2s: X64R2Scan, pp: ParPrep) -> List<&2, X64Fn>:
 +  ParPrep{fns2, fm2, acc2} = pp
 +  b5k_list_rev(X64Fn, x64_lower_all(True{}, True{}, vm, fm2, heap_off, r2s, fns2, acc2))
- def x64_codegen_o2_fin(+fns: List<&2, IrFn>, heap_off: U32, sc: V4Scan) -> List<&2, X64Fn>:
++def x64_codegen_o2_v8m(+is_par: Bool, +vm: RaVec<U32>, +fm1: RaVec<String>, +heap_off: U32,
++  +acc1: List<&2, X64Fn>, +fns2: List<&2, IrFn>, +hit: Bool) -> List<&2, X64Fn>:
+   +fm2 = Bool.pick(RaVec<String>, hit, ra_vec_set(String, 9n, 262143, "$v8m_kern", fm1), fm1)
+   +acc2 = Bool.pick(List<&2, X64Fn>, hit, Con{x64_emit_v8m_kern(), acc1}, acc1)
+-  b5k_list_rev(X64Fn, x64_lower_all(True{}, True{}, vm, fm2, heap_off, x64_scan_ret2(True{}, fns2), fns2, acc2))
+-def x64_codegen_o2_fin(fns: List<&2, IrFn>, heap_off: U32, sc: V4Scan) -> List<&2, X64Fn>:
++  +r2s = x64_scan_ret2(True{}, fns2)
++  low_if(List<&2, X64Fn>, is_par,
++    _ => x64_codegen_o2_par(vm, heap_off, r2s, par_prep_prog(r2s, fns2, fm2, acc2)),
++    _ => b5k_list_rev(X64Fn, x64_lower_all(True{}, True{}, vm, fm2, heap_off, r2s, fns2, acc2)))
++def x64_codegen_o2_fin(is_par: Bool, fns: List<&2, IrFn>, heap_off: U32, sc: V4Scan) -> List<&2, X64Fn>:
    V4Scan{vm, fm1, acc1} = sc
    +fns1 = v8r_inl_pass(v8r_splice_all(fns, V8SpRes{Nil{}, InlBank{UM0{}, RVEmpty{}}, False{}}))
--  b5k_list_rev(X64Fn, x64_lower_all(True{}, True{}, vm, fm1, heap_off, x64_scan_ret2(True{}, fns1), fns1, acc1))
-+  +r2s = x64_scan_ret2(True{}, fns1)
-+  x64_codegen_o2_par(vm, heap_off, r2s, par_prep_prog(r2s, fns1, fm1, acc1))
- def v8a_load_s8(+in_loc: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
-   +dx = v4_reg(in_loc, 0)
-   v4_st_dst(in_loc, dx,
+   +km = v8m_scan_kfns(fns1, RVEmpty{})
+   ra_un_pair(List<&2, IrFn>, Bool, List<&2, X64Fn>, v8m_splice_all(km, fns1, Nil{}, False{}),
+-    fns2 => hit => x64_codegen_o2_v8m(vm, fm1, heap_off, acc1, fns2, hit))
++    fns2 => hit => x64_codegen_o2_v8m(is_par, vm, fm1, heap_off, acc1, fns2, hit))
+ def v8a_ptr_reg(+k: U32) -> U32:
+   Bool.pick(U32, U32.is_zero(k), 6,
+     Bool.pick(U32, U32.is_eq(k, 1), 8,
+@@ -7106,24 +7575,27 @@ def v8a_scan_one(va: V8Arr, st: V4Scan) -> V4Scan:
+ def v8_scan_fns(fns: List<&2, IrFn>, st: V4Scan) -> V4Scan:
+   opt_foldl0(~IrFn, ~V4Scan,
+     ~(+f => s => v8a_scan_one(v8a_match_fn(f), v8r_scan_one(v8r_match_fn(f), v4_scan_one(v4_match_fn(f), s)))), fns, st)
+-def x64_codegen_o2_sel(small: Bool, +fns: List<&2, IrFn>, fm0: RaVec<String>, heap_off: U32) -> List<&2, X64Fn>:
++def x64_codegen_o2_sel(small: Bool, is_par: Bool, +fns: List<&2, IrFn>, fm0: RaVec<String>,
++  heap_off: U32) -> List<&2, X64Fn>:
+   match small:
+     case True{}:
+-      x64_codegen_o2_fin(fns, heap_off,
++      x64_codegen_o2_fin(is_par, fns, heap_off,
+         v8_scan_fns(fns, V4Scan{RVEmpty{}, fm0, Con{x64_make_apply_stub(), Con{x64_make_main_stub(), Nil{}}}}))
+     case False{}:
+       b5k_list_rev(X64Fn,
+         x64_lower_all(True{}, False{}, RVEmpty{}, fm0, heap_off, X64R2Scan{RVEmpty{}, RVEmpty{}}, fns,
+         Con{x64_make_apply_stub(), Con{x64_make_main_stub(), Nil{}}}))
+-def x64_codegen(is_o2: Bool, prog: IrProg) -> List<&2, X64Fn>:
++def x64_codegen_ex(is_o2: Bool, is_par: Bool, prog: IrProg) -> List<&2, X64Fn>:
+   match is_o2 prog:
+     case True{} IrProg{+fns, _, statics, _, _, _, _, _}:
+-      x64_codegen_o2_sel(U32.is_le(b5k_list_len(IrFn, fns), 384), fns, x64_build_fn_map_go(fns, RVEmpty{}),
++      x64_codegen_o2_sel(U32.is_le(b5k_list_len(IrFn, fns), 384), is_par, fns, x64_build_fn_map_go(fns, RVEmpty{}),
+         x64_heap_off(statics))
+     case False{} IrProg{+fns, _, statics, _, _, _, _, _}:
+       +fm0 = x64_build_fn_map_go(fns, RVEmpty{})
+       b5k_list_rev(X64Fn,
+         x64_lower_all(False{}, False{}, RVEmpty{}, fm0, x64_heap_off(statics), X64R2Scan{RVEmpty{}, RVEmpty{}}, fns,
+         Con{x64_make_apply_stub(), Con{x64_make_main_stub(), Nil{}}}))
++def x64_codegen(is_o2: Bool, prog: IrProg) -> List<&2, X64Fn>: x64_codegen_ex(is_o2, False{}, prog)
+ def b5k_codegen(prog: IrProg) -> List<&2, X64Fn>: x64_codegen(False{}, prog)
+ def b5k_codegen_o2(prog: IrProg) -> List<&2, X64Fn>: x64_codegen(True{}, prog)
++def b5k_codegen_ex(is_o2: Bool, is_par: Bool, prog: IrProg) -> List<&2, X64Fn>: x64_codegen_ex(is_o2, is_par, prog)

@@ -38,6 +38,7 @@ LOCKED_BUN = ROOT / "research/agy/locked_bun.sh"
 N9_O2 = ROOT / "selfhost/build/agy/wave18-native-mod/n9_o2"
 BEND5K_O2 = ROOT / "selfhost/build/agy/bend5k/bend5k_o2"
 RT_OBJ = ROOT / "selfhost/build/agy/unified/runtime-agy.o"
+PAR_RT_SRC = B5K_DIR / "runtime_par.c"
 BASE_FILE = ROOT / "selfhost/dist/base.bend"
 BASE_CARRIER = ROOT / "selfhost/build/agy/bootstrap/base.p130"
 BASE_STAMP = "p130-word-pair-v1:p88-private-base-text-1:2dd93239749b4f1e3ee2f4e9617e31aeb5df4cc0200a4c14054a6591e2f74212"
@@ -98,10 +99,29 @@ def run_compile(src: Path, obj: Path, err_log: Path, opt: str) -> float:
     return dt
 
 
-def run_link(obj: Path, exe: Path) -> float:
+def compile_runtime_par(out_dir: Path) -> tuple[Path, float]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    par_obj = out_dir / "runtime_par.o"
     t0 = time.perf_counter()
     r = subprocess.run(
-        [CC, "-no-pie", str(obj), str(RT_OBJ), "-pthread", "-lm", "-o", str(exe)],
+        [CC, "-O2", "-Wall", "-Wextra", "-Werror", "-c", str(PAR_RT_SRC), "-o", str(par_obj)],
+        capture_output=True,
+        text=True,
+    )
+    dt = time.perf_counter() - t0
+    if r.returncode != 0:
+        raise RuntimeError(f"runtime_par.c compile failed (rc={r.returncode}): {r.stderr[:800]}")
+    return par_obj, dt
+
+
+def run_link(obj: Path, exe: Path, par_obj: Path | None = None) -> float:
+    t0 = time.perf_counter()
+    cmd = [CC, "-no-pie", str(obj)]
+    if par_obj is not None:
+        cmd.append(str(par_obj))
+    cmd.extend([str(RT_OBJ), "-pthread", "-lm", "-o", str(exe)])
+    r = subprocess.run(
+        cmd,
         capture_output=True,
         text=True,
     )
@@ -111,10 +131,19 @@ def run_link(obj: Path, exe: Path) -> float:
     return dt
 
 
-def run_native_manifest(compiler: Path, manifest: Path, obj: Path | None, opt: str, check_only: bool) -> float:
+def run_native_manifest(
+    compiler: Path,
+    manifest: Path,
+    obj: Path | None,
+    opt: str,
+    check_only: bool,
+    par: bool = False,
+) -> float:
     cmd = [str(compiler)]
     if check_only:
         cmd.append("--check-only")
+    elif par:
+        cmd.extend(["-O2", "--par"])
     else:
         cmd.append("-O2" if opt == "O2" else "-O0")
     cmd.extend(["--manifest", str(manifest)])
@@ -136,6 +165,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Build & check selfhost/bend5k")
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--opt", choices=("O0", "O2"), default="O0")
+    ap.add_argument("--par", action="store_true", help="Compile runtime_par.c and link alongside runtime-agy.o")
     ap.add_argument("--check-only", action="store_true")
     ap.add_argument("--skip-check", action="store_true")
     ap.add_argument("--native-manifest", action="store_true", help="Compile directly via bend5k --manifest (no Python bundler)")
@@ -148,14 +178,20 @@ def main() -> int:
     if args.native_manifest:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         if args.check_only:
-            dt_chk = run_native_manifest(args.compiler, args.manifest, None, args.opt, True)
+            dt_chk = run_native_manifest(args.compiler, args.manifest, None, args.opt, True, par=args.par)
             print(f"[native-check] PASS ({dt_chk:.2f}s, {len(modules)} modules via {args.manifest})", flush=True)
             return 0
         obj = args.out_dir / "bend5k.o"
         exe = args.out_dir / "bend5k"
-        dt_cmp = run_native_manifest(args.compiler, args.manifest, obj, args.opt, False)
-        dt_lnk = run_link(obj, exe)
-        print(f"[native-build] {exe} ({args.opt}: compile={dt_cmp:.2f}s link={dt_lnk:.2f}s obj={obj.stat().st_size}B via {args.manifest})", flush=True)
+        par_obj: Path | None = None
+        par_tag = ""
+        if args.par:
+            par_obj, dt_par = compile_runtime_par(args.out_dir)
+            par_tag = f"+par({dt_par:.2f}s)"
+        dt_cmp = run_native_manifest(args.compiler, args.manifest, obj, args.opt, False, par=args.par)
+        dt_lnk = run_link(obj, exe, par_obj=par_obj)
+        mode_str = f"{args.opt}{par_tag}"
+        print(f"[native-build] {exe} ({mode_str}: compile={dt_cmp:.2f}s link={dt_lnk:.2f}s obj={obj.stat().st_size}B via {args.manifest})", flush=True)
         if args.run:
             r = subprocess.run([str(exe)], capture_output=True, text=True)
             print(f"[run]      rc={r.returncode} stdout={r.stdout.strip()!r} stderr={r.stderr.strip()!r}", flush=True)
@@ -180,9 +216,14 @@ def main() -> int:
     obj = args.out_dir / "bend5k.o"
     err = args.out_dir / "bend5k.stderr"
     exe = args.out_dir / "bend5k"
+    par_obj = None
+    par_tag = ""
+    if args.par:
+        par_obj, dt_par = compile_runtime_par(args.out_dir)
+        par_tag = f"+par({dt_par:.2f}s)"
     dt_cmp = run_compile(assembled, obj, err, args.opt)
-    dt_lnk = run_link(obj, exe)
-    print(f"[build]    {exe} ({args.opt}: compile={dt_cmp:.2f}s link={dt_lnk:.2f}s obj={obj.stat().st_size}B)", flush=True)
+    dt_lnk = run_link(obj, exe, par_obj=par_obj)
+    print(f"[build]    {exe} ({args.opt}{par_tag}: compile={dt_cmp:.2f}s link={dt_lnk:.2f}s obj={obj.stat().st_size}B)", flush=True)
 
     if args.run:
         r = subprocess.run([str(exe)], capture_output=True, text=True)

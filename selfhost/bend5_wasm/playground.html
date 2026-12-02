@@ -7,7 +7,7 @@
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3;
-    --muted: #8b949e; --accent: #58a6ff; --ok: #3fb950; --err: #f85149; --simd: #d2a8ff;
+    --muted: #8b949e; --accent: #58a6ff; --ok: #3fb950; --err: #f85149; --simd: #d2a8ff; --warn: #d29922;
   }
   * { box-sizing: border-box; }
   body {
@@ -22,19 +22,28 @@
   header .sub { font-size: 12px; color: var(--muted); }
   .toolbar {
     padding: 10px 20px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap;
-    align-items: center; gap: 10px; background: #11161d;
+    align-items: center; gap: 8px; background: #11161d;
   }
   select, button, label.btn {
     background: var(--panel); color: var(--text); border: 1px solid var(--border);
     border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer;
   }
   button.primary { background: #238636; border-color: #2ea043; font-weight: 600; }
-  button.primary:hover { background: #2ea043; }
+  button.primary:hover:not(:disabled) { background: #2ea043; }
+  button.selfhost { background: #1f6feb; border-color: #388bfd; font-weight: 600; }
+  button.selfhost:hover:not(:disabled) { background: #388bfd; }
+  button.promote { background: #8957e5; border-color: #a371f7; font-weight: 600; }
+  button.promote:hover:not(:disabled) { background: #a371f7; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
+  label.toggle {
+    display: inline-flex; align-items: center; gap: 6px; user-select: none;
+  }
   .pill { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-  .pill.ok { color: var(--ok); border-color: #238636; }
-  .pill.err { color: var(--err); border-color: #da3633; }
-  .pill.simd { color: var(--simd); border-color: #8957e5; }
+  .pill.ok { color: var(--ok); border-color: #238636; background: rgba(63, 185, 80, 0.1); font-weight: 600; }
+  .pill.err { color: var(--err); border-color: #da3633; background: rgba(248, 81, 73, 0.1); }
+  .pill.simd { color: var(--simd); border-color: #8957e5; background: rgba(210, 168, 255, 0.1); }
+  .pill.warm { color: var(--ok); border-color: #238636; }
+  .pill.cold { color: var(--warn); border-color: #9e6a03; }
   main { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: 1px; background: var(--border); }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
   section { background: var(--bg); display: flex; flex-direction: column; min-height: 460px; }
@@ -62,10 +71,11 @@
 <header>
   <div>
     <h1>Bend5 WebAssembly Playground</h1>
-    <div class="sub">Pure-Bend self-hosting compiler (<code>bend5_wasm.wasm</code>) running 100% in-browser with Wasm SIMD128</div>
+    <div class="sub">Pure-Bend self-hosting compiler (<code>bend5_wasm.wasm</code>) running 100% in-browser with Wasm SIMD128 &amp; Base Prelude Cache</div>
   </div>
-  <div style="display:flex;gap:8px;align-items:center;">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
     <span id="compilerStatus" class="pill">Loading bend5_wasm.wasm...</span>
+    <span id="stageBadge" class="pill">Stage 1 (s1.wasm)</span>
     <label class="btn" title="Load a local bend5_wasm.wasm file">
       Load .wasm<input id="wasmFileInput" type="file" accept=".wasm" style="display:none">
     </label>
@@ -73,38 +83,48 @@
 </header>
 
 <div class="toolbar">
-  <label style="font-size:13px;color:var(--muted);">Example:</label>
+  <label style="font-size:13px;color:var(--muted);">Preset:</label>
   <select id="exampleSelect"></select>
   <select id="optSelect" title="Optimization level">
     <option value="-O2" selected>-O2 (Optimize + SIMD128)</option>
     <option value="-O0">-O0 (Fast compile)</option>
   </select>
+  <label class="btn toggle" title="Cache indexed Base prelude + selective pruning in virtual FS for fast interactive compiles">
+    <input id="baseCacheToggle" type="checkbox" checked> Base Cache
+  </label>
+  <span id="cacheBadge" class="pill cold">Base Cache: Cold</span>
   <button id="runBtn" class="primary" disabled>Compile &amp; Run in WebAssembly</button>
+  <button id="selfHostBtn" class="selfhost" disabled title="Compile bend5_wasm's own pure-Bend sources inside WebAssembly and verify SHA-256(s1) == SHA-256(s2)">Self-Host Compiler</button>
+  <button id="promoteBtn" class="promote" style="display:none" title="Switch active compiler to the newly self-compiled Wasm binary to run the next bootstrap stage">Use s2.wasm (Stage 3)</button>
   <button id="dlBtn" disabled>Download .wasm</button>
   <span id="validBadge" class="pill" style="display:none"></span>
   <span id="simdBadge" class="pill simd" style="display:none">SIMD128 f32x4</span>
+  <span id="selfHostBadge" class="pill ok" style="display:none"></span>
 </div>
 
 <main>
   <section>
-    <div class="pane-hdr"><span>Bend Source (<code>/main.bend</code>)</span><span id="lineCount"></span></div>
+    <div class="pane-hdr"><span id="editorTitle">Bend Source (<code>/main.bend</code>)</span><span id="lineCount"></span></div>
     <textarea id="editor" spellcheck="false"></textarea>
   </section>
   <section>
     <div class="pane-hdr"><span>Output</span><span id="exitBadge"></span></div>
-    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser and execute it live.</pre>
+    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser (with Base Cache enabled for &lt;0.5s warm compiles), or click "Self-Host Compiler" to compile bend5_wasm itself inside WebAssembly and verify SHA-256(s1) == SHA-256(s2)!</pre>
     <div class="stats">
       <span>Compile: <strong id="statCompile">—</strong></span>
       <span>Run: <strong id="statRun">—</strong></span>
       <span>Wasm size: <strong id="statSize">—</strong></span>
       <span>Peak mem: <strong id="statMem">—</strong></span>
+      <span>SHA-256: <strong id="statSha">—</strong></span>
     </div>
   </section>
 </main>
 
 <!-- EMBEDDED_BEND5_WASM_SLOT -->
+<!-- EMBEDDED_BEND5_SOURCES_SLOT -->
 <script id="bend5-runtime-core">
 // --- Preset Bend Examples ---
+const SELFHOST_PRESET_NAME = "Self-Host Compiler (bend5_wasm)";
 const BEND5_EXAMPLES = {
   "Hello World": `import Base
 def main() -> IO(Unit):
@@ -265,8 +285,9 @@ class Bend5ExitSignal {
   constructor(code) { this.code = code; }
 }
 
-async function runBend5Wasm(wasmBytes, progArgs = [], vfs = new Map()) {
-  if (!WebAssembly.validate(wasmBytes)) {
+async function runBend5Wasm(wasmInput, progArgs = [], vfs = new Map()) {
+  const isMod = wasmInput instanceof WebAssembly.Module;
+  if (!isMod && !WebAssembly.validate(wasmInput)) {
     throw new Error("WebAssembly.validate() returned false");
   }
   const enc = new TextEncoder();
@@ -570,7 +591,8 @@ async function runBend5Wasm(wasmBytes, progArgs = [], vfs = new Map()) {
   };
 
   const t0 = performance.now();
-  const { instance } = await WebAssembly.instantiate(wasmBytes, { env });
+  const instRes = await WebAssembly.instantiate(wasmInput, { env });
+  const instance = isMod ? instRes : instRes.instance;
   memory = instance.exports.memory;
   rtAlloc = instance.exports.rt_alloc;
   let exitCode = 0;
@@ -594,6 +616,60 @@ async function decodeEmbeddedGzipBase64(b64) {
   return new Uint8Array(ab);
 }
 
+async function decodeEmbeddedSourcesGzipBase64(b64) {
+  const raw = await decodeEmbeddedGzipBase64(b64);
+  return JSON.parse(new TextDecoder("utf-8").decode(raw));
+}
+
+function sha256FallbackHex(data) {
+  const K = new Uint32Array([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+  ]);
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const bitLen = data.length * 8;
+  const padLen = ((data.length + 9 + 63) & ~63);
+  const buf = new Uint8Array(padLen);
+  buf.set(data);
+  buf[data.length] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+  dv.setUint32(padLen - 4, bitLen >>> 0, false);
+  const W = new Uint32Array(64);
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < padLen; off += 64) {
+    for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = r(W[i-15], 7) ^ r(W[i-15], 18) ^ (W[i-15] >>> 3);
+      const s1 = r(W[i-2], 17) ^ r(W[i-2], 19) ^ (W[i-2] >>> 10);
+      W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = r(e,6)^r(e,11)^r(e,25), ch = (e&f)^(~e&g), t1 = (h+S1+ch+K[i]+W[i])>>>0;
+      const S0 = r(a,2)^r(a,13)^r(a,22), maj = (a&b)^(a&c)^(b&c), t2 = (S0+maj)>>>0;
+      h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+    }
+    h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+    h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+  }
+  return [h0,h1,h2,h3,h4,h5,h6,h7].map(v => v.toString(16).padStart(8, "0")).join("");
+}
+
+async function sha256Hex(bytes) {
+  if (typeof crypto !== "undefined" && crypto.subtle && typeof crypto.subtle.digest === "function") {
+    const dig = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(dig), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return sha256FallbackHex(bytes);
+}
+
 function hasWasmSimd128(bytes) {
   for (let i = 0; i < bytes.length - 2; i++) {
     if (bytes[i] === 0xfd && bytes[i + 2] === 0x01 && bytes[i + 1] >= 0xe3 && bytes[i + 1] <= 0xe7) return true;
@@ -601,24 +677,39 @@ function hasWasmSimd128(bytes) {
   return false;
 }
 
-async function compileAndRunBend(compilerWasmBytes, sourceText, optFlag = "-O2") {
+async function compileAndRunBend(compilerInput, sourceText, optFlag = "-O2", opts = {}) {
+  const useBaseCache = Boolean(opts.useBaseCache);
+  const hadCache = useBaseCache && opts.baseCacheBytes instanceof Uint8Array && opts.baseCacheBytes.length > 0;
+  const cacheStatus = !useBaseCache ? "off" : (hadCache ? "warm" : "cold");
   const vfs = new Map();
   vfs.set("/main.bend", new TextEncoder().encode(sourceText));
-  const comp = await runBend5Wasm(
-    compilerWasmBytes,
-    ["bend5_wasm.wasm", optFlag, "/main.bend", "-o", "/out.wasm"],
-    vfs
-  );
+  const args = ["bend5_wasm.wasm", optFlag];
+  if (useBaseCache) {
+    args.push("--base-cache", "/base.cache");
+    if (hadCache) vfs.set("/base.cache", opts.baseCacheBytes);
+  }
+  args.push("/main.bend", "-o", "/out.wasm");
+  const comp = await runBend5Wasm(compilerInput, args, vfs);
+  const nextCacheBytes = useBaseCache ? (vfs.get("/base.cache") || opts.baseCacheBytes || null) : opts.baseCacheBytes || null;
   if (comp.exitCode !== 0) {
-    return { ok: false, stage: "compile", compileMs: comp.elapsedMs, stdout: comp.stdout, stderr: comp.stderr };
+    return {
+      ok: false, stage: "compile", compileMs: comp.elapsedMs, peakMib: comp.peakMib,
+      stdout: comp.stdout, stderr: comp.stderr, cacheStatus, baseCacheBytes: nextCacheBytes,
+    };
   }
   const outWasm = vfs.get("/out.wasm");
   if (!outWasm || outWasm.length === 0) {
-    return { ok: false, stage: "compile", compileMs: comp.elapsedMs, stdout: comp.stdout, stderr: "no /out.wasm emitted" };
+    return {
+      ok: false, stage: "compile", compileMs: comp.elapsedMs, peakMib: comp.peakMib,
+      stdout: comp.stdout, stderr: "no /out.wasm emitted", cacheStatus, baseCacheBytes: nextCacheBytes,
+    };
   }
   const valid = WebAssembly.validate(outWasm);
   if (!valid) {
-    return { ok: false, stage: "validate", compileMs: comp.elapsedMs, wasmBytes: outWasm, stderr: "WebAssembly.validate() failed" };
+    return {
+      ok: false, stage: "validate", compileMs: comp.elapsedMs, peakMib: comp.peakMib,
+      wasmBytes: outWasm, stderr: "WebAssembly.validate() failed", cacheStatus, baseCacheBytes: nextCacheBytes,
+    };
   }
   const run = await runBend5Wasm(outWasm, ["/out.wasm"], new Map());
   return {
@@ -632,7 +723,52 @@ async function compileAndRunBend(compilerWasmBytes, sourceText, optFlag = "-O2")
     wasmBytes: outWasm,
     valid,
     simd128: hasWasmSimd128(outWasm),
-    peakMib: run.peakMib,
+    peakMib: Math.max(comp.peakMib, run.peakMib),
+    cacheStatus,
+    baseCacheBytes: nextCacheBytes,
+  };
+}
+
+async function runSelfHostInVfs(compilerInput, compilerRawBytes, sourceFiles, optFlag = "-O2") {
+  const enc = new TextEncoder();
+  const vfs = new Map();
+  for (const [name, content] of Object.entries(sourceFiles)) {
+    const vpath = name.startsWith("/") ? name : "/" + name;
+    vfs.set(vpath, typeof content === "string" ? enc.encode(content) : content);
+  }
+  const inputSha256 = await sha256Hex(compilerRawBytes);
+  const comp = await runBend5Wasm(
+    compilerInput,
+    ["bend5_wasm.wasm", optFlag, "--manifest", "/bend5_wasm.manifest", "-o", "/out.wasm"],
+    vfs
+  );
+  if (comp.exitCode !== 0) {
+    return {
+      ok: false, stage: "compile", compileMs: comp.elapsedMs, peakMib: comp.peakMib,
+      inputSha256, outputSha256: "", bitIdentical: false, stdout: comp.stdout, stderr: comp.stderr,
+    };
+  }
+  const outWasm = vfs.get("/out.wasm");
+  if (!outWasm || outWasm.length === 0) {
+    return {
+      ok: false, stage: "compile", compileMs: comp.elapsedMs, peakMib: comp.peakMib,
+      inputSha256, outputSha256: "", bitIdentical: false, stdout: comp.stdout, stderr: "no /out.wasm emitted",
+    };
+  }
+  const valid = WebAssembly.validate(outWasm);
+  const outputSha256 = await sha256Hex(outWasm);
+  return {
+    ok: valid,
+    stage: valid ? "selfhost" : "validate",
+    valid,
+    compileMs: comp.elapsedMs,
+    peakMib: comp.peakMib,
+    wasmBytes: outWasm,
+    inputSha256,
+    outputSha256,
+    bitIdentical: inputSha256 === outputSha256,
+    stdout: comp.stdout,
+    stderr: comp.stderr,
   };
 }
 </script>
@@ -641,23 +777,37 @@ async function compileAndRunBend(compilerWasmBytes, sourceText, optFlag = "-O2")
 // --- Browser UI Controller ---
 if (typeof document !== "undefined") {
   const editor = document.getElementById("editor");
+  const editorTitle = document.getElementById("editorTitle");
   const output = document.getElementById("output");
   const exampleSelect = document.getElementById("exampleSelect");
   const optSelect = document.getElementById("optSelect");
+  const baseCacheToggle = document.getElementById("baseCacheToggle");
+  const cacheBadge = document.getElementById("cacheBadge");
   const runBtn = document.getElementById("runBtn");
+  const selfHostBtn = document.getElementById("selfHostBtn");
+  const promoteBtn = document.getElementById("promoteBtn");
   const dlBtn = document.getElementById("dlBtn");
   const statusEl = document.getElementById("compilerStatus");
+  const stageBadge = document.getElementById("stageBadge");
   const validBadge = document.getElementById("validBadge");
   const simdBadge = document.getElementById("simdBadge");
+  const selfHostBadge = document.getElementById("selfHostBadge");
   const exitBadge = document.getElementById("exitBadge");
   const lineCount = document.getElementById("lineCount");
   const statCompile = document.getElementById("statCompile");
   const statRun = document.getElementById("statRun");
   const statSize = document.getElementById("statSize");
   const statMem = document.getElementById("statMem");
+  const statSha = document.getElementById("statSha");
 
   let compilerBytes = null;
+  let compilerModule = null;
+  let compilerStage = 1;
+  let compilerSources = null;
+  let baseCacheBytes = null;
   let lastWasm = null;
+  let lastWasmName = "program.wasm";
+  let lastSelfHostWasm = null;
 
   for (const name of Object.keys(BEND5_EXAMPLES)) {
     const opt = document.createElement("option");
@@ -665,36 +815,137 @@ if (typeof document !== "undefined") {
     opt.textContent = name;
     exampleSelect.appendChild(opt);
   }
+  const shOpt = document.createElement("option");
+  shOpt.value = SELFHOST_PRESET_NAME;
+  shOpt.textContent = SELFHOST_PRESET_NAME;
+  exampleSelect.appendChild(shOpt);
+
+  function formatSelfHostPreview() {
+    if (!compilerSources) {
+      return "# Self-Host Compiler (bend5_wasm)\n# Embedded compiler sources are loading...\n";
+    }
+    const manifest = compilerSources["bend5_wasm.manifest"] || "";
+    const mods = manifest.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    let totalBytes = 0;
+    let totalLines = 0;
+    const rows = mods.map((m) => {
+      const txt = compilerSources[m] || "";
+      totalBytes += txt.length;
+      const ln = txt.split("\n").length;
+      totalLines += ln;
+      return `#   ${m.padEnd(14)} ${String(ln).padStart(5)} lines  (${(txt.length / 1024).toFixed(1).padStart(6)} KiB)`;
+    });
+    return (
+      manifest.trimEnd() +
+      "\n\n# --- Embedded bend5_wasm Pure-Bend Compiler Sources (Virtual FS) ---\n" +
+      rows.join("\n") +
+      `\n#   TOTAL          ${String(totalLines).padStart(5)} lines  (${(totalBytes / 1024).toFixed(1).padStart(6)} KiB)\n` +
+      "#\n# Click 'Self-Host Compiler' (or 'Compile & Run') to compile bend5_wasm.manifest\n" +
+      "# inside WebAssembly and verify SHA-256(input sN.wasm) == SHA-256(output sN+1.wasm)!\n"
+    );
+  }
+
   function updateLines() {
     lineCount.textContent = `${editor.value.split("\n").length} lines`;
   }
+
+  function updateCacheBadge(status, ms) {
+    if (!baseCacheToggle.checked || status === "off") {
+      cacheBadge.textContent = "Base Cache: Off";
+      cacheBadge.className = "pill";
+      return;
+    }
+    const suffix = typeof ms === "number" ? ` (${ms.toFixed(0)} ms)` : "";
+    if (status === "warm" || (status === undefined && baseCacheBytes)) {
+      cacheBadge.textContent = `Base Cache: Warm${suffix}`;
+      cacheBadge.className = "pill warm";
+    } else {
+      cacheBadge.textContent = `Base Cache: Cold${suffix}`;
+      cacheBadge.className = "pill cold";
+    }
+  }
+
+  function syncPresetView() {
+    const sel = exampleSelect.value;
+    if (sel === SELFHOST_PRESET_NAME) {
+      editorTitle.innerHTML = "Compiler Manifest (<code>/bend5_wasm.manifest</code> + 8 embedded <code>.bend</code> modules)";
+      editor.value = formatSelfHostPreview();
+      editor.readOnly = true;
+    } else {
+      editorTitle.innerHTML = "Bend Source (<code>/main.bend</code>)";
+      editor.value = BEND5_EXAMPLES[sel];
+      editor.readOnly = false;
+    }
+    updateLines();
+  }
+
   editor.value = BEND5_EXAMPLES["Hello World"];
   updateLines();
   editor.addEventListener("input", updateLines);
-  exampleSelect.addEventListener("change", () => {
-    editor.value = BEND5_EXAMPLES[exampleSelect.value];
-    updateLines();
-  });
+  exampleSelect.addEventListener("change", syncPresetView);
+  baseCacheToggle.addEventListener("change", () => updateCacheBadge(baseCacheToggle.checked ? (baseCacheBytes ? "warm" : "cold") : "off"));
 
-  function setCompilerReady(bytes, label) {
+  function updateReadyButtons() {
+    const hasCompiler = Boolean(compilerModule && compilerBytes);
+    runBtn.disabled = !hasCompiler;
+    selfHostBtn.disabled = !(hasCompiler && compilerSources);
+  }
+
+  async function setCompilerReady(bytes, label, stageNum = 1) {
     if (!WebAssembly.validate(bytes)) {
       statusEl.textContent = "Invalid bend5_wasm.wasm";
       statusEl.className = "pill err";
       return;
     }
     compilerBytes = bytes;
+    compilerModule = await WebAssembly.compile(bytes);
+    compilerStage = stageNum;
+    baseCacheBytes = null;
     statusEl.textContent = `${label} (${(bytes.length / 1024).toFixed(0)} KiB)`;
     statusEl.className = "pill ok";
-    runBtn.disabled = false;
+    stageBadge.textContent = `Stage ${stageNum} (s${stageNum}.wasm)`;
+    updateCacheBadge(baseCacheToggle.checked ? "cold" : "off");
+    updateReadyButtons();
   }
 
   document.getElementById("wasmFileInput").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setCompilerReady(new Uint8Array(await file.arrayBuffer()), file.name);
+    await setCompilerReady(new Uint8Array(await file.arrayBuffer()), file.name, 1);
   });
 
+  async function loadCompilerSources() {
+    if (typeof window !== "undefined" && typeof window.EMBEDDED_BEND5_SOURCES_GZIP_B64 === "string" && window.EMBEDDED_BEND5_SOURCES_GZIP_B64.trim().length > 0) {
+      try {
+        compilerSources = await decodeEmbeddedSourcesGzipBase64(window.EMBEDDED_BEND5_SOURCES_GZIP_B64.trim());
+        updateReadyButtons();
+        if (exampleSelect.value === SELFHOST_PRESET_NAME) syncPresetView();
+        return;
+      } catch (e) {
+        console.error("Failed to decode embedded compiler sources:", e);
+      }
+    }
+    try {
+      const mResp = await fetch("./bend5_wasm.manifest");
+      if (!mResp.ok) return;
+      const manifest = await mResp.text();
+      const map = { "bend5_wasm.manifest": manifest };
+      const mods = manifest.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+      for (const m of mods) {
+        const r = await fetch("./" + m);
+        if (!r.ok) throw new Error(`HTTP ${r.status} for ${m}`);
+        map[m] = await r.text();
+      }
+      compilerSources = map;
+      updateReadyButtons();
+      if (exampleSelect.value === SELFHOST_PRESET_NAME) syncPresetView();
+    } catch {
+      // Unbundled file:// mode without embedded sources
+    }
+  }
+
   (async () => {
+    loadCompilerSources();
     const embeddedEl = document.getElementById("embedded-bend5-wasm");
     const embeddedB64 =
       (typeof window !== "undefined" && typeof window.EMBEDDED_BEND5_WASM_GZIP_B64 === "string"
@@ -708,7 +959,7 @@ if (typeof document !== "undefined") {
         statusEl.textContent = "Decompressing embedded bend5_wasm.wasm...";
         statusEl.className = "pill";
         const bytes = await decodeEmbeddedGzipBase64(embeddedB64);
-        setCompilerReady(bytes, "Embedded bend5_wasm.wasm ready");
+        await setCompilerReady(bytes, "Embedded bend5_wasm.wasm ready", 1);
         return;
       } catch (e) {
         statusEl.textContent = `Embedded Wasm decode failed: ${e.message || e}`;
@@ -719,7 +970,7 @@ if (typeof document !== "undefined") {
     try {
       const resp = await fetch("./bend5_wasm.wasm");
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      setCompilerReady(new Uint8Array(await resp.arrayBuffer()), "bend5_wasm.wasm ready");
+      await setCompilerReady(new Uint8Array(await resp.arrayBuffer()), "bend5_wasm.wasm ready", 1);
     } catch {
       if (typeof location !== "undefined" && location.protocol === "file:") {
         statusEl.textContent = "Opened via file:// — click 'Load .wasm' or use playground_standalone.html";
@@ -730,31 +981,135 @@ if (typeof document !== "undefined") {
     }
   })();
 
-  runBtn.addEventListener("click", async () => {
-    if (!compilerBytes) return;
+  async function executeSelfHost() {
+    if (!compilerModule || !compilerBytes || !compilerSources) return;
     runBtn.disabled = true;
+    selfHostBtn.disabled = true;
     dlBtn.disabled = true;
+    promoteBtn.style.display = "none";
     validBadge.style.display = "none";
     simdBadge.style.display = "none";
+    selfHostBadge.style.display = "none";
+    const inStage = compilerStage;
+    const outStage = compilerStage + 1;
+    exitBadge.textContent = `Self-hosting s${inStage} -> s${outStage}...`;
+    output.textContent =
+      `Compiling bend5_wasm.manifest (8 pure-Bend modules, ~895 KiB) with s${inStage}.wasm (${optSelect.value}) inside WebAssembly...\n` +
+      "This runs the full Bend5 compiler inside your browser's Wasm engine and computes SHA-256 of input vs output.";
+    await new Promise((r) => setTimeout(r, 25));
+    try {
+      const res = await runSelfHostInVfs(compilerModule, compilerBytes, compilerSources, optSelect.value);
+      statCompile.textContent = `${(res.compileMs / 1000).toFixed(2)} s`;
+      statRun.textContent = "—";
+      statMem.textContent = `${res.peakMib.toFixed(2)} MiB`;
+      if (!res.ok) {
+        output.textContent = `[self-host ${res.stage} error]\n${res.stderr || res.stdout}`;
+        exitBadge.textContent = `FAILED (${res.stage})`;
+        statSize.textContent = res.wasmBytes ? `${res.wasmBytes.length.toLocaleString()} B` : "—";
+        statSha.textContent = "—";
+      } else {
+        lastWasm = res.wasmBytes;
+        lastWasmName = `s${outStage}.wasm`;
+        lastSelfHostWasm = res.wasmBytes;
+        dlBtn.disabled = false;
+        dlBtn.textContent = `Download s${outStage}.wasm`;
+        statSize.textContent = `${res.wasmBytes.length.toLocaleString()} B (${(res.wasmBytes.length / 1024).toFixed(1)} KiB)`;
+        statSha.textContent = res.outputSha256.slice(0, 16) + "...";
+        statSha.title = res.outputSha256;
+        validBadge.textContent = "WebAssembly.validate PASS";
+        validBadge.className = "pill ok";
+        validBadge.style.display = "inline-block";
+        if (res.bitIdentical) {
+          selfHostBadge.textContent = `BIT-IDENTICAL SELF-HOST (s${inStage} == s${outStage})`;
+          selfHostBadge.className = "pill ok";
+          selfHostBadge.style.display = "inline-block";
+          exitBadge.textContent = `s${inStage} == s${outStage} PASS`;
+        } else {
+          selfHostBadge.textContent = `SHA-256 DIFFERS (s${inStage} != s${outStage}, opt=${optSelect.value})`;
+          selfHostBadge.className = "pill cold";
+          selfHostBadge.style.display = "inline-block";
+          exitBadge.textContent = `built s${outStage}.wasm`;
+        }
+        promoteBtn.textContent = `Use s${outStage}.wasm (Run Stage ${outStage + 1})`;
+        promoteBtn.style.display = "inline-block";
+        output.textContent =
+          `=== In-Browser Self-Host Proof (Stage ${inStage} -> Stage ${outStage}, ${optSelect.value}) ===\n` +
+          `Input  s${inStage}.wasm : ${compilerBytes.length.toLocaleString()} B  SHA-256 = ${res.inputSha256}\n` +
+          `Output s${outStage}.wasm : ${res.wasmBytes.length.toLocaleString()} B  SHA-256 = ${res.outputSha256}\n` +
+          `Result        : ${res.bitIdentical ? `100% BIT-IDENTICAL FIXED POINT (s${inStage}.wasm == s${outStage}.wasm)` : "Valid .wasm built (note: s1.wasm was built at -O2; select -O2 for bit-identical fixed point)"}\n` +
+          `Compile time  : ${(res.compileMs / 1000).toFixed(2)} s (${res.compileMs.toFixed(1)} ms)\n` +
+          `Peak memory   : ${res.peakMib.toFixed(2)} MiB\n` +
+          `Validation    : WebAssembly.validate(s${outStage}.wasm) = true\n` +
+          (res.stdout ? `\n[stdout]\n${res.stdout}` : "") +
+          (res.stderr ? `\n[stderr]\n${res.stderr}` : "");
+      }
+    } catch (e) {
+      output.textContent = `Self-host runtime exception: ${e.message || e}`;
+      exitBadge.textContent = "EXCEPTION";
+    } finally {
+      updateReadyButtons();
+    }
+  }
+
+  selfHostBtn.addEventListener("click", () => {
+    exampleSelect.value = SELFHOST_PRESET_NAME;
+    syncPresetView();
+    executeSelfHost();
+  });
+
+  promoteBtn.addEventListener("click", async () => {
+    if (!lastSelfHostWasm) return;
+    const nextStage = compilerStage + 1;
+    await setCompilerReady(lastSelfHostWasm, `Self-hosted s${nextStage}.wasm active`, nextStage);
+    promoteBtn.style.display = "none";
+    output.textContent =
+      `Active compiler switched to self-compiled s${nextStage}.wasm (${lastSelfHostWasm.length.toLocaleString()} B)!\n` +
+      `Click "Self-Host Compiler" again to run Stage ${nextStage} -> Stage ${nextStage + 1} (s${nextStage} == s${nextStage + 1}).`;
+  });
+
+  runBtn.addEventListener("click", async () => {
+    if (!compilerModule) return;
+    if (exampleSelect.value === SELFHOST_PRESET_NAME) {
+      await executeSelfHost();
+      return;
+    }
+    runBtn.disabled = true;
+    selfHostBtn.disabled = true;
+    dlBtn.disabled = true;
+    promoteBtn.style.display = "none";
+    validBadge.style.display = "none";
+    simdBadge.style.display = "none";
+    selfHostBadge.style.display = "none";
     exitBadge.textContent = "Compiling...";
     output.textContent = "Compiling Bend -> WebAssembly in-browser...";
     await new Promise((r) => setTimeout(r, 20));
     try {
-      const res = await compileAndRunBend(compilerBytes, editor.value, optSelect.value);
+      const res = await compileAndRunBend(compilerModule, editor.value, optSelect.value, {
+        useBaseCache: baseCacheToggle.checked,
+        baseCacheBytes,
+      });
+      if (res.baseCacheBytes) baseCacheBytes = res.baseCacheBytes;
+      updateCacheBadge(res.cacheStatus, res.compileMs);
       statCompile.textContent = `${res.compileMs.toFixed(1)} ms`;
       if (!res.ok) {
         output.textContent = `[${res.stage} error]\n${res.stderr || res.stdout}`;
         exitBadge.textContent = `FAILED (${res.stage})`;
         statRun.textContent = "—";
         statSize.textContent = res.wasmBytes ? `${res.wasmBytes.length} B` : "—";
+        statSha.textContent = "—";
       } else {
         lastWasm = res.wasmBytes;
+        lastWasmName = "program.wasm";
+        dlBtn.textContent = "Download .wasm";
         dlBtn.disabled = false;
+        const sha = await sha256Hex(res.wasmBytes);
         output.textContent = res.stdout + (res.stderr ? `\n[stderr]\n${res.stderr}` : "");
         exitBadge.textContent = `exit ${res.exitCode}`;
         statRun.textContent = `${res.runMs.toFixed(2)} ms`;
         statSize.textContent = `${res.wasmBytes.length.toLocaleString()} B (${(res.wasmBytes.length / 1024).toFixed(1)} KiB)`;
         statMem.textContent = `${res.peakMib.toFixed(2)} MiB`;
+        statSha.textContent = sha.slice(0, 16) + "...";
+        statSha.title = sha;
         validBadge.textContent = "WebAssembly.validate PASS";
         validBadge.className = "pill ok";
         validBadge.style.display = "inline-block";
@@ -764,7 +1119,7 @@ if (typeof document !== "undefined") {
       output.textContent = `Runtime exception: ${e.message || e}`;
       exitBadge.textContent = "EXCEPTION";
     } finally {
-      runBtn.disabled = false;
+      updateReadyButtons();
     }
   });
 
@@ -773,7 +1128,7 @@ if (typeof document !== "undefined") {
     const blob = new Blob([lastWasm], { type: "application/wasm" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "program.wasm";
+    a.download = lastWasmName;
     a.click();
     URL.revokeObjectURL(a.href);
   });

@@ -39,6 +39,11 @@ def b5k_write_wasm(+path: String, out: ByteBuf) -> IO(B5kIoRes<Unit>):
     r => b5k_opened(Unit, path,
     f => IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>, File.write_bytes(f, bb_to_bytes(out)),
     r1 => b5k_write_step(path, r1, f1 => b5k_close_res(Unit, f1, B5kOk{Unit{}}))), r))
+def b5k_write_str(+path: String, txt: String) -> IO(B5kIoRes<Unit>):
+  IO.bind(Result<&1, &1, U32 & String, File>, B5kIoRes<Unit>, File.open(path, "w"),
+    r => b5k_opened(Unit, path,
+    f => IO.bind(File & Result<&1, &1, U32 & String, Unit>, B5kIoRes<Unit>, File.write(f, txt),
+    r1 => b5k_write_step(path, r1, f1 => b5k_close_res(Unit, f1, B5kOk{Unit{}}))), r))
 type StemMap is Data:
   StemMap{al: String, st: String}
 def b5k_rw_sname_one(stems: List<&2, StemMap>, +s: String) -> String:
@@ -381,19 +386,46 @@ def b5k_check_alias_shadow_defs(+msyms: SymTab, +syms: SymTab, +ts: List<&2, Typ
 def b5k_check_alias_shadow(msyms: SymTab, bk: Book) -> String:
   Book{ts, ds, _, syms} = bk
   b5k_check_alias_shadow_defs(msyms, syms, ts, ds)
+def b5k_run_cached(+is_o2: Bool, +stems: List<&2, StemMap>, +out_path: String, +bcache: String, +book: Book,
+  res: B5kIoRes<String>) -> IO(Unit):
+  match res:
+    case B5kOk{+ctxt}:
+      b5k_if_io(String.starts_with(ctxt, "B5W_BASE_CACHE_V1\n"),
+        _ => b5k_run_res(False{}, out_path, b5k_compile_lower(is_o2, stems,
+          b5k_lower_with_pre(book,
+            pre_select_src(pre_deserialize_tab(String.reverse(String.reverse(ctxt))), b5k_book_syms(book))))),
+        _ => (+tab = pre_build_tab();
+          IO.bind(B5kIoRes<Unit>, Unit, b5k_write_str(bcache, pre_serialize_tab(tab)),
+            _ => b5k_run_res(False{}, out_path, b5k_compile_lower(is_o2, stems,
+              b5k_lower_with_pre(book, pre_select_src(tab, b5k_book_syms(book))))))))
+    case B5kErr{_}:
+      +tab = pre_build_tab()
+      IO.bind(B5kIoRes<Unit>, Unit, b5k_write_str(bcache, pre_serialize_tab(tab)),
+        _ => b5k_run_res(False{}, out_path, b5k_compile_lower(is_o2, stems,
+          b5k_lower_with_pre(book, pre_select_src(tab, b5k_book_syms(book))))))
+def b5k_finish_book(+is_o2: Bool, check_only: Bool, +stems: List<&2, StemMap>, +out_path: String, +bcache: String,
+  cr: CheckRes) -> IO(Unit):
+  match check_only cr:
+    case _ CheckRes{False{}, err, _}: b5k_die(err)
+    case True{} CheckRes{True{}, _, _}: b5k_run_res(True{}, out_path, B5kOk{bb_new()})
+    case False{} CheckRes{True{}, _, +book}:
+      b5k_if_io(String.is_empty(bcache),
+        _ => b5k_run_res(False{}, out_path, b5k_compile_lower(is_o2, stems, b5k_lower(book))),
+        _ => IO.bind(B5kIoRes<String>, Unit, b5k_read_file(bcache),
+          r => b5k_run_cached(is_o2, stems, out_path, bcache, book, r)))
 def b5k_load_imports(fuel: Nat, reqs: List<&2, ImpReq>, +seen: List<&2, String>, +stems: List<&2, StemMap>, +bk: Book,
-  +has_base: Bool, +is_o2: Bool, +check_only: Bool, +out_path: String) -> IO(Unit):
+  +has_base: Bool, +is_o2: Bool, +check_only: Bool, +out_path: String, +bcache: String) -> IO(Unit):
   match fuel reqs:
     case 0n _:
-      b5k_run_res(check_only, out_path, b5k_compile_check(is_o2, check_only, stems, b5k_check_ex(has_base, bk)))
+      b5k_finish_book(is_o2, check_only, stems, out_path, bcache, b5k_check_ex(has_base, bk))
     case _ Nil{}:
-      b5k_run_res(check_only, out_path, b5k_compile_check(is_o2, check_only, stems, b5k_check_ex(has_base, bk)))
+      b5k_finish_book(is_o2, check_only, stems, out_path, bcache, b5k_check_ex(has_base, bk))
     case 1n++p Con{ImpReq{dir, +rel, +alias}, +rest}:
       +full = b5k_imp_full(dir, rel)
       b5k_if_io(Bool.not(String.ends_with(rel, ".bend")),
         _ => b5k_die("import: expected a .bend file: " ++ rel),
         _ => b5k_if_io(b5k_chk_str_match(False{}, seen, alias),
-          _ => b5k_load_imports(p, rest, seen, stems, bk, has_base, is_o2, check_only, out_path),
+          _ => b5k_load_imports(p, rest, seen, stems, bk, has_base, is_o2, check_only, out_path, bcache),
           _ => IO.bind(B5kIoRes<String>, Unit, b5k_read_file(full), r => b5k_io_bind(String, r, +src =>
             b5k_parse_bind(b5k_parse(String.reverse(String.reverse(src)), b5k_book_syms(bk)), +imp_bk =>
               b5k_if_io(String.is_empty(b5k_check_base_shadow(b5k_has_base_go(U32.to_nat(2048), src), imp_bk)),
@@ -404,20 +436,22 @@ def b5k_load_imports(fuel: Nat, reqs: List<&2, ImpReq>, +seen: List<&2, String>,
                 b5k_scan_imp_go(U32.to_nat(2048), b5k_dir_of(full), String.reverse(String.reverse(src)), Nil{}), rest),
                 Con{alias, seen}, Con{StemMap{alias ++ ".", b5k_stem_of(rel) ++ "."}, stems},
                 b5k_merge_imp_book(alias, imp_bk, bk), Bool.or(has_base, b5k_has_base_go(U32.to_nat(2048), src)), is_o2,
-                check_only, out_path),
+                check_only, out_path, bcache),
                   _ => b5k_die("import: alias shadows Base declaration: " ++ alias)),
                 _ => b5k_die(b5k_check_base_shadow(b5k_has_base_go(U32.to_nat(2048), src), imp_bk))))))))
-def b5k_run_src_k(is_o2: Bool, check_only: Bool, out_path: String, +reqs: List<&2, ImpReq>, +has_base: Bool,
-  +bk: Book) -> IO(Unit):
+def b5k_run_src_k(is_o2: Bool, check_only: Bool, out_path: String, bcache: String, +reqs: List<&2, ImpReq>,
+  +has_base: Bool, +bk: Book) -> IO(Unit):
   +berr = b5k_check_base_shadow(has_base, bk)
   +ierr = Bool.pick(String, String.is_empty(berr), b5k_check_top_imps(has_base, reqs, Nil{}, bk), berr)
   b5k_if_io(String.is_empty(ierr),
-    _ => b5k_load_imports(32n, reqs, Nil{}, Nil{}, bk, has_base, is_o2, check_only, out_path),
+    _ => b5k_load_imports(32n, reqs, Nil{}, Nil{}, bk, has_base, is_o2, check_only, out_path, bcache),
     _ => b5k_die(ierr))
-def b5k_run_src(is_o2: Bool, check_only: Bool, src_path: String, out_path: String, +src2: String) -> IO(Unit):
+def b5k_run_src(is_o2: Bool, check_only: Bool, src_path: String, out_path: String, bcache: String,
+  +src2: String) -> IO(Unit):
   reqs = b5k_scan_imp_go(U32.to_nat(2048), b5k_dir_of(src_path), src2, Nil{})
   has_base = b5k_has_base_go(U32.to_nat(2048), src2)
-  b5k_parse_bind(b5k_parse(src2, symtab_new()), bk => b5k_run_src_k(is_o2, check_only, out_path, reqs, has_base, bk))
+  b5k_parse_bind(b5k_parse(src2, symtab_new()),
+    bk => b5k_run_src_k(is_o2, check_only, out_path, bcache, reqs, has_base, bk))
 # Native Multi-File Manifest Loader (0 Python bundler, O(N) reverse-fold concat)
 def b5k_srev_app(s: String, acc: String) -> String:
   match s:
@@ -435,55 +469,64 @@ def b5k_scan_man(fuel: Nat, +dir: String, +s: String, acc: List<&2, String>) -> 
     case 0n _: acc
     case _ SNil{}: acc
     case 1n+p _: b5k_scan_man(p, dir, b5k_skip_line(s), b5k_man_line(dir, b5k_skip_sp(s), acc))
-def b5k_load_man(is_o2: Bool, check_only: Bool, +man_path: String, +out_path: String, paths: List<&2, String>,
-  +acc: String) -> IO(Unit):
+def b5k_load_man(is_o2: Bool, check_only: Bool, +man_path: String, +out_path: String, +bcache: String,
+  paths: List<&2, String>, +acc: String) -> IO(Unit):
   match paths:
     case Nil{}:
       src = Bool.pick(String, b5k_has_base_go(64n, acc), acc, "import Base\n" ++ acc)
-      b5k_run_src(is_o2, check_only, man_path, out_path, src)
+      b5k_run_src(is_o2, check_only, man_path, out_path, bcache, src)
     case Con{p, rest}:
       IO.bind(B5kIoRes<String>, Unit, b5k_read_file(p), r => b5k_io_bind(String, r, s =>
-        b5k_load_man(is_o2, check_only, man_path, out_path, rest, b5k_srev_app(String.reverse(s), SCon{Chr{10}, acc}))))
-def b5k_run_man_k(is_o2: Bool, check_only: Bool, +man_path: String, out_path: String, paths: List<&2,
-  String>) -> IO(Unit):
+        b5k_load_man(is_o2, check_only, man_path, out_path, bcache, rest,
+          b5k_srev_app(String.reverse(s), SCon{Chr{10}, acc}))))
+def b5k_run_man_k(is_o2: Bool, check_only: Bool, +man_path: String, out_path: String, bcache: String,
+  paths: List<&2, String>) -> IO(Unit):
   match paths:
     case Nil{}: b5k_die("manifest: no modules listed: " ++ man_path)
-    case xs: b5k_load_man(is_o2, check_only, man_path, out_path, xs, SNil{})
-def b5k_run_man(is_o2: Bool, check_only: Bool, +man_path: String, out_path: String, mtxt: String) -> IO(Unit):
-  b5k_run_man_k(is_o2, check_only, man_path, out_path, b5k_scan_man(U32.to_nat(256), b5k_dir_of(man_path), mtxt, Nil{}))
-def b5k_run_driver(is_o2: Bool, check_only: Bool, is_man: Bool, +src_path: String, out_path: String) -> IO(Unit):
+    case xs: b5k_load_man(is_o2, check_only, man_path, out_path, bcache, xs, SNil{})
+def b5k_run_man(is_o2: Bool, check_only: Bool, +man_path: String, out_path: String, bcache: String,
+  mtxt: String) -> IO(Unit):
+  b5k_run_man_k(is_o2, check_only, man_path, out_path, bcache,
+    b5k_scan_man(U32.to_nat(256), b5k_dir_of(man_path), mtxt, Nil{}))
+def b5k_run_driver(is_o2: Bool, check_only: Bool, is_man: Bool, +src_path: String, out_path: String,
+  bcache: String) -> IO(Unit):
   match is_man:
     case True{}:
       IO.bind(B5kIoRes<String>, Unit, b5k_read_file(src_path),
         r => b5k_io_bind(String, r,
-        src => b5k_run_man(is_o2, check_only, src_path, out_path, String.reverse(String.reverse(src)))))
+        src => b5k_run_man(is_o2, check_only, src_path, out_path, bcache, String.reverse(String.reverse(src)))))
     case False{}:
       IO.bind(B5kIoRes<String>, Unit, b5k_read_file(src_path),
         r => b5k_io_bind(String, r,
-        src => b5k_run_src(is_o2, check_only, src_path, out_path, String.reverse(String.reverse(src)))))
-def b5k_dispatch_pos(is_o2: Bool, check_only: Bool, is_man: Bool, +out_flag: String, a1: String,
+        src => b5k_run_src(is_o2, check_only, src_path, out_path, bcache, String.reverse(String.reverse(src)))))
+def b5k_dispatch_pos(is_o2: Bool, check_only: Bool, is_man: Bool, +out_flag: String, bcache: String, a1: String,
   rest: List<&2, String>) -> IO(Unit):
   match check_only rest:
-    case True{} Nil{}: b5k_run_driver(is_o2, True{}, is_man, a1, "")
+    case True{} Nil{}: b5k_run_driver(is_o2, True{}, is_man, a1, "", bcache)
     case False{} Nil{}:
       b5k_if_io(String.is_empty(out_flag), _ => b5k_usage(),
-        _ => b5k_run_driver(is_o2, False{}, is_man, a1, String.reverse(String.reverse(out_flag))))
-    case False{} Con{a2, Nil{}}: b5k_run_driver(is_o2, False{}, is_man, a1, String.reverse(String.reverse(a2)))
-    case False{} Con{_, Con{a3, Nil{}}}: b5k_run_driver(is_o2, False{}, is_man, a1, String.reverse(String.reverse(a3)))
+        _ => b5k_run_driver(is_o2, False{}, is_man, a1, String.reverse(String.reverse(out_flag)), bcache))
+    case False{} Con{a2, Nil{}}: b5k_run_driver(is_o2, False{}, is_man, a1, String.reverse(String.reverse(a2)), bcache)
+    case False{} Con{_, Con{a3, Nil{}}}:
+      b5k_run_driver(is_o2, False{}, is_man, a1, String.reverse(String.reverse(a3)), bcache)
     case _ _: b5k_usage()
-def b5k_parse_flags(fuel: Nat, +is_o2: Bool, +chk: Bool, +is_man: Bool, +out_f: String,
+def b5k_parse_flags(fuel: Nat, +is_o2: Bool, +chk: Bool, +is_man: Bool, +out_f: String, +bcache: String,
   args: List<&2, String>) -> IO(Unit):
   match fuel args:
     case 1n++p Con{+s1, Con{+s2, +more}}:
-      b5k_if_io(b5k_str_eq(s1, "-O2"), _ => b5k_parse_flags(p, True{}, chk, is_man, out_f, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "-O0"), _ => b5k_parse_flags(p, False{}, chk, is_man, out_f, Con{s2, more}),
+      b5k_if_io(b5k_str_eq(s1, "-O2"), _ => b5k_parse_flags(p, True{}, chk, is_man, out_f, bcache, Con{s2, more}),
+      _ => b5k_if_io(b5k_str_eq(s1, "-O0"), _ => b5k_parse_flags(p, False{}, chk, is_man, out_f, bcache, Con{s2, more}),
       _ => b5k_if_io(b5k_str_eq(s1, "--check-only"),
-        _ => b5k_parse_flags(p, is_o2, True{}, is_man, out_f, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "--manifest"), _ => b5k_parse_flags(p, is_o2, chk, True{}, out_f, Con{s2, more}),
-      _ => b5k_if_io(b5k_str_eq(s1, "--opt"), _ => b5k_parse_flags(p, b5k_str_eq(s2, "O2"), chk, is_man, out_f, more),
-      _ => b5k_if_io(b5k_str_eq(s1, "-o"), _ => b5k_parse_flags(p, is_o2, chk, is_man, s2, more),
-      _ => b5k_dispatch_pos(is_o2, chk, is_man, out_f, s1, Con{s2, more})))))))
-    case 1n+_ Con{a1, Nil{}}: b5k_dispatch_pos(is_o2, chk, is_man, out_f, a1, Nil{})
+        _ => b5k_parse_flags(p, is_o2, True{}, is_man, out_f, bcache, Con{s2, more}),
+      _ => b5k_if_io(b5k_str_eq(s1, "--manifest"),
+        _ => b5k_parse_flags(p, is_o2, chk, True{}, out_f, bcache, Con{s2, more}),
+      _ => b5k_if_io(b5k_str_eq(s1, "--opt"),
+        _ => b5k_parse_flags(p, b5k_str_eq(s2, "O2"), chk, is_man, out_f, bcache, more),
+      _ => b5k_if_io(b5k_str_eq(s1, "-o"), _ => b5k_parse_flags(p, is_o2, chk, is_man, s2, bcache, more),
+      _ => b5k_if_io(b5k_str_eq(s1, "--base-cache"),
+        _ => b5k_parse_flags(p, is_o2, chk, is_man, out_f, s2, more),
+      _ => b5k_dispatch_pos(is_o2, chk, is_man, out_f, bcache, s1, Con{s2, more}))))))))
+    case 1n+_ Con{a1, Nil{}}: b5k_dispatch_pos(is_o2, chk, is_man, out_f, bcache, a1, Nil{})
     case _ _: b5k_usage()
 def b5k_clone_args(xs: List<String>) -> List<&2, String>:
   match xs:
@@ -492,5 +535,5 @@ def b5k_clone_args(xs: List<String>) -> List<&2, String>:
 def b5k_main_args(argv: List<String>) -> IO(Unit):
   match argv:
     case Nil{}: b5k_usage()
-    case Con{_, rest}: b5k_parse_flags(16n, False{}, False{}, False{}, "", b5k_clone_args(rest))
+    case Con{_, rest}: b5k_parse_flags(16n, False{}, False{}, False{}, "", "", b5k_clone_args(rest))
 def main() -> IO(Unit): IO.bind(List<String>, Unit, IO.args(), argv => b5k_main_args(argv))

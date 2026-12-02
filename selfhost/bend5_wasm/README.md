@@ -13,11 +13,11 @@
 | `lower.bend` | Direct-first ANF/CFG lowerer (`Book -> IrProg`) with defunctionalized closures (`__b5k_apply`) and `show_desc` metadata |
 | `opt.bend` | Target-independent IR optimizer (`-O2`) |
 | `wasm.bend` | Pure-Bend WebAssembly + SIMD128 (`v128`/`f32x4`) binary backend (`IrProg -> ByteBuf`, 2,124 LOC, `0 @unsafe`, `0` lines `> 120` chars) |
-| `main.bend` | Standalone CLI driver (`-O0`, `-O2`, `--check-only`, `--manifest`, `-o <out.wasm>`) |
+| `main.bend` | Standalone CLI driver (`-O0`, `-O2`, `--check-only`, `--manifest`, `--base-cache <path>`, `-o <out.wasm>`) |
 | `run_wasm.mjs` | Bun host runner: validates with `WebAssembly.validate`, instantiates `env` IO/File imports, runs `exports.main()`, prints stdout and optional `--time` (`elapsed_ms`, `peak_mib`) |
-| `playground.html` | Zero-dependency browser playground: loads `bend5_wasm.wasm`, compiles & validates Bend -> `.wasm` in-browser via virtual in-memory FS, and runs live |
-| `build_playground.py` | Reproducible bundler & verifier: gzip-compresses (`-9`) and embeds `bend5_wasm.wasm` into `playground_standalone.html` (`--verify` tests decompression + 5 presets in Bun) |
-| `playground_standalone.html` | 100% self-contained single-file HTML playground (~769 KiB): opens directly on `file://` in Chrome/Firefox/Safari with zero server, zero CORS, and Compile & Run immediately enabled |
+| `playground.html` | Zero-dependency browser playground: loads `bend5_wasm.wasm`, compiles & validates Bend -> `.wasm` in-browser via virtual FS with cached `WebAssembly.Module`, `--base-cache` toggle & live Cold/Warm badge, and 1-click in-browser Self-Host Compiler (`s1 == s2`, plus Stage 3 promotion) |
+| `build_playground.py` | Reproducible bundler & verifier: gzip-compresses (`-9`) and embeds `bend5_wasm.wasm` + `bend5_wasm.manifest` + all 8 `*.bend` compiler sources into `playground_standalone.html` (`--verify` tests decompression, Base-cached 5 presets Cold/Warm, and bit-identical in-playground Self-Host in Bun) |
+| `playground_standalone.html` | 100% self-contained single-file HTML playground (~1.01 MiB): opens directly on `file://` in Chrome/Firefox/Safari with zero server, zero CORS, fast `<0.2s` Base-cached warm compiles, and live in-browser Self-Host Compiler (`s1 == s2`) |
 | `test_wasm.py` | End-to-end Milestone 1, 2 & 3 verification, self-hosting (`--selfhost`), full-size benchmarks (`--full-bench`), and playground virtual-FS (`--playground`) harness |
 
 ### Wasm Codegen, SIMD128 & Runtime Design (Milestones 2 & 3)

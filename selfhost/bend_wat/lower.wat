@@ -17,7 +17,7 @@
   ;; Shared IR counters (consumed by emit.wat)
   (global $ir_fn_cnt        (mut i32) (i32.const 0))
   (global $ir_ctor_cnt      (mut i32) (i32.const 0))
-  (global $ir_next_tag      (mut i32) (i32.const 20))
+  (global $ir_next_tag      (mut i32) (i32.const 24))
   (global $ir_str_cnt       (mut i32) (i32.const 0))
   (global $ir_str_data_cur  (mut i32) (i32.const 0x0100))
   (global $ir_table_cnt     (mut i32) (i32.const 0))
@@ -228,6 +228,101 @@
   (data (i32.const 0x0000A588) "inf")           ;; 0xA588 len 3
   (data (i32.const 0x0000A590) "-inf")          ;; 0xA590 len 4
   (data (i32.const 0x0000A598) "nan")           ;; 0xA598 len 3
+  ;; Wave C W3 additional Base strings (0x0000A5A0..)
+  (data (i32.const 0x0000A5A0) "pow")           ;; 0xA5A0 len 3
+  (data (i32.const 0x0000A5A8) "log2")          ;; 0xA5A8 len 4
+  (data (i32.const 0x0000A5B0) "popcount")      ;; 0xA5B0 len 8
+  (data (i32.const 0x0000A5B8) "ctz")           ;; 0xA5B8 len 3
+  (data (i32.const 0x0000A5C0) "clamp")         ;; 0xA5C0 len 5
+  (data (i32.const 0x0000A5C8) "divmod")        ;; 0xA5C8 len 6
+  (data (i32.const 0x0000A5D0) "full_add")      ;; 0xA5D0 len 8
+  (data (i32.const 0x0000A5D8) "fork")          ;; 0xA5D8 len 4
+  (data (i32.const 0x0000A5E0) "atomic.")       ;; 0xA5E0 len 7
+  (data (i32.const 0x0000A5E8) "exch")          ;; 0xA5E8 len 4
+  (data (i32.const 0x0000A5F0) "cas")           ;; 0xA5F0 len 3
+  (data (i32.const 0x0000A5F8) "write")         ;; 0xA5F8 len 5
+  (data (i32.const 0x0000A600) "WNil")          ;; 0xA600 len 4
+  (data (i32.const 0x0000A608) "WCon")          ;; 0xA608 len 4
+  (data (i32.const 0x0000A610) "Bit.")          ;; 0xA610 len 4
+  (data (i32.const 0x0000A618) "Word.")         ;; 0xA618 len 5
+  (data (i32.const 0x0000A620) "die")           ;; 0xA620 len 3
+  ;; Batch 2/3 Base strings (0x0000A628..)
+  (data (i32.const 0x0000A628) "last")          ;; 0xA628 len 4
+  (data (i32.const 0x0000A630) "take")          ;; 0xA630 len 4
+  (data (i32.const 0x0000A638) "drop")          ;; 0xA638 len 4
+  (data (i32.const 0x0000A640) "range")         ;; 0xA640 len 5
+  (data (i32.const 0x0000A648) "replicate")     ;; 0xA648 len 9
+  (data (i32.const 0x0000A658) "sort")          ;; 0xA658 len 4
+  (data (i32.const 0x0000A660) "for_each")      ;; 0xA660 len 8
+  (data (i32.const 0x0000A668) "starts_with")   ;; 0xA668 len 11
+  (data (i32.const 0x0000A678) "ends_with")     ;; 0xA678 len 9
+  (data (i32.const 0x0000A688) "order")         ;; 0xA688 len 5
+  (data (i32.const 0x0000A690) "split")         ;; 0xA690 len 5
+  (data (i32.const 0x0000A698) "lines")         ;; 0xA698 len 5
+  (data (i32.const 0x0000A6A0) "repeat")        ;; 0xA6A0 len 6
+  (data (i32.const 0x0000A6A8) "trim")          ;; 0xA6A8 len 4
+  (data (i32.const 0x0000A6B0) "trim_start")    ;; 0xA6B0 len 10
+  (data (i32.const 0x0000A6C0) "trim_end")      ;; 0xA6C0 len 8
+  (data (i32.const 0x0000A6C8) "quote")         ;; 0xA6C8 len 5
+  (data (i32.const 0x0000A6D0) "to_list")       ;; 0xA6D0 len 7
+  (data (i32.const 0x0000A6D8) "from_list")     ;; 0xA6D8 len 9
+  (data (i32.const 0x0000A6E8) "to_upper")      ;; 0xA6E8 len 8
+  (data (i32.const 0x0000A6F0) "to_lower")      ;; 0xA6F0 len 8
+  (data (i32.const 0x0000A6F8) "read")          ;; 0xA6F8 len 4
+  (data (i32.const 0x0000A700) "is_digit")      ;; 0xA700 len 8
+  (data (i32.const 0x0000A708) "is_alpha")      ;; 0xA708 len 8
+  (data (i32.const 0x0000A710) "is_alnum")      ;; 0xA710 len 8
+  (data (i32.const 0x0000A718) "is_space")      ;; 0xA718 len 8
+  (data (i32.const 0x0000A720) "is_upper")      ;; 0xA720 len 8
+  (data (i32.const 0x0000A728) "is_lower")      ;; 0xA728 len 8
+  ;; Batch 4 Map.* strings (0x0000A730..)
+  (data (i32.const 0x0000A730) "Map.")          ;; 0xA730 len 4
+  (data (i32.const 0x0000A738) "MTip")          ;; 0xA738 len 4
+  (data (i32.const 0x0000A740) "MLeaf")         ;; 0xA740 len 5
+  (data (i32.const 0x0000A748) "MNode")         ;; 0xA748 len 5
+  (data (i32.const 0x0000A750) "has")           ;; 0xA750 len 3
+  (data (i32.const 0x0000A758) "pop")           ;; 0xA758 len 3
+  (data (i32.const 0x0000A760) "del")           ;; 0xA760 len 3
+  (data (i32.const 0x0000A768) "union")         ;; 0xA768 len 5
+  (data (i32.const 0x0000A770) "keys")          ;; 0xA770 len 4
+  (data (i32.const 0x0000A778) "values")        ;; 0xA778 len 6
+  (data (i32.const 0x0000A780) "bit")           ;; 0xA780 len 3
+  ;; Batch 5 F32.* math strings (0x0000A788..)
+  (data (i32.const 0x0000A788) "ceil")          ;; 0xA788 len 4
+  (data (i32.const 0x0000A790) "trunc")         ;; 0xA790 len 5
+  (data (i32.const 0x0000A798) "square")        ;; 0xA798 len 6
+  (data (i32.const 0x0000A7A0) "pi")            ;; 0xA7A0 len 2
+  (data (i32.const 0x0000A7A8) "exp")           ;; 0xA7A8 len 3
+  (data (i32.const 0x0000A7B0) "log")           ;; 0xA7B0 len 3
+  (data (i32.const 0x0000A7B8) "log10")         ;; 0xA7B8 len 5
+  (data (i32.const 0x0000A7C0) "sin")           ;; 0xA7C0 len 3
+  (data (i32.const 0x0000A7C8) "cos")           ;; 0xA7C8 len 3
+  (data (i32.const 0x0000A7D0) "tan")           ;; 0xA7D0 len 3
+  (data (i32.const 0x0000A7D8) "sinh")          ;; 0xA7D8 len 4
+  (data (i32.const 0x0000A7E0) "cosh")          ;; 0xA7E0 len 4
+  (data (i32.const 0x0000A7E8) "tanh")          ;; 0xA7E8 len 4
+  (data (i32.const 0x0000A7F0) "asin")          ;; 0xA7F0 len 4
+  (data (i32.const 0x0000A7F8) "acos")          ;; 0xA7F8 len 4
+  (data (i32.const 0x0000A800) "atan")          ;; 0xA800 len 4
+  (data (i32.const 0x0000A808) "atan2")         ;; 0xA808 len 5
+  (data (i32.const 0x0000A810) "Math.")         ;; 0xA810 len 5
+  ;; Batch 6 Formatting / Escape strings (0x0000A818..)
+  (data (i32.const 0x0000A818) "Char")          ;; 0xA818 len 4
+  (data (i32.const 0x0000A820) "Array")         ;; 0xA820 len 5
+  (data (i32.const 0x0000A828) "'")             ;; 0xA828 len 1
+  (data (i32.const 0x0000A830) "\\n")           ;; 0xA830 len 2
+  (data (i32.const 0x0000A838) "\\t")           ;; 0xA838 len 2
+  (data (i32.const 0x0000A840) "\\r")           ;; 0xA840 len 2
+  (data (i32.const 0x0000A848) "\\\\")          ;; 0xA848 len 2
+  (data (i32.const 0x0000A850) "\\\"")          ;; 0xA850 len 2
+  (data (i32.const 0x0000A858) "\\'")           ;; 0xA858 len 2
+  (data (i32.const 0x0000A860) "\\u{")          ;; 0xA860 len 3
+  (data (i32.const 0x0000A868) "Sigma")         ;; 0xA868 len 5
+  (data (i32.const 0x0000A870) "Set.")          ;; 0xA870 len 4
+  (data (i32.const 0x0000A878) "some")          ;; 0xA878 len 4
+  (data (i32.const 0x0000A880) "set.fin")       ;; 0xA880 len 7
+  (data (i32.const 0x0000A888) "zero")          ;; 0xA888 len 4
+  (data (i32.const 0x0000A890) "add_comm")      ;; 0xA890 len 8
 
   ;; AST field accessors
   (func $lw_ast_tag  (param $id i32) (result i32) (i32.load          (call $ast_off (local.get $id))))
@@ -260,6 +355,51 @@
   (func $ir_set_next (param $id i32) (param $nxt i32)
     (i32.store offset=20 (call $ir_off (local.get $id)) (local.get $nxt))
   )
+
+  ;; Compact IR constructors & on-demand RT function cache (0x00C98000, 256 i32 slots)
+  (func $lw_rt_get (param $slot i32) (result i32)
+    (i32.load (i32.add (i32.const 0x00C98000) (i32.shl (local.get $slot) (i32.const 2)))))
+  (func $lw_rt_set (param $slot i32) (param $fid i32)
+    (i32.store (i32.add (i32.const 0x00C98000) (i32.shl (local.get $slot) (i32.const 2))) (local.get $fid)))
+  (func $lw_rt_finish (param $fid i32) (param $nlocals i32) (param $body i32) (result i32)
+    (local $off i32)
+    (local.set $off (call $ir_fn_off (local.get $fid)))
+    (i32.store offset=8  (local.get $off) (local.get $nlocals))
+    (i32.store offset=12 (local.get $off) (local.get $body))
+    (local.get $fid))
+  (func $ir_c (param $v i32) (result i32)
+    (call $ir_new (i32.const 1) (local.get $v) (i32.const 0) (i32.const 0) (i32.const 0)))
+  (func $ir_l (param $i i32) (result i32)
+    (call $ir_new (i32.const 2) (local.get $i) (i32.const 0) (i32.const 0) (i32.const 0)))
+  (func $ir_let (param $i i32) (param $v i32) (param $b i32) (result i32)
+    (call $ir_new (i32.const 3) (local.get $i) (local.get $v) (local.get $b) (i32.const 0)))
+  (func $ir_bin (param $op i32) (param $a i32) (param $b i32) (result i32)
+    (call $ir_new (i32.const 5) (local.get $op) (local.get $a) (local.get $b) (i32.const 0)))
+  (func $ir_un (param $op i32) (param $a i32) (result i32)
+    (call $ir_new (i32.const 6) (local.get $op) (local.get $a) (i32.const 0) (i32.const 0)))
+  (func $ir_if (param $c i32) (param $t i32) (param $e i32) (result i32)
+    (call $ir_new (i32.const 7) (local.get $c) (local.get $t) (local.get $e) (i32.const 0)))
+  (func $ir_fld (param $o i32) (param $i i32) (result i32)
+    (call $ir_new (i32.const 11) (local.get $o) (local.get $i) (i32.const 0) (i32.const 0)))
+  (func $ir_tag (param $o i32) (result i32)
+    (call $ir_new (i32.const 12) (local.get $o) (i32.const 0) (i32.const 0) (i32.const 0)))
+  (func $ir_call1 (param $fid i32) (param $a i32) (param $t i32) (result i32)
+    (call $ir_new (i32.const 8) (local.get $fid) (local.get $a) (i32.const 1) (local.get $t)))
+  (func $ir_call2 (param $fid i32) (param $a i32) (param $b i32) (param $t i32) (result i32)
+    (call $ir_set_next (local.get $a) (local.get $b))
+    (call $ir_new (i32.const 8) (local.get $fid) (local.get $a) (i32.const 2) (local.get $t)))
+  (func $ir_call3 (param $fid i32) (param $a i32) (param $b i32) (param $c i32) (param $t i32) (result i32)
+    (call $ir_set_next (local.get $a) (local.get $b))
+    (call $ir_set_next (local.get $b) (local.get $c))
+    (call $ir_new (i32.const 8) (local.get $fid) (local.get $a) (i32.const 3) (local.get $t)))
+  (func $ir_call4 (param $fid i32) (param $a i32) (param $b i32) (param $c i32) (param $d i32) (param $t i32) (result i32)
+    (call $ir_set_next (local.get $a) (local.get $b))
+    (call $ir_set_next (local.get $b) (local.get $c))
+    (call $ir_set_next (local.get $c) (local.get $d))
+    (call $ir_new (i32.const 8) (local.get $fid) (local.get $a) (i32.const 4) (local.get $t)))
+  (func $ir_pair (param $a i32) (param $b i32) (result i32)
+    (call $ir_set_next (local.get $a) (local.get $b))
+    (call $ir_new (i32.const 10) (i32.const 4) (local.get $a) (i32.const 2) (i32.const 0)))
 
   ;; String comparison helpers on interned symbols
   (func $lw_sym_eq (param $sid i32) (param $ptr i32) (param $len i32) (result i32)
@@ -1005,63 +1145,66 @@
   )
 
   (func $lw_get_rt_f32_show (result i32)
-    (local $fid i32) (local $off i32) (local $strip i32) (local $body i32) (local $pos_str i32)
+    (local $fid i32) (local $fpad i32) (local $strip i32) (local $f2u i32) (local $body i32) (local $pos_str i32)
     (if (i32.ge_s (global.get $lw_rt_f32_show) (i32.const 0)) (then (return (global.get $lw_rt_f32_show))))
     (local.set $strip (call $lw_get_rt_f32_frac))
-    ;; f(x=0): l1=abs(x), l2=f32_to_u32(floor(l1)), l3=f32_to_u32((l1 - u32_to_f32(l2)) * 10000.0 + 0.5)
+    (local.set $f2u (call $lw_get_rt_f32_to_u32))
+    ;; Helper fpad(rem=0, scale=1, lim=2): while rem < 0.1 && lim > 0, prepend '0' and rem *= 10.0
+    ;; then return u32_show(strip(f2u(rem * scale + 0.5)))
+    (local.set $fpad (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 2)))
+    (drop
+      (call $lw_rt_finish (local.get $fpad) (i32.const 3)
+        (call $ir_if
+          (call $ir_bin (i32.const 16)
+            (call $ir_bin (i32.const 14) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0)))
+            (call $ir_bin (i32.const 26) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x3DCCCCCD)))) ;; < 0.1
+          (call $ir_bin (i32.const 40)
+            (call $lw_str_lit (i32.const 0xA580) (i32.const 1)) ;; "0"
+            (call $ir_call3 (local.get $fpad)
+              (call $ir_bin (i32.const 22) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x41200000))) ;; * 10.0
+              (call $ir_l (i32.const 1))
+              (call $ir_bin (i32.const 1) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1)))
+              (i32.const 0)))
+          (call $ir_un (i32.const 9)
+            (call $ir_call1 (local.get $strip)
+              (call $ir_call1 (local.get $f2u)
+                (call $ir_bin (i32.const 20)
+                  (call $ir_bin (i32.const 22) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)))
+                  (call $ir_c (i32.const 0x3F000000)))
+                (i32.const 0))
+              (i32.const 0))))))
+    ;; f(x=0): l1=abs(x), l2=f2u(floor(l1)), l3=l1 - u2f(l2) (frac in [0,1))
+    ;; l4 = scale: l2==0 ? 1e8 (0x4CBEBC20) : (l2<10 ? 1e7 (0x4B189680) : 1e6 (0x49742400))
     (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
     (global.set $lw_rt_f32_show (local.get $fid))
     (local.set $pos_str
-      (call $ir_new (i32.const 7)
-        (call $ir_new (i32.const 6) (i32.const 2) (call $ir_new (i32.const 2) (i32.const 3) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-        (call $ir_new (i32.const 6) (i32.const 9) (call $ir_new (i32.const 2) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-        (call $ir_new (i32.const 5) (i32.const 40)
-          (call $ir_new (i32.const 6) (i32.const 9) (call $ir_new (i32.const 2) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-          (call $ir_new (i32.const 5) (i32.const 40)
+      (call $ir_if (call $ir_bin (i32.const 27) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 0x322BCC77))) ;; <= 1e-8
+        (call $ir_un (i32.const 9) (call $ir_l (i32.const 2)))
+        (call $ir_bin (i32.const 40)
+          (call $ir_un (i32.const 9) (call $ir_l (i32.const 2)))
+          (call $ir_bin (i32.const 40)
             (call $lw_str_lit (i32.const 0xA570) (i32.const 1)) ;; "."
-            (call $ir_new (i32.const 6) (i32.const 9)
-              (call $ir_new (i32.const 8) (local.get $strip) (call $ir_new (i32.const 2) (i32.const 3) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 1) (i32.const 0))
-              (i32.const 0) (i32.const 0))
-            (i32.const 0))
-          (i32.const 0))
-        (i32.const 0)))
+            (call $ir_call3 (local.get $fpad) (call $ir_l (i32.const 3)) (call $ir_l (i32.const 4)) (call $ir_c (i32.const 7)) (i32.const 0))))))
     (local.set $body
-      (call $ir_new (i32.const 3) (i32.const 1)
-        (call $ir_new (i32.const 6) (i32.const 5) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-        (call $ir_new (i32.const 7)
-          (call $ir_new (i32.const 5) (i32.const 14) (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (call $ir_new (i32.const 1) (i32.const 0x7F800000) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+      (call $ir_let (i32.const 1) (call $ir_un (i32.const 5) (call $ir_l (i32.const 0)))
+        (call $ir_if (call $ir_bin (i32.const 14) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x7F800000)))
           (call $lw_str_lit (i32.const 0xA598) (i32.const 3)) ;; "nan"
-          (call $ir_new (i32.const 7)
-            (call $ir_new (i32.const 5) (i32.const 10) (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (call $ir_new (i32.const 1) (i32.const 0x7F800000) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-            (call $ir_new (i32.const 7)
-              (call $ir_new (i32.const 5) (i32.const 9) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (call $ir_new (i32.const 1) (i32.const 31) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+          (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x7F800000)))
+            (call $ir_if (call $ir_bin (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 31)))
               (call $lw_str_lit (i32.const 0xA590) (i32.const 4)) ;; "-inf"
-              (call $lw_str_lit (i32.const 0xA588) (i32.const 3)) (i32.const 0)) ;; "inf"
-            (call $ir_new (i32.const 3) (i32.const 2)
-              (call $ir_new (i32.const 6) (i32.const 8) (call $ir_new (i32.const 6) (i32.const 6) (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-              (call $ir_new (i32.const 3) (i32.const 3)
-                (call $ir_new (i32.const 6) (i32.const 8)
-                  (call $ir_new (i32.const 5) (i32.const 20)
-                    (call $ir_new (i32.const 5) (i32.const 22)
-                      (call $ir_new (i32.const 5) (i32.const 21)
-                        (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0))
-                        (call $ir_new (i32.const 6) (i32.const 7) (call $ir_new (i32.const 2) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0)) (i32.const 0))
-                      (call $ir_new (i32.const 1) (i32.const 0x461C4000) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)) ;; 10000.0
-                    (call $ir_new (i32.const 1) (i32.const 0x3F000000) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)) ;; 0.5
-                  (i32.const 0) (i32.const 0))
-                (call $ir_new (i32.const 7)
-                  (call $ir_new (i32.const 5) (i32.const 9) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (call $ir_new (i32.const 1) (i32.const 31) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-                  (call $ir_new (i32.const 5) (i32.const 40) (call $lw_str_lit (i32.const 0xA568) (i32.const 1)) (local.get $pos_str) (i32.const 0))
-                  (local.get $pos_str) (i32.const 0))
-                (i32.const 0))
-              (i32.const 0))
-            (i32.const 0))
-          (i32.const 0))
-        (i32.const 0)))
-    (local.set $off (call $ir_fn_off (local.get $fid)))
-    (i32.store offset=8 (local.get $off) (i32.const 4))
-    (i32.store offset=12 (local.get $off) (local.get $body))
-    (local.get $fid)
+              (call $lw_str_lit (i32.const 0xA588) (i32.const 3))) ;; "inf"
+            (call $ir_let (i32.const 2) (call $ir_call1 (local.get $f2u) (call $ir_un (i32.const 6) (call $ir_l (i32.const 1))) (i32.const 0))
+              (call $ir_let (i32.const 3) (call $ir_bin (i32.const 21) (call $ir_l (i32.const 1)) (call $ir_un (i32.const 7) (call $ir_l (i32.const 2))))
+                (call $ir_let (i32.const 4)
+                  (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 2)))
+                    (call $ir_c (i32.const 0x4B189680)) ;; 1e7 when int==0
+                    (call $ir_if (call $ir_bin (i32.const 12) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 10)))
+                      (call $ir_c (i32.const 0x4B189680)) ;; 1e7 when int<10
+                      (call $ir_c (i32.const 0x49742400)))) ;; 1e6
+                  (call $ir_if (call $ir_bin (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 31)))
+                    (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA568) (i32.const 1)) (local.get $pos_str))
+                    (local.get $pos_str)))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 5) (local.get $body))
   )
 
   (func $lw_get_rt_list_any (result i32)
@@ -1177,6 +1320,1665 @@
     (local.get $fid)
   )
 
+  ;; Wave C Batch 1 on-demand RT helpers (slots 0..6 in 0x00C98000)
+  ;; Slot 0: u32_pow_go(base=0, exp=1, acc=2) -> tail-recursive O(log exp) binary exponentiation
+  (func $lw_get_rt_u32_pow (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 0)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 0) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 1))) ;; exp == 0
+        (call $ir_l (i32.const 2))
+        (call $ir_call3 (local.get $fid)
+          (call $ir_bin (i32.const 2) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 0))) ;; base*base
+          (call $ir_bin (i32.const 9) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1))) ;; exp>>1
+          (call $ir_if
+            (call $ir_bin (i32.const 5) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1))) ;; exp&1
+            (call $ir_bin (i32.const 2) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 0))) ;; acc*base
+            (call $ir_l (i32.const 2)))
+          (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 1: u32_log2_go(n=0, acc=1) -> floor(log2(n)), 0 for n<=1
+  (func $lw_get_rt_u32_log2 (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 1)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 1) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 13) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 1))) ;; n <= 1
+        (call $ir_l (i32.const 1))
+        (call $ir_call2 (local.get $fid)
+          (call $ir_bin (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 1)))
+          (call $ir_bin (i32.const 0) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+          (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 2: u32_popcount(n=0) -> SWAR popcount
+  (func $lw_get_rt_u32_popcount (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 2)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 2) (local.get $fid))
+    ;; l1 = n - ((n >> 1) & 0x55555555)
+    ;; l2 = (l1 & 0x33333333) + ((l1 >> 2) & 0x33333333)
+    ;; (((l2 + (l2 >> 4)) & 0x0F0F0F0F) * 0x01010101) >> 24
+    (local.set $body
+      (call $ir_let (i32.const 1)
+        (call $ir_bin (i32.const 1) (call $ir_l (i32.const 0))
+          (call $ir_bin (i32.const 5) (call $ir_bin (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 1))) (call $ir_c (i32.const 0x55555555))))
+        (call $ir_let (i32.const 2)
+          (call $ir_bin (i32.const 0)
+            (call $ir_bin (i32.const 5) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x33333333)))
+            (call $ir_bin (i32.const 5) (call $ir_bin (i32.const 9) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 2))) (call $ir_c (i32.const 0x33333333))))
+          (call $ir_bin (i32.const 9)
+            (call $ir_bin (i32.const 2)
+              (call $ir_bin (i32.const 5)
+                (call $ir_bin (i32.const 0) (call $ir_l (i32.const 2)) (call $ir_bin (i32.const 9) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 4))))
+                (call $ir_c (i32.const 0x0F0F0F0F)))
+              (call $ir_c (i32.const 0x01010101)))
+            (call $ir_c (i32.const 24))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 3: safe f32_to_u32(x=0) -> never traps on NaN / negative / >= 2^32
+  (func $lw_get_rt_f32_to_u32 (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 3)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 2)))
+    (call $lw_rt_set (i32.const 3) (local.get $fid))
+    ;; if (x == x) && (x > 0.0): if (x >= 4294967296.0) 0xFFFFFFFF else trunc_f32_u(x) else 0
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 16)
+          (call $ir_bin (i32.const 24) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 0))) ;; x == x (not NaN)
+          (call $ir_bin (i32.const 28) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))) ;; x > 0.0
+        (call $ir_if
+          (call $ir_bin (i32.const 29) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x4F800000))) ;; >= 2^32
+          (call $ir_c (i32.const -1))
+          (call $ir_un (i32.const 8) (call $ir_l (i32.const 0))))
+        (call $ir_c (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 1) (local.get $body))
+  )
+
+  ;; Slot 5: arr_copy(dst=0, src=1, di=2, si=3, n=4) -> copies n elems from src[si..] to dst[di..], returns dst
+  (func $lw_get_rt_arr_copy (result i32)
+    (local $fid i32) (local $body i32) (local $a0 i32) (local $a1 i32) (local $a2 i32) (local $a3 i32) (local $a4 i32)
+    (local.set $fid (call $lw_rt_get (i32.const 5)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 5) (i32.const 4)))
+    (call $lw_rt_set (i32.const 5) (local.get $fid))
+    (local.set $a0
+      (call $ir_new (i32.const 18) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 2))
+        (call $ir_new (i32.const 17) (call $ir_l (i32.const 1)) (call $ir_l (i32.const 3)) (i32.const 0) (i32.const 0)) (i32.const 0)))
+    (local.set $a1 (call $ir_l (i32.const 1)))
+    (local.set $a2 (call $ir_bin (i32.const 0) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1))))
+    (local.set $a3 (call $ir_bin (i32.const 0) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 1))))
+    (local.set $a4 (call $ir_bin (i32.const 1) (call $ir_l (i32.const 4)) (call $ir_c (i32.const 1))))
+    (call $ir_set_next (local.get $a0) (local.get $a1))
+    (call $ir_set_next (local.get $a1) (local.get $a2))
+    (call $ir_set_next (local.get $a2) (local.get $a3))
+    (call $ir_set_next (local.get $a3) (local.get $a4))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 4))) ;; n == 0
+        (call $ir_l (i32.const 0))
+        (call $ir_new (i32.const 8) (local.get $fid) (local.get $a0) (i32.const 5) (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 5) (local.get $body))
+  )
+
+  ;; Slot 4: arr_concat(a=0, b=1) -> new flat array [a..., b...] (used for ANode{xs, ys})
+  (func $lw_get_rt_arr_join (result i32)
+    (local $fid i32) (local $cpy i32) (local $body i32) (local $a0 i32) (local $a1 i32) (local $a2 i32) (local $a3 i32) (local $a4 i32) (local $call1 i32)
+    (local.set $fid (call $lw_rt_get (i32.const 4)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $cpy (call $lw_get_rt_arr_copy))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 4) (local.get $fid))
+    ;; l2 = arr_len(a), l3 = arr_len(b), l4 = arr_alloc(l2+l3, 0)
+    ;; l5 = arr_copy(l4, a, 0, 0, l2); arr_copy(l5, b, l2, 0, l3)
+    (local.set $a0 (call $ir_l (i32.const 4)))
+    (local.set $a1 (call $ir_l (i32.const 0)))
+    (local.set $a2 (call $ir_c (i32.const 0)))
+    (local.set $a3 (call $ir_c (i32.const 0)))
+    (local.set $a4 (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $a0) (local.get $a1))
+    (call $ir_set_next (local.get $a1) (local.get $a2))
+    (call $ir_set_next (local.get $a2) (local.get $a3))
+    (call $ir_set_next (local.get $a3) (local.get $a4))
+    (local.set $call1 (call $ir_new (i32.const 8) (local.get $cpy) (local.get $a0) (i32.const 5) (i32.const 0)))
+    (local.set $a0 (call $ir_l (i32.const 5)))
+    (local.set $a1 (call $ir_l (i32.const 1)))
+    (local.set $a2 (call $ir_l (i32.const 2)))
+    (local.set $a3 (call $ir_c (i32.const 0)))
+    (local.set $a4 (call $ir_l (i32.const 3)))
+    (call $ir_set_next (local.get $a0) (local.get $a1))
+    (call $ir_set_next (local.get $a1) (local.get $a2))
+    (call $ir_set_next (local.get $a2) (local.get $a3))
+    (call $ir_set_next (local.get $a3) (local.get $a4))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_un (i32.const 13) (call $ir_l (i32.const 0)))
+        (call $ir_let (i32.const 3) (call $ir_un (i32.const 13) (call $ir_l (i32.const 1)))
+          (call $ir_let (i32.const 4)
+            (call $ir_new (i32.const 16) (call $ir_bin (i32.const 0) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 3))) (call $ir_c (i32.const 0)) (i32.const 0) (i32.const 0))
+            (call $ir_let (i32.const 5) (local.get $call1)
+              (call $ir_new (i32.const 8) (local.get $cpy) (local.get $a0) (i32.const 5) (i32.const 1)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 6) (local.get $body))
+  )
+
+  ;; Slot 6: str_strip_nl(s=0) -> strips single trailing '\n' (10) if present
+  (func $lw_get_rt_str_strip_nl (result i32)
+    (local $fid i32) (local $body i32) (local $scon i32)
+    (local.set $fid (call $lw_rt_get (i32.const 6)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 6) (local.get $fid))
+    ;; l1 = UNCONS(s); if TAG(l1)==11: l2=UNCONS(FIELD(l1,1)); if TAG(l2)==10 && FIELD(l1,0)==10 -> SNil else SCon(FIELD(l1,0), strip(FIELD(l1,1))) else SNil
+    (local.set $scon (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)))
+    (call $ir_set_next (local.get $scon) (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 0)))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 11)))
+          (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 0) (i32.const 0) (i32.const 0))
+            (call $ir_if
+              (call $ir_bin (i32.const 16)
+                (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 10)))
+                (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 10))))
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+              (call $ir_new (i32.const 10) (i32.const 11) (local.get $scon) (i32.const 2) (i32.const 0))))
+          (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Batch 2: List.* & String.cmp RT helpers (slots 7..18)
+  ;; Slot 7: list_concat(xss=0) -> flatten List<List<A>>
+  (func $lw_get_rt_list_concat (result i32)
+    (local $fid i32) (local $cat i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 7)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $cat (call $lw_get_rt_list_cat))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 7) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_call2 (local.get $cat)
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0))
+          (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)) (i32.const 0))
+          (i32.const 1))
+        (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 1) (local.get $body))
+  )
+
+  ;; Slot 9: list_last_go(xs=0, cur=1) -> Some(last)
+  (func $lw_get_rt_list_last_go (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 9)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 9) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_call2 (local.get $fid)
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0))
+          (i32.const 1))
+        (call $ir_new (i32.const 10) (i32.const 6) (call $ir_l (i32.const 1)) (i32.const 1) (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 8: list_last(xs=0) -> Maybe<A>
+  (func $lw_get_rt_list_last (result i32)
+    (local $fid i32) (local $go i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 8)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $go (call $lw_get_rt_list_last_go))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 8) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_call2 (local.get $go)
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0))
+          (i32.const 1))
+        (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 1) (local.get $body))
+  )
+
+  ;; Slot 10: list_take(xs=0, n=1)
+  (func $lw_get_rt_list_take (result i32)
+    (local $fid i32) (local $con i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 10)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 10) (local.get $fid))
+    (local.set $con (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+    (call $ir_set_next (local.get $con)
+      (call $ir_call2 (local.get $fid)
+        (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))
+        (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+        (i32.const 0)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 16)
+          (call $ir_bin (i32.const 14) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)))
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3))))
+        (call $ir_new (i32.const 10) (i32.const 3) (local.get $con) (i32.const 2) (i32.const 0))
+        (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 11: list_drop(xs=0, n=1) -> tail-recursive
+  (func $lw_get_rt_list_drop (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 11)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 11) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 16)
+          (call $ir_bin (i32.const 14) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)))
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3))))
+        (call $ir_call2 (local.get $fid)
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))
+          (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+          (i32.const 1))
+        (call $ir_l (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 12: list_range_go(n=0, acc=1) -> tail-recursive
+  (func $lw_get_rt_list_range (result i32)
+    (local $fid i32) (local $con i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 12)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 12) (local.get $fid))
+    (local.set $con (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $con) (call $ir_l (i32.const 1)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 0)))
+        (call $ir_l (i32.const 1))
+        (call $ir_let (i32.const 2) (call $ir_bin (i32.const 1) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 1)))
+          (call $ir_call2 (local.get $fid)
+            (call $ir_l (i32.const 2))
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $con) (i32.const 2) (i32.const 0))
+            (i32.const 1)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 13: list_rep_go(n=0, x=1, acc=2) -> tail-recursive
+  (func $lw_get_rt_list_rep (result i32)
+    (local $fid i32) (local $con i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 13)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 13) (local.get $fid))
+    (local.set $con (call $ir_l (i32.const 1)))
+    (call $ir_set_next (local.get $con) (call $ir_l (i32.const 2)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 0)))
+        (call $ir_l (i32.const 2))
+        (call $ir_call3 (local.get $fid)
+          (call $ir_bin (i32.const 1) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 1)))
+          (call $ir_l (i32.const 1))
+          (call $ir_new (i32.const 10) (i32.const 3) (local.get $con) (i32.const 2) (i32.const 0))
+          (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 14: list_contains(eq=0, xs=1, x=2) -> short-circuit tail-recursive
+  (func $lw_get_rt_list_contains (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 14)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 14) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 3)))
+        (call $ir_if
+          (call $ir_new (i32.const 9)
+            (call $ir_new (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (i32.const 1) (i32.const 0))
+            (call $ir_l (i32.const 2)) (i32.const 1) (i32.const 0))
+          (call $ir_c (i32.const 1))
+          (call $ir_call3 (local.get $fid)
+            (call $ir_l (i32.const 0))
+            (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1))
+            (call $ir_l (i32.const 2))
+            (i32.const 1)))
+        (call $ir_c (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 15: list_for_each(f=0, xs=1) -> tail-recursive
+  (func $lw_get_rt_list_for_each (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 15)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 15) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 3)))
+        (call $ir_new (i32.const 4)
+          (call $ir_new (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (i32.const 1) (i32.const 0))
+          (call $ir_call2 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 1))
+          (i32.const 0) (i32.const 0))
+        (call $ir_c (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 16: list_merge(le=0, xs=1, ys=2) -> stable merge
+  (func $lw_get_rt_list_merge (result i32)
+    (local $fid i32) (local $c1 i32) (local $c2 i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 16)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 16) (local.get $fid))
+    (local.set $c1 (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)))
+    (call $ir_set_next (local.get $c1)
+      (call $ir_call3 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (call $ir_l (i32.const 2)) (i32.const 0)))
+    (local.set $c2 (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)))
+    (call $ir_set_next (local.get $c2)
+      (call $ir_call3 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1)) (i32.const 0)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 11) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 3)))
+        (call $ir_l (i32.const 2))
+        (call $ir_if
+          (call $ir_bin (i32.const 11) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 3)))
+          (call $ir_l (i32.const 1))
+          (call $ir_if
+            (call $ir_new (i32.const 9)
+              (call $ir_new (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (i32.const 1) (i32.const 0))
+              (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)) (i32.const 1) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $c1) (i32.const 2) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $c2) (i32.const 2) (i32.const 0))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 17: list_sort(le=0, xs=1) -> stable O(n log n) merge sort
+  (func $lw_get_rt_list_sort (result i32)
+    (local $fid i32) (local $flen i32) (local $ftake i32) (local $fdrop i32) (local $fmerge i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 17)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $flen (call $lw_get_rt_list_len))
+    (local.set $ftake (call $lw_get_rt_list_take))
+    (local.set $fdrop (call $lw_get_rt_list_drop))
+    (local.set $fmerge (call $lw_get_rt_list_merge))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 17) (local.get $fid))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_call1 (local.get $flen) (call $ir_l (i32.const 1)) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 13) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1)))
+          (call $ir_l (i32.const 1))
+          (call $ir_let (i32.const 3) (call $ir_bin (i32.const 9) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1)))
+            (call $ir_call3 (local.get $fmerge)
+              (call $ir_l (i32.const 0))
+              (call $ir_call2 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_call2 (local.get $ftake) (call $ir_l (i32.const 1)) (call $ir_l (i32.const 3)) (i32.const 0)) (i32.const 0))
+              (call $ir_call2 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_call2 (local.get $fdrop) (call $ir_l (i32.const 1)) (call $ir_l (i32.const 3)) (i32.const 0)) (i32.const 0))
+              (i32.const 1))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 18: str_cmp(a=0, b=1) -> 0 (LT), 1 (EQ), 2 (GT), tail-recursive
+  (func $lw_get_rt_str_cmp (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 18)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 18) (local.get $fid))
+    ;; l2 = UNCONS(a), l3 = UNCONS(b)
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_let (i32.const 3) (call $ir_new (i32.const 21) (call $ir_l (i32.const 1)) (i32.const 0) (i32.const 0) (i32.const 0))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 10))) ;; a empty
+            (call $ir_if
+              (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 3))) (call $ir_c (i32.const 10)))
+              (call $ir_c (i32.const 1)) ;; EQ
+              (call $ir_c (i32.const 0))) ;; LT
+            (call $ir_if
+              (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 3))) (call $ir_c (i32.const 10))) ;; b empty
+              (call $ir_c (i32.const 2)) ;; GT
+              (call $ir_if
+                (call $ir_bin (i32.const 12) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 3)) (i32.const 0)))
+                (call $ir_c (i32.const 0)) ;; LT
+                (call $ir_if
+                  (call $ir_bin (i32.const 14) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 3)) (i32.const 0)))
+                  (call $ir_c (i32.const 2)) ;; GT
+                  (call $ir_call2 (local.get $fid)
+                    (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+                    (call $ir_fld (call $ir_l (i32.const 3)) (i32.const 1))
+                    (i32.const 1)))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Batch 3: String.* & U32/Nat.read RT helpers (slots 19..36)
+  ;; Slot 19: str_starts_with(s=0, p=1) -> Bool (tail-recursive)
+  (func $lw_get_rt_str_starts_with (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 19)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 19) (local.get $fid))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 1)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 10))) ;; p empty -> True
+          (call $ir_c (i32.const 1))
+          (call $ir_let (i32.const 3) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+            (call $ir_if
+              (call $ir_bin (i32.const 16)
+                (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 3))) (call $ir_c (i32.const 11)))
+                (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 3)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0))))
+              (call $ir_call2 (local.get $fid)
+                (call $ir_fld (call $ir_l (i32.const 3)) (i32.const 1))
+                (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+                (i32.const 1))
+              (call $ir_c (i32.const 0)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 20: str_contains(s=0, p=1) -> Bool (tail-recursive)
+  (func $lw_get_rt_str_contains (result i32)
+    (local $fid i32) (local $sw i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 20)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $sw (call $lw_get_rt_str_starts_with))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 20) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_call2 (local.get $sw) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0))
+        (call $ir_c (i32.const 1))
+        (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 11)))
+            (call $ir_call2 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1)) (call $ir_l (i32.const 1)) (i32.const 1))
+            (call $ir_c (i32.const 0))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 21: str_rev_go(s=0, acc=1) -> String (tail-recursive)
+  (func $lw_get_rt_str_rev (result i32)
+    (local $fid i32) (local $sc i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 21)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 21) (local.get $fid))
+    (local.set $sc (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)))
+    (call $ir_set_next (local.get $sc) (call $ir_l (i32.const 1)))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 11)))
+          (call $ir_call2 (local.get $fid)
+            (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+            (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0))
+            (i32.const 1))
+          (call $ir_l (i32.const 1)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 22: str_ends_with(s=0, p=1) -> starts_with(rev(s), rev(p))
+  (func $lw_get_rt_str_ends_with (result i32)
+    (local $fid i32) (local $sw i32) (local $rev i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 22)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $sw (call $lw_get_rt_str_starts_with))
+    (local.set $rev (call $lw_get_rt_str_rev))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 22) (local.get $fid))
+    (local.set $body
+      (call $ir_call2 (local.get $sw)
+        (call $ir_call2 (local.get $rev) (call $ir_l (i32.const 0)) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+        (call $ir_call2 (local.get $rev) (call $ir_l (i32.const 1)) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+        (i32.const 1)))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 23: str_take(s=0, n=1) -> String
+  (func $lw_get_rt_str_take (result i32)
+    (local $fid i32) (local $sc i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 23)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 23) (local.get $fid))
+    (local.set $sc (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)))
+    (call $ir_set_next (local.get $sc)
+      (call $ir_call2 (local.get $fid)
+        (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+        (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+        (i32.const 0)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+        (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 11)))
+            (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 24: str_drop(s=0, n=1) -> String (tail-recursive)
+  (func $lw_get_rt_str_drop (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 24)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 24) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+        (call $ir_l (i32.const 0))
+        (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 11)))
+            (call $ir_call2 (local.get $fid)
+              (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+              (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+              (i32.const 1))
+            (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 25: str_get(s=0, n=1) -> Maybe<Char> (tail-recursive)
+  (func $lw_get_rt_str_get (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 25)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 25) (local.get $fid))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 11)))
+          (call $ir_if
+            (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+            (call $ir_new (i32.const 10) (i32.const 6) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)) (i32.const 1) (i32.const 0))
+            (call $ir_call2 (local.get $fid)
+              (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+              (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+              (i32.const 1)))
+          (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 26: str_to_list(s=0) -> List<Char>
+  (func $lw_get_rt_str_to_list (result i32)
+    (local $fid i32) (local $con i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 26)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 26) (local.get $fid))
+    (local.set $con (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)))
+    (call $ir_set_next (local.get $con) (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 0)))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 11)))
+          (call $ir_new (i32.const 10) (i32.const 3) (local.get $con) (i32.const 2) (i32.const 0))
+          (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 27: str_from_list(xs=0) -> String
+  (func $lw_get_rt_str_from_list (result i32)
+    (local $fid i32) (local $sc i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 27)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 27) (local.get $fid))
+    (local.set $sc (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+    (call $ir_set_next (local.get $sc) (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)) (i32.const 0)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0))
+        (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 1) (local.get $body))
+  )
+
+  ;; Slot 28: str_concat(xs=0) -> String
+  (func $lw_get_rt_str_concat (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 28)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 28) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_bin (i32.const 40)
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0))
+          (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)) (i32.const 0)))
+        (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 1) (local.get $body))
+  )
+
+  ;; Slot 29: str_split(s=0, sep=1) -> List<String> (via str_split_go(s=0, sep=1, cur_rev=2, acc_rev=3))
+  (func $lw_get_rt_str_split (result i32)
+    (local $fid i32) (local $rev i32) (local $lrev i32) (local $sc i32) (local $c1 i32) (local $c2 i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 29)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $rev (call $lw_get_rt_str_rev))
+    (local.set $lrev (call $lw_get_rt_list_rev))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 4) (i32.const 4)))
+    (call $lw_rt_set (i32.const 29) (local.get $fid))
+    ;; l4 = UNCONS(s)
+    ;; if SNil: lrev(Con(rev(cur_rev, SNil), acc_rev), Nil)
+    ;; if ch == sep: go(tail, sep, SNil, Con(rev(cur_rev, SNil), acc_rev))
+    ;; else: go(tail, sep, SCon(ch, cur_rev), acc_rev)
+    (local.set $c1 (call $ir_call2 (local.get $rev) (call $ir_l (i32.const 2)) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))
+    (call $ir_set_next (local.get $c1) (call $ir_l (i32.const 3)))
+    (local.set $c2 (call $ir_call2 (local.get $rev) (call $ir_l (i32.const 2)) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))
+    (call $ir_set_next (local.get $c2) (call $ir_l (i32.const 3)))
+    (local.set $sc (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 0)))
+    (call $ir_set_next (local.get $sc) (call $ir_l (i32.const 2)))
+    (local.set $body
+      (call $ir_let (i32.const 4) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 4))) (call $ir_c (i32.const 10)))
+          (call $ir_call2 (local.get $lrev)
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $c1) (i32.const 2) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0))
+            (i32.const 1))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 0)) (call $ir_l (i32.const 1)))
+            (call $ir_call4 (local.get $fid)
+              (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1))
+              (call $ir_l (i32.const 1))
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+              (call $ir_new (i32.const 10) (i32.const 3) (local.get $c2) (i32.const 2) (i32.const 0))
+              (i32.const 1))
+            (call $ir_call4 (local.get $fid)
+              (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1))
+              (call $ir_l (i32.const 1))
+              (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0))
+              (call $ir_l (i32.const 3))
+              (i32.const 1))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 5) (local.get $body))
+  )
+
+  ;; Slot 30: str_repeat_go(s=0, n=1, acc=2) -> String (tail-recursive)
+  (func $lw_get_rt_str_repeat (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 30)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 30) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+        (call $ir_l (i32.const 2))
+        (call $ir_call3 (local.get $fid)
+          (call $ir_l (i32.const 0))
+          (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+          (call $ir_bin (i32.const 40) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 0)))
+          (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 31: str_case(s=0, to_lower=1) -> String (to_upper if 0, to_lower if 1)
+  (func $lw_get_rt_str_case (result i32)
+    (local $fid i32) (local $sc i32) (local $ch i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 31)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 31) (local.get $fid))
+    ;; l2 = UNCONS(s), l3 = ch
+    (local.set $ch
+      (call $ir_if (call $ir_l (i32.const 1))
+        ;; to_lower: 'A'..='Z' -> +32
+        (call $ir_if
+          (call $ir_bin (i32.const 16)
+            (call $ir_bin (i32.const 15) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 65)))
+            (call $ir_bin (i32.const 13) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 90))))
+          (call $ir_bin (i32.const 0) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 32)))
+          (call $ir_l (i32.const 3)))
+        ;; to_upper: 'a'..='z' -> -32
+        (call $ir_if
+          (call $ir_bin (i32.const 16)
+            (call $ir_bin (i32.const 15) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 97)))
+            (call $ir_bin (i32.const 13) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 122))))
+          (call $ir_bin (i32.const 1) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 32)))
+          (call $ir_l (i32.const 3)))))
+    (local.set $sc (local.get $ch))
+    (call $ir_set_next (local.get $sc)
+      (call $ir_call2 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1)) (call $ir_l (i32.const 1)) (i32.const 0)))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 11)))
+          (call $ir_let (i32.const 3) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0)))
+          (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 33: str_trim_start(s=0) -> String (tail-recursive)
+  (func $lw_get_rt_str_trim_start (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 33)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 33) (local.get $fid))
+    ;; l1 = UNCONS(s), l2 = ch; is_space = (ch==32 || (ch>=9 && ch<=13))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 11)))
+          (call $ir_let (i32.const 2) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0))
+            (call $ir_if
+              (call $ir_bin (i32.const 17)
+                (call $ir_bin (i32.const 10) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 32)))
+                (call $ir_bin (i32.const 16)
+                  (call $ir_bin (i32.const 15) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 9)))
+                  (call $ir_bin (i32.const 13) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 13)))))
+              (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 1))
+              (call $ir_l (i32.const 1))))
+          (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 35: u32_read_go(s=0, acc=1) -> Maybe<U32> (tail-recursive, with u32 overflow check)
+  (func $lw_get_rt_u32_read_go (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 35)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 35) (local.get $fid))
+    ;; l2 = UNCONS(s); if SNil -> Some(acc); else l3 = ch - 48; if l3 > 9 || acc > 429496729 || (acc == 429496729 && l3 > 5) -> None else go(tail, acc*10 + l3)
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 2))) (call $ir_c (i32.const 10)))
+          (call $ir_new (i32.const 10) (i32.const 6) (call $ir_l (i32.const 1)) (i32.const 1) (i32.const 0))
+          (call $ir_let (i32.const 3) (call $ir_bin (i32.const 1) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)) (call $ir_c (i32.const 48)))
+            (call $ir_if
+              (call $ir_bin (i32.const 17)
+                (call $ir_bin (i32.const 14) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 9)))
+                (call $ir_bin (i32.const 17)
+                  (call $ir_bin (i32.const 14) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 429496729)))
+                  (call $ir_bin (i32.const 16)
+                    (call $ir_bin (i32.const 10) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 429496729)))
+                    (call $ir_bin (i32.const 14) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 5))))))
+              (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0))
+              (call $ir_call2 (local.get $fid)
+                (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1))
+                (call $ir_bin (i32.const 0) (call $ir_bin (i32.const 2) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 10))) (call $ir_l (i32.const 3)))
+                (i32.const 1)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 36: u32_read(s=0) -> Maybe<U32> (empty string -> None)
+  (func $lw_get_rt_u32_read (result i32)
+    (local $fid i32) (local $go i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 36)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $go (call $lw_get_rt_u32_read_go))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 36) (local.get $fid))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if
+          (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 10)))
+          (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0))
+          (call $ir_call2 (local.get $go) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)) (i32.const 1)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Batch 4: Map.* RT helpers (slots 40..49) using sorted MTip(18) / MLeaf(19, k, v) / MNode(20, k, v, rest)
+  ;; Slot 40: map_set(m=0, k=1, v=2) -> Map
+  (func $lw_get_rt_map_set (result i32)
+    (local $fid i32) (local $cmp i32) (local $f0 i32) (local $f1 i32) (local $f2 i32) (local $f3 i32) (local $f4 i32) (local $f5 i32) (local $f6 i32) (local $f7 i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 40)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $cmp (call $lw_get_rt_str_cmp))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 40) (local.get $fid))
+    ;; MLeaf(k, v)
+    (local.set $f0 (call $ir_l (i32.const 1))) (call $ir_set_next (local.get $f0) (call $ir_l (i32.const 2)))
+    ;; MLeaf(k, v) for MLeaf EQ case
+    (local.set $f1 (call $ir_l (i32.const 1))) (call $ir_set_next (local.get $f1) (call $ir_l (i32.const 2)))
+    ;; MNode(k, v, m) for MLeaf LT case
+    (local.set $f2 (call $ir_l (i32.const 1))) (call $ir_set_next (local.get $f2) (call $ir_l (i32.const 2))) (call $ir_set_next (call $ir_l (i32.const 2)) (i32.const 0))
+    ;; Build MNode(k, v, m) cleanly with distinct nodes
+    (local.set $f2 (call $ir_l (i32.const 1)))
+    (local.set $f3 (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $f2) (local.get $f3))
+    (call $ir_set_next (local.get $f3) (call $ir_l (i32.const 0)))
+    ;; MNode(mk, mv, MLeaf(k, v)) for MLeaf GT case
+    (local.set $f4 (call $ir_l (i32.const 1))) (call $ir_set_next (local.get $f4) (call $ir_l (i32.const 2)))
+    (local.set $f3 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+    (local.set $f5 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)))
+    (call $ir_set_next (local.get $f3) (local.get $f5))
+    (call $ir_set_next (local.get $f5) (call $ir_new (i32.const 10) (i32.const 19) (local.get $f4) (i32.const 2) (i32.const 0)))
+    ;; MNode(k, v, rest) for MNode EQ case
+    (local.set $f4 (call $ir_l (i32.const 1)))
+    (local.set $f5 (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $f4) (local.get $f5))
+    (call $ir_set_next (local.get $f5) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2)))
+    ;; MNode(k, v, m) for MNode LT case
+    (local.set $f5 (call $ir_l (i32.const 1)))
+    (local.set $f6 (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $f5) (local.get $f6))
+    (call $ir_set_next (local.get $f6) (call $ir_l (i32.const 0)))
+    ;; MNode(mk, mv, map_set(rest, k, v)) for MNode GT case
+    (local.set $f6 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+    (local.set $f7 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)))
+    (call $ir_set_next (local.get $f6) (local.get $f7))
+    (call $ir_set_next (local.get $f7)
+      (call $ir_call3 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2)) (call $ir_l (i32.const 1)) (call $ir_l (i32.const 2)) (i32.const 0)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 18))) ;; MTip
+        (call $ir_new (i32.const 10) (i32.const 19) (local.get $f0) (i32.const 2) (i32.const 0))
+        (call $ir_let (i32.const 3) (call $ir_call2 (local.get $cmp) (call $ir_l (i32.const 1)) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (i32.const 0))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 19))) ;; MLeaf
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 1)))
+              (call $ir_new (i32.const 10) (i32.const 19) (local.get $f1) (i32.const 2) (i32.const 0))
+              (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 3)))
+                (call $ir_new (i32.const 10) (i32.const 20) (local.get $f2) (i32.const 3) (i32.const 0))
+                (call $ir_new (i32.const 10) (i32.const 20) (local.get $f3) (i32.const 3) (i32.const 0))))
+            ;; MNode
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 1)))
+              (call $ir_new (i32.const 10) (i32.const 20) (local.get $f4) (i32.const 3) (i32.const 0))
+              (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 3)))
+                (call $ir_new (i32.const 10) (i32.const 20) (local.get $f5) (i32.const 3) (i32.const 0))
+                (call $ir_new (i32.const 10) (i32.const 20) (local.get $f6) (i32.const 3) (i32.const 0))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 41: map_lookup(m=0, k=1) -> Maybe<V> (tail-recursive)
+  (func $lw_get_rt_map_lookup (result i32)
+    (local $fid i32) (local $cmp i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 41)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $cmp (call $lw_get_rt_str_cmp))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 41) (local.get $fid))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 18))) ;; MTip
+        (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)) ;; None
+        (call $ir_let (i32.const 2) (call $ir_call2 (local.get $cmp) (call $ir_l (i32.const 1)) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (i32.const 0))
+          (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1))) ;; EQ
+            (call $ir_new (i32.const 10) (i32.const 6) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)) (i32.const 1) (i32.const 0)) ;; Some(v)
+            (call $ir_if
+              (call $ir_bin (i32.const 16)
+                (call $ir_bin (i32.const 10) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 2))) ;; GT
+                (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 20)))) ;; MNode
+              (call $ir_call2 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2)) (call $ir_l (i32.const 1)) (i32.const 1))
+              (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 42: map_del(m=0, k=1) -> Map
+  (func $lw_get_rt_map_del (result i32)
+    (local $fid i32) (local $cmp i32) (local $f0 i32) (local $f1 i32) (local $f2 i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 42)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $cmp (call $lw_get_rt_str_cmp))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 42) (local.get $fid))
+    (local.set $f0 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+    (call $ir_set_next (local.get $f0) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)))
+    (local.set $f1 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+    (local.set $f2 (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)))
+    (call $ir_set_next (local.get $f1) (local.get $f2))
+    (call $ir_set_next (local.get $f2) (call $ir_l (i32.const 3)))
+    (local.set $body
+      (call $ir_if
+        (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 18))) ;; MTip
+        (call $ir_l (i32.const 0))
+        (call $ir_let (i32.const 2) (call $ir_call2 (local.get $cmp) (call $ir_l (i32.const 1)) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (i32.const 0))
+          (call $ir_if
+            (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 19))) ;; MLeaf
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1)))
+              (call $ir_new (i32.const 10) (i32.const 18) (i32.const 0) (i32.const 0) (i32.const 0))
+              (call $ir_l (i32.const 0)))
+            ;; MNode
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 1)))
+              (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2))
+              (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 2)))
+                (call $ir_l (i32.const 0))
+                (call $ir_let (i32.const 3) (call $ir_call2 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2)) (call $ir_l (i32.const 1)) (i32.const 0))
+                  (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 3))) (call $ir_c (i32.const 18)))
+                    (call $ir_new (i32.const 10) (i32.const 19) (local.get $f0) (i32.const 2) (i32.const 0))
+                    (call $ir_new (i32.const 10) (i32.const 20) (local.get $f1) (i32.const 3) (i32.const 0))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 43: map_size_go(m=0, acc=1) -> Nat (tail-recursive)
+  (func $lw_get_rt_map_size (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 43)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 43) (local.get $fid))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 18)))
+        (call $ir_l (i32.const 1))
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 19)))
+          (call $ir_bin (i32.const 0) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+          (call $ir_call2 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2))
+            (call $ir_bin (i32.const 0) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1))) (i32.const 1)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 44: map_union(m=0, n=1) -> Map (tail-recursive, n overrides m)
+  (func $lw_get_rt_map_union (result i32)
+    (local $fid i32) (local $mset i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 44)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $mset (call $lw_get_rt_map_set))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 44) (local.get $fid))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 18)))
+        (call $ir_l (i32.const 0))
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 19)))
+          (call $ir_call3 (local.get $mset) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 1))
+          (call $ir_call2 (local.get $fid)
+            (call $ir_call3 (local.get $mset) (call $ir_l (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 0))
+            (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 2))
+            (i32.const 1)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 45: map_to_list(m=0, mode=1) -> mode 0: List<Pair<k,v>>, 1: List<k>, 2: List<v>
+  (func $lw_get_rt_map_to_list (result i32)
+    (local $fid i32) (local $e1 i32) (local $e2 i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 45)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 45) (local.get $fid))
+    ;; l2 = mode==0 ? Pair(k,v) : (mode==1 ? k : v)
+    (local.set $e1 (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $e1) (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)))
+    (local.set $e2 (call $ir_l (i32.const 2)))
+    (call $ir_set_next (local.get $e2) (call $ir_call2 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 2)) (call $ir_l (i32.const 1)) (i32.const 0)))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 18)))
+        (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_let (i32.const 2)
+          (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+            (call $ir_pair (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1)))
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+              (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0))
+              (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))))
+          (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 19)))
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $e1) (i32.const 2) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $e2) (i32.const 2) (i32.const 0))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 48: map_from_list(kvs=0, acc=1) -> Map (tail-recursive)
+  (func $lw_get_rt_map_from_list (result i32)
+    (local $fid i32) (local $mset i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 48)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $mset (call $lw_get_rt_map_set))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 48) (local.get $fid))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_let (i32.const 2) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0))
+          (call $ir_call2 (local.get $fid)
+            (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))
+            (call $ir_call3 (local.get $mset) (call $ir_l (i32.const 1)) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 0)) (call $ir_fld (call $ir_l (i32.const 2)) (i32.const 1)) (i32.const 0))
+            (i32.const 1)))
+        (call $ir_l (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 49: map_bit(key=0, pos=1) -> Pair{key, Bool}
+  (func $lw_get_rt_map_bit (result i32)
+    (local $fid i32) (local $sget i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 49)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $sget (call $lw_get_rt_str_get))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 49) (local.get $fid))
+    ;; l2 = pos / 33, l3 = pos % 33, l4 = str_get(key, l2)
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_bin (i32.const 3) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 33)))
+        (call $ir_let (i32.const 3) (call $ir_bin (i32.const 4) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 33)))
+          (call $ir_let (i32.const 4) (call $ir_call2 (local.get $sget) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 2)) (i32.const 0))
+            (call $ir_pair (call $ir_l (i32.const 0))
+              (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 4))) (call $ir_c (i32.const 5)))
+                (call $ir_c (i32.const 0)) ;; out of bounds -> False
+                (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 3)))
+                  (call $ir_c (i32.const 1)) ;; off == 0 -> True
+                  (call $ir_bin (i32.const 5)
+                    (call $ir_bin (i32.const 9)
+                      (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 0))
+                      (call $ir_bin (i32.const 1) (call $ir_c (i32.const 32)) (call $ir_l (i32.const 3))))
+                    (call $ir_c (i32.const 1))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 5) (local.get $body))
+  )
+
+  ;; Batch 5: F32.* math RT helpers (slots 50..59)
+  ;; Slot 50: f32_round(x=0) -> floor(x + 0.5) preserving -0.0 and large/special values
+  (func $lw_get_rt_f32_round (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 50)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 50) (local.get $fid))
+    ;; l1 = abs(x); if !(l1 < 8388608.0) || l1 == 0.0 -> x
+    ;; else l2 = floor(x); l3 = (x - l2 >= 0.5) ? (l2 + 1.0) : l2; if x < 0.0 && l3 == 0.0 -> -0.0 else l3
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_un (i32.const 5) (call $ir_l (i32.const 0)))
+        (call $ir_if
+          (call $ir_bin (i32.const 17)
+            (call $ir_un (i32.const 2) (call $ir_bin (i32.const 26) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x4B000000))))
+            (call $ir_bin (i32.const 24) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0))))
+          (call $ir_l (i32.const 0))
+          (call $ir_let (i32.const 2) (call $ir_un (i32.const 6) (call $ir_l (i32.const 0)))
+            (call $ir_let (i32.const 3)
+              (call $ir_if
+                (call $ir_bin (i32.const 29) (call $ir_bin (i32.const 21) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 2))) (call $ir_c (i32.const 0x3F000000)))
+                (call $ir_bin (i32.const 20) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x3F800000)))
+                (call $ir_l (i32.const 2)))
+              (call $ir_if
+                (call $ir_bin (i32.const 16)
+                  (call $ir_bin (i32.const 26) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+                  (call $ir_bin (i32.const 24) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 0))))
+                (call $ir_c (i32.const 0x80000000))
+                (call $ir_l (i32.const 3))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 51: f32_hypot(x=0, y=1) -> scaled overflow/underflow-safe hypot
+  (func $lw_get_rt_f32_hypot (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 51)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 51) (local.get $fid))
+    ;; l2=abs(x), l3=abs(y); if l2==inf || l3==inf -> inf; l4=max(l2,l3), l5=min(l2,l3)
+    ;; if l4 == 0.0 -> 0.0; else l6 = l5/l4; l4 * sqrt(1.0 + l6*l6)
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_un (i32.const 5) (call $ir_l (i32.const 0)))
+        (call $ir_let (i32.const 3) (call $ir_un (i32.const 5) (call $ir_l (i32.const 1)))
+          (call $ir_if
+            (call $ir_bin (i32.const 17)
+              (call $ir_bin (i32.const 10) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x7F800000)))
+              (call $ir_bin (i32.const 10) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 0x7F800000))))
+            (call $ir_c (i32.const 0x7F800000))
+            (call $ir_let (i32.const 4)
+              (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 3))) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 3)))
+              (call $ir_let (i32.const 5)
+                (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 3))) (call $ir_l (i32.const 3)) (call $ir_l (i32.const 2)))
+                (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (i32.const 4)) (call $ir_c (i32.const 0)))
+                  (call $ir_c (i32.const 0))
+                  (call $ir_let (i32.const 6) (call $ir_bin (i32.const 23) (call $ir_l (i32.const 5)) (call $ir_l (i32.const 4)))
+                    (call $ir_bin (i32.const 22) (call $ir_l (i32.const 4))
+                      (call $ir_un (i32.const 4)
+                        (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F800000))
+                          (call $ir_bin (i32.const 22) (call $ir_l (i32.const 6)) (call $ir_l (i32.const 6))))))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 7) (local.get $body))
+  )
+
+  ;; Slot 52: f32_exp(x=0) -> range-reduced degree-6 Taylor + IEEE exponent scale
+  (func $lw_get_rt_f32_exp (result i32)
+    (local $fid i32) (local $f2u i32) (local $poly i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 52)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $f2u (call $lw_get_rt_f32_to_u32))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 52) (local.get $fid))
+    ;; l1 = kf = floor(x * LOG2E + 0.5)
+    ;; l2 = r = x - kf * LN2
+    ;; l3 = poly(r) = 1 + r*(1 + r*(0.5 + r*(1/6 + r*(1/24 + r*(1/120 + r/720)))))
+    ;; l4 = k_biased = f2u(kf + 127.0)  (safe since x in [-87.3, 88.7] => kf in [-126, 128])
+    ;; return l3 * ((l4 << 23))
+    (local.set $poly
+      (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F800000))
+        (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+          (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F800000))
+            (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+              (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F000000))
+                (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+                  (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3E2AAAAB))
+                    (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+                      (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3D2AAAAB))
+                        (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+                          (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3C088889))
+                            (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x3AB60B61)))))))))))))))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 25) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 0))) ;; NaN
+        (call $ir_c (i32.const 0x7FC00000))
+        (call $ir_if (call $ir_bin (i32.const 29) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x42B17218))) ;; >= 88.72
+          (call $ir_c (i32.const 0x7F800000)) ;; +inf
+          (call $ir_if (call $ir_bin (i32.const 27) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0xC2AEAC50))) ;; <= -87.33
+            (call $ir_c (i32.const 0))
+            (call $ir_let (i32.const 1)
+              (call $ir_un (i32.const 6) (call $ir_bin (i32.const 20) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x3FB8AA3B))) (call $ir_c (i32.const 0x3F000000))))
+              (call $ir_let (i32.const 2)
+                (call $ir_bin (i32.const 21) (call $ir_l (i32.const 0)) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F317218))))
+                (call $ir_bin (i32.const 22) (local.get $poly)
+                  (call $ir_bin (i32.const 8)
+                    (call $ir_call1 (local.get $f2u) (call $ir_bin (i32.const 20) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x42FE0000))) (i32.const 0)) ;; + 127.0
+                    (call $ir_c (i32.const 23))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 53: f32_log(x=0) -> IEEE mantissa/exponent split + atanh series
+  (func $lw_get_rt_f32_log (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 53)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 53) (local.get $fid))
+    ;; l1 = exp_f = u32_to_f32((x >> 23) & 255) - 127.0
+    ;; l2 = m = (x & 0x7FFFFF) | 0x3F800000
+    ;; if m > sqrt(2) (0x3FB504F3): m *= 0.5, exp_f += 1.0 -> stored in l3 (m'), l4 (e')
+    ;; l5 = u = (m' - 1) / (m' + 1), l6 = u*u
+    ;; 2*u*(1 + u2*(1/3 + u2*(1/5 + u2*(1/7 + u2/9)))) + e' * LN2
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 17) (call $ir_bin (i32.const 25) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 0))) (call $ir_bin (i32.const 26) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0))))
+        (call $ir_c (i32.const 0x7FC00000)) ;; NaN
+        (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+          (call $ir_c (i32.const 0xFF800000)) ;; -inf
+          (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x7F800000)))
+            (call $ir_c (i32.const 0x7F800000)) ;; +inf
+            (call $ir_let (i32.const 1)
+              (call $ir_bin (i32.const 21)
+                (call $ir_un (i32.const 7) (call $ir_bin (i32.const 5) (call $ir_bin (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 23))) (call $ir_c (i32.const 255))))
+                (call $ir_c (i32.const 0x42FE0000)))
+              (call $ir_let (i32.const 2)
+                (call $ir_bin (i32.const 6) (call $ir_bin (i32.const 5) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x007FFFFF))) (call $ir_c (i32.const 0x3F800000)))
+                (call $ir_let (i32.const 3)
+                  (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x3FB504F3)))
+                    (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x3F000000)))
+                    (call $ir_l (i32.const 2)))
+                  (call $ir_let (i32.const 4)
+                    (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x3FB504F3)))
+                      (call $ir_bin (i32.const 20) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F800000)))
+                      (call $ir_l (i32.const 1)))
+                    (call $ir_let (i32.const 5)
+                      (call $ir_bin (i32.const 23)
+                        (call $ir_bin (i32.const 21) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 0x3F800000)))
+                        (call $ir_bin (i32.const 20) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 0x3F800000))))
+                      (call $ir_let (i32.const 6) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 5)) (call $ir_l (i32.const 5)))
+                        (call $ir_bin (i32.const 20)
+                          (call $ir_bin (i32.const 22) (call $ir_l (i32.const 4)) (call $ir_c (i32.const 0x3F317218)))
+                          (call $ir_bin (i32.const 22)
+                            (call $ir_bin (i32.const 22) (call $ir_c (i32.const 0x40000000)) (call $ir_l (i32.const 5)))
+                            (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F800000))
+                              (call $ir_bin (i32.const 22) (call $ir_l (i32.const 6))
+                                (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3EAAAAAB))
+                                  (call $ir_bin (i32.const 22) (call $ir_l (i32.const 6))
+                                    (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3E4CCCCD))
+                                      (call $ir_bin (i32.const 22) (call $ir_l (i32.const 6))
+                                        (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3E124925))
+                                          (call $ir_bin (i32.const 22) (call $ir_l (i32.const 6)) (call $ir_c (i32.const 0x3DE38E39))))))))))))))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 7) (local.get $body))
+  )
+
+  ;; Slot 54: f32_pow(a=0, b=1) -> IEEE 754 pow
+  (func $lw_get_rt_f32_pow (result i32)
+    (local $fid i32) (local $fexp i32) (local $flog i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 54)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fexp (call $lw_get_rt_f32_exp))
+    (local.set $flog (call $lw_get_rt_f32_log))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 54) (local.get $fid))
+    ;; b==0 -> 1.0; a==1.0 -> 1.0; a==-1.0 && abs(b)==inf -> 1.0; a==0.0 -> (b>0 ? 0.0 : inf);
+    ;; a < 0.0: if b == floor(b) -> exp(b*log(-a)) * (floor(b*0.5)*2 == b ? 1 : -1) else NaN
+    ;; else exp(b * log(a))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)))
+        (call $ir_c (i32.const 0x3F800000))
+        (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x3F800000)))
+          (call $ir_c (i32.const 0x3F800000))
+          (call $ir_if
+            (call $ir_bin (i32.const 16)
+              (call $ir_bin (i32.const 24) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0xBF800000)))
+              (call $ir_bin (i32.const 10) (call $ir_un (i32.const 5) (call $ir_l (i32.const 1))) (call $ir_c (i32.const 0x7F800000))))
+            (call $ir_c (i32.const 0x3F800000))
+            (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+              (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)))
+                (call $ir_c (i32.const 0)) (call $ir_c (i32.const 0x7F800000)))
+              (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+                (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (i32.const 1)) (call $ir_un (i32.const 6) (call $ir_l (i32.const 1))))
+                  (call $ir_let (i32.const 2)
+                    (call $ir_call1 (local.get $fexp) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 1)) (call $ir_call1 (local.get $flog) (call $ir_un (i32.const 3) (call $ir_l (i32.const 0))) (i32.const 0))) (i32.const 0))
+                    (call $ir_if
+                      (call $ir_bin (i32.const 24)
+                        (call $ir_bin (i32.const 22) (call $ir_un (i32.const 6) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F000000)))) (call $ir_c (i32.const 0x40000000)))
+                        (call $ir_l (i32.const 1)))
+                      (call $ir_l (i32.const 2))
+                      (call $ir_un (i32.const 3) (call $ir_l (i32.const 2)))))
+                  (call $ir_c (i32.const 0x7FC00000)))
+                (call $ir_call1 (local.get $fexp)
+                  (call $ir_bin (i32.const 22) (call $ir_l (i32.const 1)) (call $ir_call1 (local.get $flog) (call $ir_l (i32.const 0)) (i32.const 0)))
+                  (i32.const 1))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 3) (local.get $body))
+  )
+
+  ;; Slot 55: f32_sin(x=0) -> range-reduced degree-9 Taylor
+  (func $lw_get_rt_f32_sin (result i32)
+    (local $fid i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 55)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 55) (local.get $fid))
+    ;; l1 = r = x - floor(x * INV_2PI + 0.5) * 2PI  (in [-pi, pi])
+    ;; l2 = t = r > pi/2 ? pi - r : (r < -pi/2 ? -pi - r : r) (in [-pi/2, pi/2])
+    ;; l3 = t*t; t*(1 + t2*(-1/6 + t2*(1/120 + t2*(-1/5040 + t2/362880))))
+    (local.set $body
+      (call $ir_let (i32.const 1)
+        (call $ir_bin (i32.const 21) (call $ir_l (i32.const 0))
+          (call $ir_bin (i32.const 22)
+            (call $ir_un (i32.const 6) (call $ir_bin (i32.const 20) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x3E22F983))) (call $ir_c (i32.const 0x3F000000))))
+            (call $ir_c (i32.const 0x40C90FDB))))
+        (call $ir_let (i32.const 2)
+          (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3FC90FDB)))
+            (call $ir_bin (i32.const 21) (call $ir_c (i32.const 0x40490FDB)) (call $ir_l (i32.const 1)))
+            (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0xBFC90FDB)))
+              (call $ir_bin (i32.const 21) (call $ir_c (i32.const 0xC0490FDB)) (call $ir_l (i32.const 1)))
+              (call $ir_l (i32.const 1))))
+          (call $ir_let (i32.const 3) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 2)))
+            (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+              (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F800000))
+                (call $ir_bin (i32.const 22) (call $ir_l (i32.const 3))
+                  (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0xBE2AAAAB))
+                    (call $ir_bin (i32.const 22) (call $ir_l (i32.const 3))
+                      (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3C088889))
+                        (call $ir_bin (i32.const 22) (call $ir_l (i32.const 3))
+                          (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0xB9500D01))
+                            (call $ir_bin (i32.const 22) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 0x3638EF1D)))))))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 57: f32_tanh(x=0)
+  (func $lw_get_rt_f32_tanh (result i32)
+    (local $fid i32) (local $fexp i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 57)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fexp (call $lw_get_rt_f32_exp))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 57) (local.get $fid))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 25) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 0)))
+        (call $ir_c (i32.const 0x7FC00000))
+        (call $ir_if (call $ir_bin (i32.const 29) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x41100000))) ;; >= 9.0
+          (call $ir_c (i32.const 0x3F800000))
+          (call $ir_if (call $ir_bin (i32.const 27) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0xC1100000))) ;; <= -9.0
+            (call $ir_c (i32.const 0xBF800000))
+            (call $ir_let (i32.const 1)
+              (call $ir_call1 (local.get $fexp) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x40000000))) (i32.const 0))
+              (call $ir_bin (i32.const 23)
+                (call $ir_bin (i32.const 21) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F800000)))
+                (call $ir_bin (i32.const 20) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F800000)))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 58: f32_atan(x=0) -> range-reduced to |u| <= 0.4142, degree-9 Taylor
+  (func $lw_get_rt_f32_atan (result i32)
+    (local $fid i32) (local $body i32) (local $poly i32)
+    (local.set $fid (call $lw_rt_get (i32.const 58)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 58) (local.get $fid))
+    ;; l1 = a = abs(x)
+    ;; if a > 2.41421356 (0x401A827A): u = -1/a, off = pi/2 (0x3FC90FDB)
+    ;; else if a > 0.41421356 (0x3ED413CD): u = (a-1)/(a+1), off = pi/4 (0x3F490FDB)
+    ;; else: u = a, off = 0.0
+    ;; l2 = u, l3 = off, l4 = u*u; res = off + u*(1 + u2*(-1/3 + u2*(1/5 + u2*(-1/7 + u2/9))))
+    ;; return x < 0 ? -res : res
+    (local.set $poly
+      (call $ir_bin (i32.const 20) (call $ir_l (i32.const 3))
+        (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2))
+          (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3F800000))
+            (call $ir_bin (i32.const 22) (call $ir_l (i32.const 4))
+              (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0xBEAAAAAB))
+                (call $ir_bin (i32.const 22) (call $ir_l (i32.const 4))
+                  (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0x3E4CCCCD))
+                    (call $ir_bin (i32.const 22) (call $ir_l (i32.const 4))
+                      (call $ir_bin (i32.const 20) (call $ir_c (i32.const 0xBE124925))
+                        (call $ir_bin (i32.const 22) (call $ir_l (i32.const 4)) (call $ir_c (i32.const 0x3DE38E39)))))))))))))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_un (i32.const 5) (call $ir_l (i32.const 0)))
+        (call $ir_let (i32.const 2)
+          (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x401A827A)))
+            (call $ir_bin (i32.const 23) (call $ir_c (i32.const 0xBF800000)) (call $ir_l (i32.const 1)))
+            (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3ED413CD)))
+              (call $ir_bin (i32.const 23)
+                (call $ir_bin (i32.const 21) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F800000)))
+                (call $ir_bin (i32.const 20) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F800000))))
+              (call $ir_l (i32.const 1))))
+          (call $ir_let (i32.const 3)
+            (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x401A827A)))
+              (call $ir_c (i32.const 0x3FC90FDB))
+              (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3ED413CD)))
+                (call $ir_c (i32.const 0x3F490FDB))
+                (call $ir_c (i32.const 0))))
+            (call $ir_let (i32.const 4) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2)) (call $ir_l (i32.const 2)))
+              (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+                (call $ir_un (i32.const 3) (local.get $poly))
+                (local.get $poly)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 5) (local.get $body))
+  )
+
+  ;; Slot 59: f32_atan2(y=0, x=1)
+  (func $lw_get_rt_f32_atan2 (result i32)
+    (local $fid i32) (local $fatan i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 59)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fatan (call $lw_get_rt_f32_atan))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 59) (local.get $fid))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0))) ;; x > 0
+        (call $ir_call1 (local.get $fatan) (call $ir_bin (i32.const 23) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1))) (i32.const 1))
+        (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0))) ;; x < 0
+          (call $ir_if (call $ir_bin (i32.const 29) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+            (call $ir_bin (i32.const 20) (call $ir_call1 (local.get $fatan) (call $ir_bin (i32.const 23) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1))) (i32.const 0)) (call $ir_c (i32.const 0x40490FDB)))
+            (call $ir_bin (i32.const 21) (call $ir_call1 (local.get $fatan) (call $ir_bin (i32.const 23) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1))) (i32.const 0)) (call $ir_c (i32.const 0x40490FDB))))
+          ;; x == 0
+          (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+            (call $ir_c (i32.const 0x3FC90FDB))
+            (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0)))
+              (call $ir_c (i32.const 0xBFC90FDB))
+              (call $ir_c (i32.const 0)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 60: f32_read_exp(s=0, val=1, exp=2, flags=3) (bit0=neg, bit3=exp_neg, bit4=has_ed)
+  (func $lw_get_rt_f32_read_exp (result i32)
+    (local $fid i32) (local $fpow i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 60)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fpow (call $lw_get_rt_f32_pow))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 4) (i32.const 4)))
+    (call $lw_rt_set (i32.const 60) (local.get $fid))
+    ;; l4 = UNCONS(s), l5 = ch - 48, l6 = res
+    (local.set $body
+      (call $ir_let (i32.const 4) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 4))) (call $ir_c (i32.const 10)))
+          (call $ir_if (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 16)))
+            (call $ir_let (i32.const 6)
+              (call $ir_bin (i32.const 22) (call $ir_l (i32.const 1))
+                (call $ir_call2 (local.get $fpow) (call $ir_c (i32.const 0x41200000)) ;; 10.0
+                  (call $ir_if (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 8)))
+                    (call $ir_un (i32.const 3) (call $ir_un (i32.const 7) (call $ir_l (i32.const 2))))
+                    (call $ir_un (i32.const 7) (call $ir_l (i32.const 2))))
+                  (i32.const 0)))
+              (call $ir_new (i32.const 10) (i32.const 6)
+                (call $ir_if (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 1)))
+                  (call $ir_un (i32.const 3) (call $ir_l (i32.const 6)))
+                  (call $ir_l (i32.const 6)))
+                (i32.const 1) (i32.const 0)))
+            (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))
+          (call $ir_let (i32.const 5) (call $ir_bin (i32.const 1) (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 0)) (call $ir_c (i32.const 48)))
+            (call $ir_if (call $ir_bin (i32.const 13) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 9)))
+              (call $ir_call4 (local.get $fid)
+                (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1))
+                (call $ir_l (i32.const 1))
+                (call $ir_if (call $ir_bin (i32.const 14) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 10000)))
+                  (call $ir_c (i32.const 10000))
+                  (call $ir_bin (i32.const 0) (call $ir_bin (i32.const 2) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 10))) (call $ir_l (i32.const 5))))
+                (call $ir_bin (i32.const 6) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 16)))
+                (i32.const 1))
+              (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 7) (local.get $body))
+  )
+
+  ;; Slot 61: f32_read_num(s=0, val=1, scale=2, flags=3) (bit0=neg, bit1=in_frac, bit2=has_d)
+  (func $lw_get_rt_f32_read_num (result i32)
+    (local $fid i32) (local $fexp i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 61)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fexp (call $lw_get_rt_f32_read_exp))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 4) (i32.const 4)))
+    (call $lw_rt_set (i32.const 61) (local.get $fid))
+    ;; l4 = UNCONS(s), l5 = ch, l6 = ns / next_u
+    (local.set $body
+      (call $ir_let (i32.const 4) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 4))) (call $ir_c (i32.const 10)))
+          (call $ir_if (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 4)))
+            (call $ir_new (i32.const 10) (i32.const 6)
+              (call $ir_if (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 1)))
+                (call $ir_un (i32.const 3) (call $ir_l (i32.const 1)))
+                (call $ir_l (i32.const 1)))
+              (i32.const 1) (i32.const 0))
+            (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))
+          (call $ir_let (i32.const 5) (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 0))
+            (call $ir_if (call $ir_bin (i32.const 13) (call $ir_bin (i32.const 1) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 48))) (call $ir_c (i32.const 9)))
+              (call $ir_if (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 2)))
+                ;; in_frac
+                (call $ir_let (i32.const 6) (call $ir_bin (i32.const 22) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 0x3DCCCCCD))) ;; * 0.1
+                  (call $ir_call4 (local.get $fid)
+                    (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1))
+                    (call $ir_bin (i32.const 20) (call $ir_l (i32.const 1))
+                      (call $ir_bin (i32.const 22) (call $ir_un (i32.const 7) (call $ir_bin (i32.const 1) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 48)))) (call $ir_l (i32.const 6))))
+                    (call $ir_l (i32.const 6))
+                    (call $ir_bin (i32.const 6) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 4)))
+                    (i32.const 1)))
+                ;; int part
+                (call $ir_call4 (local.get $fid)
+                  (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1))
+                  (call $ir_bin (i32.const 20)
+                    (call $ir_bin (i32.const 22) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x41200000))) ;; * 10.0
+                    (call $ir_un (i32.const 7) (call $ir_bin (i32.const 1) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 48)))))
+                  (call $ir_l (i32.const 2))
+                  (call $ir_bin (i32.const 6) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 4)))
+                  (i32.const 1)))
+              (call $ir_if
+                (call $ir_bin (i32.const 16)
+                  (call $ir_bin (i32.const 10) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 46))) ;; '.'
+                  (call $ir_un (i32.const 2) (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 2)))))
+                (call $ir_call4 (local.get $fid)
+                  (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1))
+                  (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0x3F800000))
+                  (call $ir_bin (i32.const 6) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 2))) (i32.const 1))
+                (call $ir_if
+                  (call $ir_bin (i32.const 16)
+                    (call $ir_bin (i32.const 17) (call $ir_bin (i32.const 10) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 101))) (call $ir_bin (i32.const 10) (call $ir_l (i32.const 5)) (call $ir_c (i32.const 69))))
+                    (call $ir_bin (i32.const 5) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 4))))
+                  (call $ir_let (i32.const 6) (call $ir_new (i32.const 21) (call $ir_fld (call $ir_l (i32.const 4)) (i32.const 1)) (i32.const 0) (i32.const 0) (i32.const 0))
+                    (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 6))) (call $ir_c (i32.const 10)))
+                      (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0))
+                      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 6)) (i32.const 0)) (call $ir_c (i32.const 45)))
+                        (call $ir_call4 (local.get $fexp) (call $ir_fld (call $ir_l (i32.const 6)) (i32.const 1)) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)) (call $ir_bin (i32.const 6) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 8))) (i32.const 1))
+                        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 6)) (i32.const 0)) (call $ir_c (i32.const 43)))
+                          (call $ir_call4 (local.get $fexp) (call $ir_fld (call $ir_l (i32.const 6)) (i32.const 1)) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)) (call $ir_l (i32.const 3)) (i32.const 1))
+                          (call $ir_call4 (local.get $fexp) (call $ir_l (i32.const 6)) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)) (call $ir_l (i32.const 3)) (i32.const 1))))))
+                  (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 7) (local.get $body))
+  )
+
+  ;; Slot 62: f32_read(s=0) -> Maybe<F32>
+  (func $lw_get_rt_f32_read (result i32)
+    (local $fid i32) (local $trim i32) (local $fnum i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 62)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $trim (call $lw_get_rt_str_trim_start))
+    (local.set $fnum (call $lw_get_rt_f32_read_num))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 62) (local.get $fid))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_new (i32.const 21) (call $ir_call1 (local.get $trim) (call $ir_l (i32.const 0)) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 10)))
+          (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0))
+          (call $ir_if (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 45)))
+            (call $ir_call4 (local.get $fnum) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (call $ir_c (i32.const 0)) (call $ir_c (i32.const 0x3F800000)) (call $ir_c (i32.const 1)) (i32.const 1))
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 43)))
+              (call $ir_call4 (local.get $fnum) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (call $ir_c (i32.const 0)) (call $ir_c (i32.const 0x3F800000)) (call $ir_c (i32.const 0)) (i32.const 1))
+              (call $ir_call4 (local.get $fnum) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 0)) (call $ir_c (i32.const 0x3F800000)) (call $ir_c (i32.const 0)) (i32.const 1)))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Batch 6: String/Char escaping & hex RT helpers (slots 64..66)
+  ;; Slot 66: u32_hex_go(n=0, acc=1) -> lowercase hex String (tail-recursive)
+  (func $lw_get_rt_u32_hex (result i32)
+    (local $fid i32) (local $sc i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 66)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 66) (local.get $fid))
+    ;; l2 = n & 15; ch = l2 < 10 ? 48 + l2 : 87 + l2; if n < 16 -> SCon(ch, acc) else go(n >> 4, SCon(ch, acc))
+    (local.set $sc
+      (call $ir_if (call $ir_bin (i32.const 12) (call $ir_l (i32.const 2)) (call $ir_c (i32.const 10)))
+        (call $ir_bin (i32.const 0) (call $ir_c (i32.const 48)) (call $ir_l (i32.const 2)))
+        (call $ir_bin (i32.const 0) (call $ir_c (i32.const 87)) (call $ir_l (i32.const 2)))))
+    (call $ir_set_next (local.get $sc) (call $ir_l (i32.const 1)))
+    (local.set $body
+      (call $ir_let (i32.const 2) (call $ir_bin (i32.const 5) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 15)))
+        (call $ir_let (i32.const 3) (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0))
+          (call $ir_if (call $ir_bin (i32.const 12) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 16)))
+            (call $ir_l (i32.const 3))
+            (call $ir_call2 (local.get $fid) (call $ir_bin (i32.const 9) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 4))) (call $ir_l (i32.const 3)) (i32.const 1))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
+  ;; Slot 64: char_esc(ch=0, quote=1) -> escaped String for char ch inside delimiter quote (34='"' or 39='\'')
+  (func $lw_get_rt_char_esc (result i32)
+    (local $fid i32) (local $fhex i32) (local $sc i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 64)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fhex (call $lw_get_rt_u32_hex))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 64) (local.get $fid))
+    (local.set $sc (call $ir_l (i32.const 0)))
+    (call $ir_set_next (local.get $sc) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 10)))
+        (call $lw_str_lit (i32.const 0xA830) (i32.const 2)) ;; \n
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 9)))
+          (call $lw_str_lit (i32.const 0xA838) (i32.const 2)) ;; \t
+          (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 13)))
+            (call $lw_str_lit (i32.const 0xA840) (i32.const 2)) ;; \r
+            (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 92)))
+              (call $lw_str_lit (i32.const 0xA848) (i32.const 2)) ;; \\
+              (call $ir_if (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 34))) (call $ir_bin (i32.const 10) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 34))))
+                (call $lw_str_lit (i32.const 0xA850) (i32.const 2)) ;; \"
+                (call $ir_if (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 39))) (call $ir_bin (i32.const 10) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 39))))
+                  (call $lw_str_lit (i32.const 0xA858) (i32.const 2)) ;; \'
+                  (call $ir_if
+                    (call $ir_bin (i32.const 17)
+                      (call $ir_bin (i32.const 12) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 32)))
+                      (call $ir_bin (i32.const 17)
+                        (call $ir_bin (i32.const 10) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 127)))
+                        (call $ir_bin (i32.const 17)
+                          (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0xD800))) (call $ir_bin (i32.const 13) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0xDFFF))))
+                          (call $ir_bin (i32.const 14) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 0x10FFFF))))))
+                    (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA860) (i32.const 3))
+                      (call $ir_bin (i32.const 40)
+                        (call $ir_call2 (local.get $fhex) (call $ir_l (i32.const 0)) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+                        (call $lw_str_lit (i32.const 0xA510) (i32.const 1))))
+                    (call $ir_new (i32.const 10) (i32.const 11) (local.get $sc) (i32.const 2) (i32.const 0))))))))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 65: str_quote_go(s=0) -> escaped body of string (without outer quotes)
+  (func $lw_get_rt_str_quote_go (result i32)
+    (local $fid i32) (local $fesc i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 65)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fesc (call $lw_get_rt_char_esc))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+    (call $lw_rt_set (i32.const 65) (local.get $fid))
+    (local.set $body
+      (call $ir_let (i32.const 1) (call $ir_new (i32.const 21) (call $ir_l (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+        (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 1))) (call $ir_c (i32.const 11)))
+          (call $ir_bin (i32.const 40)
+            (call $ir_call2 (local.get $fesc) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 34)) (i32.const 0))
+            (call $ir_call1 (local.get $fid) (call $ir_fld (call $ir_l (i32.const 1)) (i32.const 1)) (i32.const 0)))
+          (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Batch 7: Set.from_list (slot 67), Array.map (slot 68), Array.to_list (slot 69)
+  (func $lw_get_rt_set_from_list (result i32)
+    (local $fid i32) (local $mset i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 67)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $mset (call $lw_get_rt_map_set))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+    (call $lw_rt_set (i32.const 67) (local.get $fid))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (i32.const 0))) (call $ir_c (i32.const 3)))
+        (call $ir_call2 (local.get $fid)
+          (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 1))
+          (call $ir_call3 (local.get $mset) (call $ir_l (i32.const 1)) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (call $ir_c (i32.const 0)) (i32.const 0))
+          (i32.const 1))
+        (call $ir_l (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 2) (local.get $body))
+  )
+
+  ;; Slot 68: arr_map_go(dst=0, src=1, f=2, idx=3, len=4) -> dst
+  (func $lw_get_rt_arr_map (result i32)
+    (local $fid i32) (local $a0 i32) (local $a1 i32) (local $a2 i32) (local $a3 i32) (local $a4 i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 68)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 5) (i32.const 4)))
+    (call $lw_rt_set (i32.const 68) (local.get $fid))
+    (local.set $a0
+      (call $ir_new (i32.const 18) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 3))
+        (call $ir_new (i32.const 9) (call $ir_l (i32.const 2))
+          (call $ir_new (i32.const 17) (call $ir_l (i32.const 1)) (call $ir_l (i32.const 3)) (i32.const 0) (i32.const 0))
+          (i32.const 1) (i32.const 0)) (i32.const 0)))
+    (local.set $a1 (call $ir_l (i32.const 1)))
+    (local.set $a2 (call $ir_l (i32.const 2)))
+    (local.set $a3 (call $ir_bin (i32.const 0) (call $ir_l (i32.const 3)) (call $ir_c (i32.const 1))))
+    (local.set $a4 (call $ir_l (i32.const 4)))
+    (call $ir_set_next (local.get $a0) (local.get $a1))
+    (call $ir_set_next (local.get $a1) (local.get $a2))
+    (call $ir_set_next (local.get $a2) (local.get $a3))
+    (call $ir_set_next (local.get $a3) (local.get $a4))
+    (local.set $body
+      (call $ir_if (call $ir_bin (i32.const 15) (call $ir_l (i32.const 3)) (call $ir_l (i32.const 4)))
+        (call $ir_l (i32.const 0))
+        (call $ir_new (i32.const 8) (local.get $fid) (local.get $a0) (i32.const 5) (i32.const 1))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 5) (local.get $body))
+  )
+
+  ;; Slot 69: arr_to_list_go(arr=0, idx=1, acc=2) -> walks backwards from len to 0
+  (func $lw_get_rt_arr_to_list (result i32)
+    (local $fid i32) (local $con i32) (local $body i32)
+    (local.set $fid (call $lw_rt_get (i32.const 69)))
+    (if (i32.ge_s (local.get $fid) (i32.const 0)) (then (return (local.get $fid))))
+    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+    (call $lw_rt_set (i32.const 69) (local.get $fid))
+    (local.set $con (call $ir_new (i32.const 17) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 3)) (i32.const 0) (i32.const 0)))
+    (call $ir_set_next (local.get $con) (call $ir_l (i32.const 2)))
+    (local.set $body
+      (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+        (call $ir_l (i32.const 2))
+        (call $ir_let (i32.const 3) (call $ir_bin (i32.const 1) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1)))
+          (call $ir_call3 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 3))
+            (call $ir_new (i32.const 10) (i32.const 3) (local.get $con) (i32.const 2) (i32.const 0)) (i32.const 1)))))
+    (call $lw_rt_finish (local.get $fid) (i32.const 4) (local.get $body))
+  )
+
   ;; Try lowering a builtin call `sym(args_head)`. Returns IR node id, or 0 if not a builtin.
   (func $lw_try_builtin (param $sym i32) (param $args_head i32) (param $is_tail i32) (result i32)
     (local $ptr i32)
@@ -1208,6 +3010,8 @@
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA110) (i32.const 3)) (then (local.set $bop (i32.const 2))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA118) (i32.const 3)) (then (local.set $bop (i32.const 3))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA120) (i32.const 3)) (then (local.set $bop (i32.const 4))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA118) (i32.const 3)) (then (local.set $bop (i32.const 3))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA120) (i32.const 3)) (then (local.set $bop (i32.const 4))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA128) (i32.const 3)) (then (local.set $bop (i32.const 5))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA130) (i32.const 2)) (then (local.set $bop (i32.const 6))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA138) (i32.const 3)) (then (local.set $bop (i32.const 7))))
@@ -1229,6 +3033,12 @@
                     (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A8) (i32.const 5))) (then (local.set $bop (i32.const 15))))
         (if (i32.ge_s (local.get $bop) (i32.const 0))
           (then
+            ;; 1-arg U32.shl(a) = a << 1, U32.shr(a) = a >> 1
+            (if (i32.and (i32.eq (local.get $argc) (i32.const 1))
+                  (i32.or (i32.eq (local.get $bop) (i32.const 8)) (i32.eq (local.get $bop) (i32.const 9))))
+              (then
+                (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+                (return (call $ir_bin (local.get $bop) (local.get $a0) (call $ir_c (i32.const 1))))))
             (if (i32.eq (local.get $argc) (i32.const 1))
               (then
                 ;; Partial application of 2-arg U32/Nat builtin (e.g. U32.add!(1)) -> 1-arg closure!
@@ -1239,26 +3049,58 @@
                 (local.set $val_ir (call $ir_fn_off (local.get $tmp)))
                 (i32.store offset=8 (local.get $val_ir) (i32.const 2))
                 (i32.store offset=12 (local.get $val_ir)
-                  (call $ir_new (i32.const 5) (local.get $bop)
-                    (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
-                    (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))
+                  (if (result i32) (i32.or (i32.eq (local.get $bop) (i32.const 3)) (i32.eq (local.get $bop) (i32.const 4)))
+                    (then
+                      (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+                        (if (result i32) (i32.eq (local.get $bop) (i32.const 4))
+                          (then (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+                          (else (call $ir_c (i32.const 0))))
+                        (call $ir_bin (local.get $bop) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (call $ir_l (i32.const 1)))))
+                    (else
+                      (call $ir_new (i32.const 5) (local.get $bop)
+                        (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+                        (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))))
                 (i32.store offset=20 (local.get $val_ir) (local.get $cont_ir))
                 (i32.store offset=24 (local.get $val_ir) (i32.const 1))
                 (return (call $ir_new (i32.const 14) (local.get $cont_ir) (local.get $a0) (i32.const 1) (i32.const 0)))))
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
-            ;; Total U32/Nat div (bop=3) and mod (bop=4): divide by 0 returns 0
+            ;; Total U32/Nat div (bop=3: b==0 -> 0) and mod (bop=4: b==0 -> a)
+            (if (i32.and (i32.eq (local.get $bop) (i32.const 1))
+                         (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A090) (i32.const 4))) ;; Nat.sub saturates at 0!
+              (then
+                (local.set $tmp (call $lw_alloc_local))
+                (local.set $cont_ir (call $lw_alloc_local))
+                (return
+                  (call $ir_let (local.get $cont_ir) (local.get $a0)
+                    (call $ir_let (local.get $tmp) (local.get $a1)
+                      (call $ir_if
+                        (call $ir_bin (i32.const 13) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $tmp)))
+                        (call $ir_c (i32.const 0))
+                        (call $ir_bin (i32.const 1) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $tmp)))))))))
             (if (i32.or (i32.eq (local.get $bop) (i32.const 3)) (i32.eq (local.get $bop) (i32.const 4)))
               (then
                 (local.set $tmp (call $lw_alloc_local))
+                (local.set $cont_ir (call $lw_alloc_local))
                 (return
-                  (call $ir_new (i32.const 3) (local.get $tmp) (local.get $a1)
-                    (call $ir_new (i32.const 7)
-                      (call $ir_new (i32.const 6) (i32.const 2) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-                      (call $ir_new (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0))
-                      (call $ir_new (i32.const 5) (local.get $bop) (local.get $a0) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-                      (i32.const 0))
-                    (i32.const 0)))))
+                  (call $ir_let (local.get $cont_ir) (local.get $a0)
+                    (call $ir_let (local.get $tmp) (local.get $a1)
+                      (call $ir_if
+                        (call $ir_un (i32.const 2) (call $ir_l (local.get $tmp)))
+                        (if (result i32) (i32.eq (local.get $bop) (i32.const 4))
+                          (then (call $ir_l (local.get $cont_ir)))
+                          (else (call $ir_c (i32.const 0))))
+                        (call $ir_bin (local.get $bop) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $tmp)))))))))
+            ;; Safe 2-arg shift (bop=8 shln / bop=9 shrn): n >= 32 -> 0
+            (if (i32.or (i32.eq (local.get $bop) (i32.const 8)) (i32.eq (local.get $bop) (i32.const 9)))
+              (then
+                (local.set $tmp (call $lw_alloc_local))
+                (return
+                  (call $ir_let (local.get $tmp) (local.get $a1)
+                    (call $ir_if
+                      (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                      (call $ir_c (i32.const 0))
+                      (call $ir_bin (local.get $bop) (local.get $a0) (call $ir_l (local.get $tmp))))))))
             (return (call $ir_new (i32.const 5) (local.get $bop) (local.get $a0) (local.get $a1) (i32.const 0)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1B0) (i32.const 7)) ;; is_zero
           (then
@@ -1371,8 +3213,137 @@
                     (i32.const 0))
                   (i32.const 0))
                 (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5A0) (i32.const 3)) ;; pow(a, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call3 (call $lw_get_rt_u32_pow) (local.get $a0) (local.get $a1) (call $ir_c (i32.const 1)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5A8) (i32.const 4)) ;; log2(n)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_u32_log2) (local.get $a0) (call $ir_c (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5B0) (i32.const 8)) ;; popcount(n)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call1 (call $lw_get_rt_u32_popcount) (local.get $a0) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5B8) (i32.const 3)) ;; ctz(n) = popcount((~n) & (n - 1))
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_call1 (call $lw_get_rt_u32_popcount)
+                  (call $ir_bin (i32.const 5)
+                    (call $ir_un (i32.const 1) (call $ir_l (local.get $tmp)))
+                    (call $ir_bin (i32.const 1) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 1))))
+                  (local.get $is_tail))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5C0) (i32.const 5)) ;; clamp(x, lo, hi)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (local.set $val_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_let (local.get $val_ir) (local.get $a2)
+                    (call $ir_if
+                      (call $ir_bin (i32.const 12) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                      (call $ir_l (local.get $cont_ir))
+                      (call $ir_if
+                        (call $ir_bin (i32.const 14) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $val_ir)))
+                        (call $ir_l (local.get $val_ir))
+                        (call $ir_l (local.get $tmp))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5C8) (i32.const 6)) ;; divmod(a, b) -> Pair{q, r}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_if
+                    (call $ir_un (i32.const 2) (call $ir_l (local.get $cont_ir)))
+                    (call $ir_pair (call $ir_c (i32.const 0)) (call $ir_l (local.get $tmp)))
+                    (call $ir_pair
+                      (call $ir_bin (i32.const 3) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                      (call $ir_bin (i32.const 4) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6F8) (i32.const 4)) ;; read(s) -> Maybe<U32/Nat>
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call1 (call $lw_get_rt_u32_read) (local.get $a0) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA890) (i32.const 8)) ;; add_comm -> erased proof 0
+          (then (return (call $ir_c (i32.const 0)))))
       )
     )
+
+    ;; --- Word.* ---
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A618) (i32.const 5))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 5)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 5)))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA888) (i32.const 4)) ;; Word.zero(n) -> 0
+          (then (return (call $ir_c (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA890) (i32.const 8)) ;; Word.add_comm -> 0
+          (then (return (call $ir_c (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1C0) (i32.const 6)) ;; Word.to_nat(n, w) -> w & mask(n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0))) ;; n
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0))) ;; w
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_if (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                  (local.get $a1)
+                  (call $ir_bin (i32.const 5) (local.get $a1)
+                    (call $ir_bin (i32.const 1) (call $ir_bin (i32.const 8) (call $ir_c (i32.const 1)) (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 1)))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA100) (i32.const 3)) ;; Word.add(n, a, b) -> (a+b) & mask(n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0))) ;; n
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0))) ;; a
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0))) ;; b
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (call $ir_bin (i32.const 0) (local.get $a1) (local.get $a2))
+                  (call $ir_if (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                    (call $ir_l (local.get $cont_ir))
+                    (call $ir_bin (i32.const 5) (call $ir_l (local.get $cont_ir))
+                      (call $ir_bin (i32.const 1) (call $ir_bin (i32.const 8) (call $ir_c (i32.const 1)) (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 1))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA410) (i32.const 3)) ;; Word.inc(n, w)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (call $ir_bin (i32.const 0) (local.get $a1) (call $ir_c (i32.const 1)))
+                  (call $ir_if (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                    (call $ir_l (local.get $cont_ir))
+                    (call $ir_bin (i32.const 5) (call $ir_l (local.get $cont_ir))
+                      (call $ir_bin (i32.const 1) (call $ir_bin (i32.const 8) (call $ir_c (i32.const 1)) (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 1))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA288) (i32.const 3)) ;; Word.not(n, w)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_if (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                  (call $ir_un (i32.const 1) (local.get $a1))
+                  (call $ir_bin (i32.const 5) (call $ir_un (i32.const 1) (local.get $a1))
+                    (call $ir_bin (i32.const 1) (call $ir_bin (i32.const 8) (call $ir_c (i32.const 1)) (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 1)))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA128) (i32.const 3)) ;; Word.and(n, a, b)
+          (then (return (call $ir_bin (i32.const 5) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA130) (i32.const 2)) ;; Word.or(n, a, b)
+          (then (return (call $ir_bin (i32.const 6) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA138) (i32.const 3)) ;; Word.xor(n, a, b)
+          (then (return (call $ir_bin (i32.const 7) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0))))))))
 
     ;; --- F32.* ---
     (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A088) (i32.const 4))
@@ -1398,6 +3369,12 @@
                     (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A8) (i32.const 5))) (then (local.set $bop (i32.const 29))))
         (if (i32.ge_s (local.get $bop) (i32.const 0))
           (then
+            ;; 1-arg U32.shl(a) = a << 1, U32.shr(a) = a >> 1
+            (if (i32.and (i32.eq (local.get $argc) (i32.const 1))
+                  (i32.or (i32.eq (local.get $bop) (i32.const 8)) (i32.eq (local.get $bop) (i32.const 9))))
+              (then
+                (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+                (return (call $ir_bin (local.get $bop) (local.get $a0) (call $ir_c (i32.const 1))))))
             (if (i32.eq (local.get $argc) (i32.const 1))
               (then
                 ;; Partial application of 2-arg U32/Nat builtin (e.g. U32.add!(1)) -> 1-arg closure!
@@ -1408,26 +3385,58 @@
                 (local.set $val_ir (call $ir_fn_off (local.get $tmp)))
                 (i32.store offset=8 (local.get $val_ir) (i32.const 2))
                 (i32.store offset=12 (local.get $val_ir)
-                  (call $ir_new (i32.const 5) (local.get $bop)
-                    (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
-                    (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))
+                  (if (result i32) (i32.or (i32.eq (local.get $bop) (i32.const 3)) (i32.eq (local.get $bop) (i32.const 4)))
+                    (then
+                      (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+                        (if (result i32) (i32.eq (local.get $bop) (i32.const 4))
+                          (then (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)))
+                          (else (call $ir_c (i32.const 0))))
+                        (call $ir_bin (local.get $bop) (call $ir_fld (call $ir_l (i32.const 0)) (i32.const 0)) (call $ir_l (i32.const 1)))))
+                    (else
+                      (call $ir_new (i32.const 5) (local.get $bop)
+                        (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
+                        (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))))
                 (i32.store offset=20 (local.get $val_ir) (local.get $cont_ir))
                 (i32.store offset=24 (local.get $val_ir) (i32.const 1))
                 (return (call $ir_new (i32.const 14) (local.get $cont_ir) (local.get $a0) (i32.const 1) (i32.const 0)))))
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
-            ;; Total U32/Nat div (bop=3) and mod (bop=4): divide by 0 returns 0
+            ;; Total U32/Nat div (bop=3: b==0 -> 0) and mod (bop=4: b==0 -> a)
+            (if (i32.and (i32.eq (local.get $bop) (i32.const 1))
+                         (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A090) (i32.const 4))) ;; Nat.sub saturates at 0!
+              (then
+                (local.set $tmp (call $lw_alloc_local))
+                (local.set $cont_ir (call $lw_alloc_local))
+                (return
+                  (call $ir_let (local.get $cont_ir) (local.get $a0)
+                    (call $ir_let (local.get $tmp) (local.get $a1)
+                      (call $ir_if
+                        (call $ir_bin (i32.const 13) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $tmp)))
+                        (call $ir_c (i32.const 0))
+                        (call $ir_bin (i32.const 1) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $tmp)))))))))
             (if (i32.or (i32.eq (local.get $bop) (i32.const 3)) (i32.eq (local.get $bop) (i32.const 4)))
               (then
                 (local.set $tmp (call $lw_alloc_local))
+                (local.set $cont_ir (call $lw_alloc_local))
                 (return
-                  (call $ir_new (i32.const 3) (local.get $tmp) (local.get $a1)
-                    (call $ir_new (i32.const 7)
-                      (call $ir_new (i32.const 6) (i32.const 2) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0))
-                      (call $ir_new (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0))
-                      (call $ir_new (i32.const 5) (local.get $bop) (local.get $a0) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-                      (i32.const 0))
-                    (i32.const 0)))))
+                  (call $ir_let (local.get $cont_ir) (local.get $a0)
+                    (call $ir_let (local.get $tmp) (local.get $a1)
+                      (call $ir_if
+                        (call $ir_un (i32.const 2) (call $ir_l (local.get $tmp)))
+                        (if (result i32) (i32.eq (local.get $bop) (i32.const 4))
+                          (then (call $ir_l (local.get $cont_ir)))
+                          (else (call $ir_c (i32.const 0))))
+                        (call $ir_bin (local.get $bop) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $tmp)))))))))
+            ;; Safe 2-arg shift (bop=8 shln / bop=9 shrn): n >= 32 -> 0
+            (if (i32.or (i32.eq (local.get $bop) (i32.const 8)) (i32.eq (local.get $bop) (i32.const 9)))
+              (then
+                (local.set $tmp (call $lw_alloc_local))
+                (return
+                  (call $ir_let (local.get $tmp) (local.get $a1)
+                    (call $ir_if
+                      (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                      (call $ir_c (i32.const 0))
+                      (call $ir_bin (local.get $bop) (local.get $a0) (call $ir_l (local.get $tmp))))))))
             (return (call $ir_new (i32.const 5) (local.get $bop) (local.get $a0) (local.get $a1) (i32.const 0)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1D8) (i32.const 3)) ;; neg
           (then (return (call $ir_new (i32.const 6) (i32.const 3) (call $lw_expr (local.get $args_head) (i32.const 0)) (i32.const 0) (i32.const 0)))))
@@ -1443,44 +3452,151 @@
             (return (call $ir_new (i32.const 8) (call $lw_get_rt_f32_show) (local.get $a0) (i32.const 1) (local.get $is_tail)))))
         (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1F8) (i32.const 6))  ;; to_u32
                     (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1C0) (i32.const 6))) ;; to_nat
-          (then (return (call $ir_new (i32.const 6) (i32.const 8) (call $lw_expr (local.get $args_head) (i32.const 0)) (i32.const 0) (i32.const 0)))))
-        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4B0) (i32.const 5)) ;; hypot(x, y) = sqrt(x*x + y*y)
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_to_u32) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4B0) (i32.const 5)) ;; hypot(x, y)
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
-            (local.set $tmp (call $lw_alloc_local))
-            (local.set $cont_ir (call $lw_alloc_local))
-            (return
-              (call $ir_new (i32.const 3) (local.get $tmp) (local.get $a0)
-                (call $ir_new (i32.const 3) (local.get $cont_ir) (local.get $a1)
-                  (call $ir_new (i32.const 6) (i32.const 4) ;; sqrt
-                    (call $ir_new (i32.const 5) (i32.const 20) ;; f32 add
-                      (call $ir_new (i32.const 5) (i32.const 22)
-                        (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0))
-                        (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-                      (call $ir_new (i32.const 5) (i32.const 22)
-                        (call $ir_new (i32.const 2) (local.get $cont_ir) (i32.const 0) (i32.const 0) (i32.const 0))
-                        (call $ir_new (i32.const 2) (local.get $cont_ir) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-                      (i32.const 0))
-                    (i32.const 0) (i32.const 0))
-                  (i32.const 0))
-                (i32.const 0)))))
-        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4B8) (i32.const 4)) ;; lerp(a, b, t) = a + t * (b - a)
+            (return (call $ir_call2 (call $lw_get_rt_f32_hypot) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4B8) (i32.const 4)) ;; lerp(a, b, t) -> t==0?a : (t==1?b : (1-t)*a + t*b)
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
             (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0)))
             (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (local.set $val_ir (call $lw_alloc_local))
             (return
-              (call $ir_new (i32.const 3) (local.get $tmp) (local.get $a0)
-                (call $ir_new (i32.const 5) (i32.const 20)
-                  (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0))
-                  (call $ir_new (i32.const 5) (i32.const 22) (local.get $a2)
-                    (call $ir_new (i32.const 5) (i32.const 21) (local.get $a1)
-                      (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
-                    (i32.const 0))
-                  (i32.const 0))
-                (i32.const 0)))))
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_let (local.get $val_ir) (local.get $a2)
+                    (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (local.get $val_ir)) (call $ir_c (i32.const 0)))
+                      (call $ir_l (local.get $tmp))
+                      (call $ir_if (call $ir_bin (i32.const 24) (call $ir_l (local.get $val_ir)) (call $ir_c (i32.const 0x3F800000)))
+                        (call $ir_l (local.get $cont_ir))
+                        (call $ir_bin (i32.const 20)
+                          (call $ir_bin (i32.const 22) (call $ir_bin (i32.const 21) (call $ir_c (i32.const 0x3F800000)) (call $ir_l (local.get $val_ir))) (call $ir_l (local.get $tmp)))
+                          (call $ir_bin (i32.const 22) (call $ir_l (local.get $val_ir)) (call $ir_l (local.get $cont_ir))))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4C0) (i32.const 5)) ;; round
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_round) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA788) (i32.const 4)) ;; ceil(x) = -floor(-x)
+          (then (return (call $ir_un (i32.const 3) (call $ir_un (i32.const 6) (call $ir_un (i32.const 3) (call $lw_expr (local.get $args_head) (i32.const 0))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA790) (i32.const 5)) ;; trunc(x)
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+                (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 0)))
+                  (call $ir_un (i32.const 3) (call $ir_un (i32.const 6) (call $ir_un (i32.const 3) (call $ir_l (local.get $tmp)))))
+                  (call $ir_un (i32.const 6) (call $ir_l (local.get $tmp))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA798) (i32.const 6)) ;; square(x)
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 22) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $tmp)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7A0) (i32.const 2)) ;; pi()
+          (then (return (call $ir_c (i32.const 0x40490FDB)))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA318) (i32.const 3))  ;; min
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA320) (i32.const 3))) ;; max
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (local.set $bop (select (i32.const 26) (i32.const 28) (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA318) (i32.const 3))))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_if (call $ir_bin (i32.const 25) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $tmp)))
+                    (call $ir_l (local.get $cont_ir))
+                    (call $ir_if (call $ir_bin (i32.const 25) (call $ir_l (local.get $cont_ir)) (call $ir_l (local.get $cont_ir)))
+                      (call $ir_l (local.get $tmp))
+                      (call $ir_if (call $ir_bin (local.get $bop) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                        (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5C0) (i32.const 5)) ;; clamp(x, lo, hi)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (local.set $val_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_let (local.get $val_ir) (local.get $a2)
+                    (call $ir_if (call $ir_bin (i32.const 26) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                      (call $ir_l (local.get $cont_ir))
+                      (call $ir_if (call $ir_bin (i32.const 28) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $val_ir)))
+                        (call $ir_l (local.get $val_ir)) (call $ir_l (local.get $tmp))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7A8) (i32.const 3)) ;; exp
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_exp) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7B0) (i32.const 3)) ;; log
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_log) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5A8) (i32.const 4)) ;; log2
+          (then (return (call $ir_bin (i32.const 22) (call $ir_call1 (call $lw_get_rt_f32_log) (call $lw_expr (local.get $args_head) (i32.const 0)) (i32.const 0)) (call $ir_c (i32.const 0x3FB8AA3B))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7B8) (i32.const 5)) ;; log10
+          (then (return (call $ir_bin (i32.const 22) (call $ir_call1 (call $lw_get_rt_f32_log) (call $lw_expr (local.get $args_head) (i32.const 0)) (i32.const 0)) (call $ir_c (i32.const 0x3EDE5BD9))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5A0) (i32.const 3)) ;; pow(a, b)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_f32_pow) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7C0) (i32.const 3)) ;; sin
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_sin) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7C8) (i32.const 3)) ;; cos(x) = sin(x + pi/2)
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_sin) (call $ir_bin (i32.const 20) (call $lw_expr (local.get $args_head) (i32.const 0)) (call $ir_c (i32.const 0x3FC90FDB))) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7D0) (i32.const 3)) ;; tan(x) = sin(x)/cos(x)
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 23)
+                (call $ir_call1 (call $lw_get_rt_f32_sin) (call $ir_l (local.get $tmp)) (i32.const 0))
+                (call $ir_call1 (call $lw_get_rt_f32_sin) (call $ir_bin (i32.const 20) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 0x3FC90FDB))) (i32.const 0)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7D8) (i32.const 4)) ;; sinh(x) = (exp(x) - exp(-x)) * 0.5
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 22)
+                (call $ir_bin (i32.const 21)
+                  (call $ir_call1 (call $lw_get_rt_f32_exp) (call $ir_l (local.get $tmp)) (i32.const 0))
+                  (call $ir_call1 (call $lw_get_rt_f32_exp) (call $ir_un (i32.const 3) (call $ir_l (local.get $tmp))) (i32.const 0)))
+                (call $ir_c (i32.const 0x3F000000)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7E0) (i32.const 4)) ;; cosh(x) = (exp(x) + exp(-x)) * 0.5
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 22)
+                (call $ir_bin (i32.const 20)
+                  (call $ir_call1 (call $lw_get_rt_f32_exp) (call $ir_l (local.get $tmp)) (i32.const 0))
+                  (call $ir_call1 (call $lw_get_rt_f32_exp) (call $ir_un (i32.const 3) (call $ir_l (local.get $tmp))) (i32.const 0)))
+                (call $ir_c (i32.const 0x3F000000)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7E8) (i32.const 4)) ;; tanh
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_tanh) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA800) (i32.const 4)) ;; atan
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_atan) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA808) (i32.const 5)) ;; atan2
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_f32_atan2) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7F0) (i32.const 4)) ;; asin(x) = atan2(x, sqrt(1 - x*x))
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_call2 (call $lw_get_rt_f32_atan2) (call $ir_l (local.get $tmp))
+                (call $ir_un (i32.const 4) (call $ir_bin (i32.const 21) (call $ir_c (i32.const 0x3F800000)) (call $ir_bin (i32.const 22) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $tmp)))))
+                (local.get $is_tail))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA7F8) (i32.const 4)) ;; acos(x) = atan2(sqrt(1 - x*x), x)
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_call2 (call $lw_get_rt_f32_atan2)
+                (call $ir_un (i32.const 4) (call $ir_bin (i32.const 21) (call $ir_c (i32.const 0x3F800000)) (call $ir_bin (i32.const 22) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $tmp)))))
+                (call $ir_l (local.get $tmp))
+                (local.get $is_tail))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6F8) (i32.const 4)) ;; F32.read(s)
+          (then (return (call $ir_call1 (call $lw_get_rt_f32_read) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
         (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA200) (i32.const 8))  ;; from_u32
                     (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA290) (i32.const 8))) ;; from_nat
           (then (return (call $ir_new (i32.const 6) (i32.const 7) (call $lw_expr (local.get $args_head) (i32.const 0)) (i32.const 0) (i32.const 0)))))
@@ -1569,6 +3685,10 @@
                     (i32.const 0))
                   (i32.const 0))
                 (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA880) (i32.const 7)) ;; Array.set.fin(T, r) -> Pair.fst(r)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_fld (local.get $a0) (i32.const 0)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA240) (i32.const 3)) ;; set
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0)))
@@ -1592,7 +3712,89 @@
                     (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA428) (i32.const 4))) ;; size
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            ;; Base Array.size(T, a) -> Pair{a, len}; 1-arg Array.len(a) -> len
+            (if (i32.and (i32.ge_u (local.get $argc) (i32.const 2))
+                         (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA428) (i32.const 4)))
+              (then
+                (local.set $tmp (call $lw_alloc_local))
+                (return
+                  (call $ir_let (local.get $tmp) (local.get $a0)
+                    (call $ir_pair (call $ir_l (local.get $tmp)) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp))))))))
             (return (call $ir_new (i32.const 6) (i32.const 13) (local.get $a0) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5D8) (i32.const 4)) ;; fork(T, a) -> Pair{a, a}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_pair (call $ir_l (local.get $tmp)) (call $ir_l (local.get $tmp)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4C8) (i32.const 4)) ;; join(T, a, b) -> a
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_new (i32.const 4) (local.get $a1) (local.get $a0) (i32.const 0) (i32.const 0)))))
+        ;; Array.atomic.<op>(a, i, v) or Array.atomic.cas(a, i, x, v) -> Pair{a', old}
+        (if (i32.and (i32.ge_u (local.get $sl) (i32.const 7))
+                     (call $bytes_eq (local.get $sp) (i32.const 0xA5E0) (i32.const 7))) ;; atomic.
+          (then
+            (local.set $sp (i32.add (local.get $sp) (i32.const 7)))
+            (local.set $sl (i32.sub (local.get $sl) (i32.const 7)))
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5F0) (i32.const 3)) ;; cas(a, i, x, v)
+              (then
+                (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 4))) (i32.const 0)))
+                (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0)))
+                (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+                (local.set $val_ir (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+                (local.set $tmp (call $lw_alloc_local))      ;; arr
+                (local.set $cont_ir (call $lw_alloc_local))  ;; idx % len
+                (local.set $bop (call $lw_alloc_local))      ;; old
+                (return
+                  (call $ir_let (local.get $tmp) (local.get $a0)
+                    (call $ir_let (local.get $cont_ir)
+                      (call $ir_bin (i32.const 4) (local.get $a1) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp))))
+                      (call $ir_let (local.get $bop)
+                        (call $ir_new (i32.const 17) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)) (i32.const 0) (i32.const 0))
+                        (call $ir_pair
+                          (call $ir_if
+                            (call $ir_bin (i32.const 10) (call $ir_l (local.get $bop)) (local.get $a2))
+                            (call $ir_new (i32.const 18) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)) (local.get $val_ir) (i32.const 0))
+                            (call $ir_l (local.get $tmp)))
+                          (call $ir_l (local.get $bop)))))))))
+            ;; 3-arg atomic: add, min, max, and, or, xor, exch
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))      ;; arr
+            (local.set $cont_ir (call $lw_alloc_local))  ;; idx % len
+            (local.set $bop (call $lw_alloc_local))      ;; old
+            (local.set $val_ir (local.get $a2))          ;; default: exch -> v
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA100) (i32.const 3)) ;; add
+              (then (local.set $val_ir (call $ir_bin (i32.const 0) (call $ir_l (local.get $bop)) (local.get $a2)))))
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA128) (i32.const 3)) ;; and
+              (then (local.set $val_ir (call $ir_bin (i32.const 5) (call $ir_l (local.get $bop)) (local.get $a2)))))
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA130) (i32.const 2)) ;; or
+              (then (local.set $val_ir (call $ir_bin (i32.const 6) (call $ir_l (local.get $bop)) (local.get $a2)))))
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA138) (i32.const 3)) ;; xor
+              (then (local.set $val_ir (call $ir_bin (i32.const 7) (call $ir_l (local.get $bop)) (local.get $a2)))))
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA318) (i32.const 3)) ;; min
+              (then
+                (local.set $val_ir
+                  (call $ir_if (call $ir_bin (i32.const 12) (call $ir_l (local.get $bop)) (local.get $a2))
+                    (call $ir_l (local.get $bop)) (local.get $a2)))))
+            (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA320) (i32.const 3)) ;; max
+              (then
+                (local.set $val_ir
+                  (call $ir_if (call $ir_bin (i32.const 14) (call $ir_l (local.get $bop)) (local.get $a2))
+                    (call $ir_l (local.get $bop)) (local.get $a2)))))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir)
+                  (call $ir_bin (i32.const 4) (local.get $a1) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp))))
+                  (call $ir_let (local.get $bop)
+                    (call $ir_new (i32.const 17) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)) (i32.const 0) (i32.const 0))
+                    (call $ir_pair
+                      (call $ir_new (i32.const 18) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)) (local.get $val_ir) (i32.const 0))
+                      (call $ir_l (local.get $bop)))))))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA430) (i32.const 5)) ;; clone(T, arr) -> Pair{arr, copy}
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
@@ -1619,6 +3821,32 @@
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
             (return (call $ir_new (i32.const 20) (local.get $a0) (local.get $a1) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4E0) (i32.const 3)) ;; Array.map(..., f, a)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0))) ;; f
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0))) ;; a
+            (local.set $tmp (call $lw_alloc_local))      ;; src
+            (local.set $cont_ir (call $lw_alloc_local))  ;; len
+            (local.set $a2 (call $ir_new (i32.const 16) (call $ir_l (local.get $cont_ir)) (call $ir_c (i32.const 0)) (i32.const 0) (i32.const 0))) ;; dst
+            (local.set $val_ir (call $ir_l (local.get $tmp)))
+            (call $ir_set_next (local.get $a2) (local.get $val_ir))
+            (call $ir_set_next (local.get $val_ir) (local.get $a0))
+            (local.set $bop (call $ir_c (i32.const 0)))
+            (call $ir_set_next (local.get $a0) (local.get $bop))
+            (call $ir_set_next (local.get $bop) (call $ir_l (local.get $cont_ir)))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a1)
+                (call $ir_let (local.get $cont_ir) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp)))
+                  (call $ir_new (i32.const 8) (call $lw_get_rt_arr_map) (local.get $a2) (i32.const 5) (local.get $is_tail)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D0) (i32.const 7)) ;; Array.to_list(..., a)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_call3 (call $lw_get_rt_arr_to_list) (call $ir_l (local.get $tmp))
+                  (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp)))
+                  (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail))))))
       )
     )
 
@@ -1651,6 +3879,14 @@
           (then (return (call $ir_new (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA310) (i32.const 4)) ;; IO.args() -> Nil
           (then (return (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5F8) (i32.const 5)) ;; IO.write(s)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_un (i32.const 12) (call $ir_call1 (call $lw_get_rt_str_strip_nl) (local.get $a0) (i32.const 0))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA620) (i32.const 3)) ;; IO.die(s)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_new (i32.const 4) (call $ir_un (i32.const 12) (local.get $a0)) (call $ir_new (i32.const 22) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0)))))
       )
     )
     (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A0A8) (i32.const 7))
@@ -1672,6 +3908,8 @@
                     (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA180) (i32.const 5))) ;; is_eq
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (if (i32.eq (local.get $argc) (i32.const 1))
+              (then (return (call $lw_curry_fn (call $lw_get_rt_str_eq) (local.get $a0) (i32.const 1)))))
             (call $ir_set_next (local.get $a0) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
             (return (call $ir_new (i32.const 8) (call $lw_get_rt_str_eq) (local.get $a0) (i32.const 2) (local.get $is_tail)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4C8) (i32.const 4)) ;; join(xs, sep)
@@ -1679,6 +3917,146 @@
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
             (call $ir_set_next (local.get $a0) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
             (return (call $ir_new (i32.const 8) (call $lw_get_rt_str_join) (local.get $a0) (i32.const 2) (local.get $is_tail)))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA688) (i32.const 5))  ;; order
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA420) (i32.const 3))) ;; cmp -> Cmp (LT=13/EQ=14/GT=15)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (call $ir_call2 (call $lw_get_rt_str_cmp) (local.get $a0) (local.get $a1) (i32.const 0))
+                (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (local.get $tmp)))
+                  (call $ir_new (i32.const 10) (i32.const 13) (i32.const 0) (i32.const 0) (i32.const 0))
+                  (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 1)))
+                    (call $ir_new (i32.const 10) (i32.const 14) (i32.const 0) (i32.const 0) (i32.const 0))
+                    (call $ir_new (i32.const 10) (i32.const 15) (i32.const 0) (i32.const 0) (i32.const 0))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA190) (i32.const 5)) ;; is_lt -> cmp == 0
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_un (i32.const 2) (call $ir_call2 (call $lw_get_rt_str_cmp) (local.get $a0) (local.get $a1) (i32.const 0))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA198) (i32.const 5)) ;; is_le -> cmp <= 1
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_bin (i32.const 13) (call $ir_call2 (call $lw_get_rt_str_cmp) (local.get $a0) (local.get $a1) (i32.const 0)) (call $ir_c (i32.const 1))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A0) (i32.const 5)) ;; is_gt -> cmp == 2
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_bin (i32.const 10) (call $ir_call2 (call $lw_get_rt_str_cmp) (local.get $a0) (local.get $a1) (i32.const 0)) (call $ir_c (i32.const 2))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A8) (i32.const 5)) ;; is_ge -> cmp >= 1
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_bin (i32.const 15) (call $ir_call2 (call $lw_get_rt_str_cmp) (local.get $a0) (local.get $a1) (i32.const 0)) (call $ir_c (i32.const 1))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA490) (i32.const 8)) ;; is_empty(s)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_new (i32.const 21) (local.get $a0) (i32.const 0) (i32.const 0) (i32.const 0))) (call $ir_c (i32.const 10))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4D8) (i32.const 7)) ;; reverse(s)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_rev) (local.get $a0) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA668) (i32.const 11)) ;; starts_with(s, p)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_starts_with) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA678) (i32.const 9)) ;; ends_with(s, p)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_ends_with) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA550) (i32.const 8)) ;; contains(s, p)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (if (i32.eq (local.get $argc) (i32.const 1))
+              (then (return (call $lw_curry_fn (call $lw_get_rt_str_contains) (local.get $a0) (i32.const 1)))))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_contains) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA630) (i32.const 4)) ;; take(s, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_take) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA638) (i32.const 4)) ;; drop(s, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_drop) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA238) (i32.const 3)) ;; get(s, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_get) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D0) (i32.const 7)) ;; to_list(s)
+          (then (return (call $ir_call1 (call $lw_get_rt_str_to_list) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D8) (i32.const 9)) ;; from_list(cs)
+          (then (return (call $ir_call1 (call $lw_get_rt_str_from_list) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4D0) (i32.const 6)) ;; concat(xs)
+          (then (return (call $ir_call1 (call $lw_get_rt_str_concat) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA690) (i32.const 5)) ;; split(s, sep)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call4 (call $lw_get_rt_str_split) (local.get $a0) (local.get $a1)
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+              (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA698) (i32.const 5)) ;; lines(s)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call4 (call $lw_get_rt_str_split) (local.get $a0) (call $ir_c (i32.const 10))
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+              (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6A0) (i32.const 6)) ;; repeat(s, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call3 (call $lw_get_rt_str_repeat) (local.get $a0) (local.get $a1)
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6E8) (i32.const 8)) ;; to_upper(s)
+          (then (return (call $ir_call2 (call $lw_get_rt_str_case) (call $lw_expr (local.get $args_head) (i32.const 0)) (call $ir_c (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6F0) (i32.const 8)) ;; to_lower(s)
+          (then (return (call $ir_call2 (call $lw_get_rt_str_case) (call $lw_expr (local.get $args_head) (i32.const 0)) (call $ir_c (i32.const 1)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6B0) (i32.const 10)) ;; trim_start(s)
+          (then (return (call $ir_call1 (call $lw_get_rt_str_trim_start) (call $lw_expr (local.get $args_head) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6C0) (i32.const 8)) ;; trim_end(s) = rev(trim_start(rev(s)))
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_rev)
+              (call $ir_call1 (call $lw_get_rt_str_trim_start)
+                (call $ir_call2 (call $lw_get_rt_str_rev) (local.get $a0) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+                (i32.const 0))
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+              (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6C8) (i32.const 5)) ;; quote(s)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return
+              (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1))
+                (call $ir_bin (i32.const 40)
+                  (call $ir_call1 (call $lw_get_rt_str_quote_go) (local.get $a0) (i32.const 0))
+                  (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6A8) (i32.const 4)) ;; trim(s) = rev(trim_start(rev(trim_start(s))))
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_str_rev)
+              (call $ir_call1 (call $lw_get_rt_str_trim_start)
+                (call $ir_call2 (call $lw_get_rt_str_rev)
+                  (call $ir_call1 (call $lw_get_rt_str_trim_start) (local.get $a0) (i32.const 0))
+                  (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
+                (i32.const 0))
+              (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+              (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6C8) (i32.const 5)) ;; quote(s)
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (return
+              (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1))
+                (call $ir_bin (i32.const 40)
+                  (call $ir_call1 (call $lw_get_rt_str_quote_go) (local.get $a0) (i32.const 0))
+                  (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1)))))))
       )
     )
 
@@ -1720,8 +4098,30 @@
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (local.get $is_tail)))
             (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (local.get $is_tail)))
             (return (call $ir_new (i32.const 7) (local.get $a0) (local.get $a1) (local.get $a2) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA5D0) (i32.const 8)) ;; full_add(a, b, c) -> Pair{a^b^c, (a&b)|(c&(a^b))}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 2)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (local.set $val_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_let (local.get $val_ir) (local.get $a2)
+                    (call $ir_pair
+                      (call $ir_bin (i32.const 7) (call $ir_bin (i32.const 7) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir))) (call $ir_l (local.get $val_ir)))
+                      (call $ir_bin (i32.const 6)
+                        (call $ir_bin (i32.const 5) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                        (call $ir_bin (i32.const 5) (call $ir_l (local.get $val_ir))
+                          (call $ir_bin (i32.const 7) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir))))))))))))
       )
     )
+
+    ;; --- Bit.* ---
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A610) (i32.const 4))
+      (then (return (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (local.get $is_tail)))))
 
     ;; --- Maybe.* ---
     (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A2F8) (i32.const 6))
@@ -1774,7 +4174,43 @@
                       (call $lw_str_lit (i32.const 0xA3E0) (i32.const 1)) (i32.const 0))
                     (i32.const 0))
                   (call $lw_str_lit (i32.const 0xA040) (i32.const 4)) (i32.const 0)) ;; "None"
-                (i32.const 0)))))))
+                (i32.const 0)))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA270) (i32.const 4))  ;; pure
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA878) (i32.const 4))) ;; some
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_new (i32.const 10) (i32.const 6) (local.get $a0) (i32.const 1) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4E0) (i32.const 3)) ;; Maybe.map(..., f, m)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a1)
+                (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 6)))
+                  (call $ir_new (i32.const 10) (i32.const 6)
+                    (call $ir_new (i32.const 9) (local.get $a0) (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 0)) (i32.const 1) (i32.const 0))
+                    (i32.const 1) (i32.const 0))
+                  (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA130) (i32.const 2)) ;; Maybe.or(..., m, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 6)))
+                  (call $ir_l (local.get $tmp)) (local.get $a1))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA268) (i32.const 4)) ;; Maybe.bind(..., m, f)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 6)))
+                  (call $ir_new (i32.const 9) (local.get $a1) (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 0)) (i32.const 1) (local.get $is_tail))
+                  (call $ir_new (i32.const 10) (i32.const 5) (i32.const 0) (i32.const 0) (i32.const 0)))))))))
 
     ;; --- Result.* ---
     (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A460) (i32.const 7))
@@ -1806,7 +4242,42 @@
                     (call $ir_new (i32.const 1) (i32.const 17) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
                   (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
                   (local.get $a1) (i32.const 0))
-                (i32.const 0)))))))
+                (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA270) (i32.const 4)) ;; Result.pure(..., x) -> Done{x}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_new (i32.const 10) (i32.const 17) (local.get $a0) (i32.const 1) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4E0) (i32.const 3)) ;; Result.map(..., f, r)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a1)
+                (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 17)))
+                  (call $ir_new (i32.const 10) (i32.const 17)
+                    (call $ir_new (i32.const 9) (local.get $a0) (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 0)) (i32.const 1) (i32.const 0))
+                    (i32.const 1) (i32.const 0))
+                  (call $ir_l (local.get $tmp)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA130) (i32.const 2)) ;; Result.or(..., r, alt)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 17)))
+                  (call $ir_l (local.get $tmp)) (local.get $a1))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA268) (i32.const 4)) ;; Result.bind(..., r, f)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $tmp))) (call $ir_c (i32.const 17)))
+                  (call $ir_new (i32.const 9) (local.get $a1) (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 0)) (i32.const 1) (local.get $is_tail))
+                  (call $ir_l (local.get $tmp)))))))))
 
     ;; --- Pair.* ---
     (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A440) (i32.const 5))
@@ -1889,12 +4360,54 @@
                   (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 1) (i32.const 0) (i32.const 0))
                   (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0))
                 (i32.const 0)))))
-        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4D0) (i32.const 6))  ;; concat
-                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA280) (i32.const 6))) ;; append
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA280) (i32.const 6)) ;; append(..., xs, ys)
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
             (call $ir_set_next (local.get $a0) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
             (return (call $ir_new (i32.const 8) (call $lw_get_rt_list_cat) (local.get $a0) (i32.const 2) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4D0) (i32.const 6)) ;; concat(..., xss) -> flatten!
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call1 (call $lw_get_rt_list_concat) (local.get $a0) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA628) (i32.const 4)) ;; last(..., xs)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call1 (call $lw_get_rt_list_last) (local.get $a0) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA630) (i32.const 4)) ;; take(..., xs, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_list_take) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA638) (i32.const 4)) ;; drop(..., xs, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_list_drop) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA640) (i32.const 5)) ;; range(n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_list_range) (local.get $a0) (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA648) (i32.const 9)) ;; replicate(..., n, x)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call3 (call $lw_get_rt_list_rep) (local.get $a0) (local.get $a1) (call $ir_new (i32.const 10) (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA550) (i32.const 8)) ;; contains(..., eq, xs, x)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call3 (call $lw_get_rt_list_contains) (local.get $a0) (local.get $a1) (local.get $a2) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA658) (i32.const 4)) ;; sort(..., le, xs)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_list_sort) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA660) (i32.const 8)) ;; for_each(..., f, xs)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_list_for_each) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA4E0) (i32.const 3)) ;; map(..., f, xs)
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
@@ -1926,6 +4439,10 @@
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
             (call $ir_set_next (local.get $a0) (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
             (return (call $ir_new (i32.const 8) (call $lw_get_rt_list_get) (local.get $a0) (i32.const 2) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA880) (i32.const 7)) ;; Array.set.fin(T, r) -> Pair.fst(r)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_fld (local.get $a0) (i32.const 0)))))
         (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA240) (i32.const 3)) ;; set(..., xs, idx, val)
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0)))
@@ -1983,8 +4500,211 @@
           (then
             (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
             (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
-            (return (call $ir_new (i32.const 5) (i32.const 10) (local.get $a0) (local.get $a1) (i32.const 0)))))
+            (return (call $ir_bin (i32.const 10) (local.get $a0) (local.get $a1)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1D0) (i32.const 4)) ;; show(c) -> SCon{c, SNil{}}
+          (then
+            (local.set $a0 (call $lw_expr (local.get $args_head) (i32.const 0)))
+            (call $ir_set_next (local.get $a0) (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0)))
+            (return (call $ir_new (i32.const 10) (i32.const 11) (local.get $a0) (i32.const 2) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA420) (i32.const 3)) ;; cmp(a, b) -> LT/EQ/GT
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_if (call $ir_bin (i32.const 12) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                    (call $ir_new (i32.const 10) (i32.const 13) (i32.const 0) (i32.const 0) (i32.const 0))
+                    (call $ir_if (call $ir_bin (i32.const 10) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)))
+                      (call $ir_new (i32.const 10) (i32.const 14) (i32.const 0) (i32.const 0) (i32.const 0))
+                      (call $ir_new (i32.const 10) (i32.const 15) (i32.const 0) (i32.const 0) (i32.const 0)))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA700) (i32.const 8)) ;; is_digit
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 16)
+                (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 48)))
+                (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 57))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA720) (i32.const 8)) ;; is_upper
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 16)
+                (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 65)))
+                (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 90))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA728) (i32.const 8)) ;; is_lower
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 16)
+                (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 97)))
+                (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 122))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA708) (i32.const 8)) ;; is_alpha
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 17)
+                (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 65))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 90))))
+                (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 97))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 122)))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA710) (i32.const 8)) ;; is_alnum
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 17)
+                (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 48))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 57))))
+                (call $ir_bin (i32.const 17)
+                  (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 65))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 90))))
+                  (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 97))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 122))))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA718) (i32.const 8)) ;; is_space
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_bin (i32.const 17)
+                (call $ir_bin (i32.const 10) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 9))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 13)))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6E8) (i32.const 8)) ;; to_upper
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_if
+                (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 97))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 122))))
+                (call $ir_bin (i32.const 1) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                (call $ir_l (local.get $tmp)))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6F0) (i32.const 8)) ;; to_lower
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (return (call $ir_let (local.get $tmp) (call $lw_expr (local.get $args_head) (i32.const 0))
+              (call $ir_if
+                (call $ir_bin (i32.const 16) (call $ir_bin (i32.const 15) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 65))) (call $ir_bin (i32.const 13) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 90))))
+                (call $ir_bin (i32.const 0) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 32)))
+                (call $ir_l (local.get $tmp)))))))
         (return (call $lw_expr (local.get $args_head) (local.get $is_tail)))))
+
+    ;; --- Map.* ---
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A730) (i32.const 4))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 4)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 4)))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA228) (i32.const 3)) ;; Map.new -> MTip
+          (then (return (call $ir_new (i32.const 10) (i32.const 18) (i32.const 0) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA240) (i32.const 3)) ;; Map.set(..., m, k, v)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call3 (call $lw_get_rt_map_set) (local.get $a0) (local.get $a1) (local.get $a2) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA238) (i32.const 3)) ;; Map.get(..., d, m, k) -> Pair{m, v}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 3))) (i32.const 0))) ;; d
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0))) ;; m
+            (local.set $a2 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0))) ;; k
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a1)
+                (call $ir_let (local.get $cont_ir) (call $ir_call2 (call $lw_get_rt_map_lookup) (call $ir_l (local.get $tmp)) (local.get $a2) (i32.const 0))
+                  (call $ir_pair (call $ir_l (local.get $tmp))
+                    (call $ir_if (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_l (local.get $cont_ir))) (call $ir_c (i32.const 6)))
+                      (call $ir_fld (call $ir_l (local.get $cont_ir)) (i32.const 0))
+                      (local.get $a0))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA750) (i32.const 3)) ;; Map.has(..., m, k) -> Pair{m, Bool}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_pair (call $ir_l (local.get $tmp))
+                  (call $ir_bin (i32.const 10)
+                    (call $ir_tag (call $ir_call2 (call $lw_get_rt_map_lookup) (call $ir_l (local.get $tmp)) (local.get $a1) (i32.const 0)))
+                    (call $ir_c (i32.const 6))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA758) (i32.const 3)) ;; Map.pop(..., m, k) -> Pair{m', Maybe<V>}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $cont_ir (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_let (local.get $cont_ir) (local.get $a1)
+                  (call $ir_pair
+                    (call $ir_call2 (call $lw_get_rt_map_del) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)) (i32.const 0))
+                    (call $ir_call2 (call $lw_get_rt_map_lookup) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $cont_ir)) (i32.const 0))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA760) (i32.const 3)) ;; Map.del(..., m, k)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_del) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA428) (i32.const 4)) ;; Map.size(..., m)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_size) (local.get $a0) (call $ir_c (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA768) (i32.const 5)) ;; Map.union(..., m, n)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 2))) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_union) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D0) (i32.const 7)) ;; Map.to_list(..., m)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_to_list) (local.get $a0) (call $ir_c (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA770) (i32.const 4)) ;; Map.keys(..., m)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_to_list) (local.get $a0) (call $ir_c (i32.const 1)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA778) (i32.const 6)) ;; Map.values(..., m)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_to_list) (local.get $a0) (call $ir_c (i32.const 2)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D8) (i32.const 9)) ;; Map.from_list(..., kvs)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.sub (local.get $argc) (i32.const 1))) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_from_list) (local.get $a0) (call $ir_new (i32.const 10) (i32.const 18) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA780) (i32.const 3)) ;; Map.bit(key, pos)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_bit) (local.get $a0) (local.get $a1) (local.get $is_tail)))))))
+
+    ;; --- Set.* (backed by Map<&2, Unit>) ---
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A870) (i32.const 4))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 4)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 4)))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA228) (i32.const 3)) ;; Set.new
+          (then (return (call $ir_new (i32.const 10) (i32.const 18) (i32.const 0) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA100) (i32.const 3)) ;; Set.add(s, k)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call3 (call $lw_get_rt_map_set) (local.get $a0) (local.get $a1) (call $ir_c (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA750) (i32.const 3)) ;; Set.has(s, k) -> Pair{s, Bool}
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (local.set $tmp (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (local.get $a0)
+                (call $ir_pair (call $ir_l (local.get $tmp))
+                  (call $ir_bin (i32.const 10) (call $ir_tag (call $ir_call2 (call $lw_get_rt_map_lookup) (call $ir_l (local.get $tmp)) (local.get $a1) (i32.const 0))) (call $ir_c (i32.const 6))))))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA760) (i32.const 3)) ;; Set.del(s, k)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_del) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA428) (i32.const 4)) ;; Set.size(s)
+          (then (return (call $ir_call2 (call $lw_get_rt_map_size) (call $lw_expr (local.get $args_head) (i32.const 0)) (call $ir_c (i32.const 0)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA768) (i32.const 5)) ;; Set.union(a, b)
+          (then
+            (local.set $a0 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 0)) (i32.const 0)))
+            (local.set $a1 (call $lw_expr (call $lw_list_nth (local.get $args_head) (i32.const 1)) (i32.const 0)))
+            (return (call $ir_call2 (call $lw_get_rt_map_union) (local.get $a0) (local.get $a1) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D0) (i32.const 7)) ;; Set.to_list(s)
+          (then (return (call $ir_call2 (call $lw_get_rt_map_to_list) (call $lw_expr (local.get $args_head) (i32.const 0)) (call $ir_c (i32.const 1)) (local.get $is_tail)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA6D8) (i32.const 9)) ;; Set.from_list(ks)
+          (then (return (call $ir_call2 (call $lw_get_rt_set_from_list) (call $lw_expr (local.get $args_head) (i32.const 0)) (call $ir_new (i32.const 10) (i32.const 18) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $is_tail)))))))
 
     (i32.const 0)
   )
@@ -2151,8 +4871,10 @@
             (return
               (call $ir_new (i32.const 3) (local.get $tmp) (local.get $val_ir)
                 (call $ir_new (i32.const 7) (local.get $cond) (local.get $then_ir) (local.get $else_ir) (i32.const 0)) (i32.const 0)))))
-        ;; Unboxed Char: Chr{c} -> match c against val
-        (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA3F8) (i32.const 3)) ;; Chr
+        ;; Unboxed Char/U32/F32: Chr{c} / U32{w} / F32{w} -> match inner pat against val
+        (if (i32.or (call $lw_sym_eq (local.get $sym) (i32.const 0xA3F8) (i32.const 3)) ;; Chr
+            (i32.or (call $lw_sym_eq (local.get $sym) (i32.const 0xA380) (i32.const 3)) ;; U32
+                    (call $lw_sym_eq (local.get $sym) (i32.const 0xA388) (i32.const 3)))) ;; F32
           (then
             (local.set $fields (call $lw_ast_b (local.get $pat)))
             (if (i32.ne (local.get $fields) (i32.const 0))
@@ -2161,6 +4883,25 @@
                   (call $lw_match_pat (local.get $fields) (local.get $val_ir)
                     (local.get $cont_kind) (local.get $arg1) (local.get $arg2) (local.get $arg3) (local.get $else_ir) (local.get $is_tail)))))
             (return (call $lw_match_cont (local.get $cont_kind) (local.get $arg1) (local.get $arg2) (local.get $arg3) (local.get $else_ir) (local.get $is_tail)))))
+        ;; Unboxed Word: WNil{} -> unconditional match; WCon{head, tail} -> head = val & 1, tail = val >> 1
+        (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA600) (i32.const 4)) ;; WNil
+          (then
+            (return (call $lw_match_cont (local.get $cont_kind) (local.get $arg1) (local.get $arg2) (local.get $arg3) (local.get $else_ir) (local.get $is_tail)))))
+        (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA608) (i32.const 4)) ;; WCon{h, t}
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $lidx (call $lw_alloc_local)) ;; synthetic pair holding (val & 1, val >> 1)
+            (local.set $fields (call $lw_ast_b (local.get $pat)))
+            (local.set $sub_val
+              (call $ir_pair
+                (call $ir_bin (i32.const 5) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 1)))
+                (call $ir_bin (i32.const 9) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 1)))))
+            (local.set $then_ir
+              (call $ir_let (local.get $lidx) (local.get $sub_val)
+                (call $lw_match_fields (local.get $fields) (local.get $lidx) (i32.const 0)
+                  (local.get $cont_kind) (local.get $arg1) (local.get $arg2) (local.get $arg3) (local.get $else_ir) (local.get $is_tail))))
+            (global.set $lw_scope_len (local.get $saved_scope))
+            (return (call $ir_let (local.get $tmp) (local.get $val_ir) (local.get $then_ir)))))
         ;; Flat Array tree view: ALeaf{v} -> arr_len(a) == 1, v = arr_get(a, 0)
         (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA4F8) (i32.const 5)) ;; ALeaf
           (then
@@ -2731,6 +5472,132 @@
     (i32.const 0)
   )
 
+  ;; Wrap a 1-arg or 2-arg builtin symbol as a first-class curried closure (returns 0 if not a builtin)
+  (func $lw_builtin_as_val (param $sym i32) (result i32)
+    (local $ptr i32) (local $len i32) (local $sp i32) (local $sl i32)
+    (local $fid i32) (local $bop i32) (local $body i32) (local $tmp i32) (local $cur i32)
+    (local.set $ptr (call $sym_ptr (local.get $sym)))
+    (local.set $len (call $sym_len (local.get $sym)))
+    ;; U32.* or Nat.*
+    (if (i32.or (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A080) (i32.const 4))
+                (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A090) (i32.const 4)))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 4)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 4)))
+        ;; 1-arg: show, inc, dec, not, is_zero
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1D0) (i32.const 4)) ;; show
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 1) (call $ir_un (i32.const 9) (call $ir_l (i32.const 0)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA410) (i32.const 3)) ;; inc
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 1) (call $ir_bin (i32.const 0) (call $ir_l (i32.const 0)) (call $ir_c (i32.const 1)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        ;; 2-arg binops
+        (local.set $bop (i32.const -1))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA100) (i32.const 3)) (then (local.set $bop (i32.const 0))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA108) (i32.const 3)) (then (local.set $bop (i32.const 1))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA110) (i32.const 3)) (then (local.set $bop (i32.const 2))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA118) (i32.const 3)) (then (local.set $bop (i32.const 3))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA120) (i32.const 3)) (then (local.set $bop (i32.const 4))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA128) (i32.const 3)) (then (local.set $bop (i32.const 5))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA130) (i32.const 2)) (then (local.set $bop (i32.const 6))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA138) (i32.const 3)) (then (local.set $bop (i32.const 7))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA150) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA180) (i32.const 5))) (then (local.set $bop (i32.const 10))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA158) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA188) (i32.const 5))) (then (local.set $bop (i32.const 11))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA160) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA190) (i32.const 5))) (then (local.set $bop (i32.const 12))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA168) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA198) (i32.const 5))) (then (local.set $bop (i32.const 13))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA170) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A0) (i32.const 5))) (then (local.set $bop (i32.const 14))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA178) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A8) (i32.const 5))) (then (local.set $bop (i32.const 15))))
+        (if (i32.ge_s (local.get $bop) (i32.const 0))
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+            (if (i32.or (i32.eq (local.get $bop) (i32.const 3)) (i32.eq (local.get $bop) (i32.const 4)))
+              (then
+                (drop (call $lw_rt_finish (local.get $fid) (i32.const 2)
+                  (call $ir_if (call $ir_un (i32.const 2) (call $ir_l (i32.const 1)))
+                    (if (result i32) (i32.eq (local.get $bop) (i32.const 4))
+                      (then (call $ir_l (i32.const 0)))
+                      (else (call $ir_c (i32.const 0))))
+                    (call $ir_bin (local.get $bop) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)))))))
+              (else
+                (drop (call $lw_rt_finish (local.get $fid) (i32.const 2) (call $ir_bin (local.get $bop) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)))))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))))
+    ;; F32.*
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A088) (i32.const 4))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 4)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 4)))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1D0) (i32.const 4))
+          (then (return (call $lw_curry_fn (call $lw_get_rt_f32_show) (i32.const 0) (i32.const 0)))))))
+    ;; Bool.*
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A0B0) (i32.const 5))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 5)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 5)))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1D0) (i32.const 4)) ;; Bool.show
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 1) (call $ir_un (i32.const 10) (call $ir_l (i32.const 0)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA288) (i32.const 3)) ;; Bool.not
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 1) (call $ir_un (i32.const 2) (call $ir_l (i32.const 0)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))))
+    ;; String.*
+    (if (call $lw_sym_has_prefix (local.get $sym) (i32.const 0x0000A0A8) (i32.const 7))
+      (then
+        (local.set $sp (i32.add (local.get $ptr) (i32.const 7)))
+        (local.set $sl (i32.sub (local.get $len) (i32.const 7)))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1D0) (i32.const 4)) ;; String.show (identity)
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 1) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 1) (call $ir_l (i32.const 0))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (i32.or (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA150) (i32.const 2))
+                    (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA180) (i32.const 5))) ;; eq
+          (then (return (call $lw_curry_fn (call $lw_get_rt_str_eq) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA280) (i32.const 6)) ;; append
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 2) (call $ir_bin (i32.const 40) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA198) (i32.const 5)) ;; is_le
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 2)
+              (call $ir_bin (i32.const 13) (call $ir_call2 (call $lw_get_rt_str_cmp) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 1)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA190) (i32.const 5)) ;; is_lt
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 2)
+              (call $ir_un (i32.const 2) (call $ir_call2 (call $lw_get_rt_str_cmp) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A8) (i32.const 5)) ;; is_ge
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 2)
+              (call $ir_bin (i32.const 15) (call $ir_call2 (call $lw_get_rt_str_cmp) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 1)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
+        (if (call $lw_slice_eq (local.get $sp) (local.get $sl) (i32.const 0xA1A0) (i32.const 5)) ;; is_gt
+          (then
+            (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
+            (drop (call $lw_rt_finish (local.get $fid) (i32.const 2)
+              (call $ir_bin (i32.const 10) (call $ir_call2 (call $lw_get_rt_str_cmp) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 2)))))
+            (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))))
+    (i32.const 0)
+  )
+
   ;; Main expression lowering: AST node_id -> IR node_id
   (func $lw_expr (param $id i32) (param $is_tail i32) (result i32)
     (local $tag i32)
@@ -2785,33 +5652,10 @@
             (if (i32.eqz (i32.load offset=4 (call $ir_fn_off (local.get $fid))))
               (then (return (call $ir_new (i32.const 8) (local.get $fid) (i32.const 0) (i32.const 0) (local.get $is_tail)))))
             (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))
-        ;; 4. Builtin function used as first-class value (e.g. F32.show, U32.show, U32.add)
-        (if (call $lw_sym_has_prefix (local.get $a) (i32.const 0x0000A088) (i32.const 4)) ;; F32.*
-          (then
-            (if (call $lw_slice_eq (i32.add (call $sym_ptr (local.get $a)) (i32.const 4)) (i32.sub (call $sym_len (local.get $a)) (i32.const 4)) (i32.const 0xA1D0) (i32.const 4))
-              (then (return (call $lw_curry_fn (call $lw_get_rt_f32_show) (i32.const 0) (i32.const 0)))))))
-        (if (call $lw_sym_has_prefix (local.get $a) (i32.const 0x0000A080) (i32.const 4)) ;; U32.*
-          (then
-            (if (call $lw_slice_eq (i32.add (call $sym_ptr (local.get $a)) (i32.const 4)) (i32.sub (call $sym_len (local.get $a)) (i32.const 4)) (i32.const 0xA1D0) (i32.const 4)) ;; U32.show
-              (then
-                (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 5)))
-                (local.set $tmp (global.get $ir_table_cnt))
-                (global.set $ir_table_cnt (i32.add (local.get $tmp) (i32.const 1)))
-                (local.set $cur (call $ir_fn_off (local.get $fid)))
-                (i32.store offset=8 (local.get $cur) (i32.const 2))
-                (i32.store offset=12 (local.get $cur) (call $ir_new (i32.const 6) (i32.const 9) (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0)))
-                (i32.store offset=20 (local.get $cur) (local.get $tmp))
-                (return (call $ir_new (i32.const 14) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)))))
-            (if (call $lw_slice_eq (i32.add (call $sym_ptr (local.get $a)) (i32.const 4)) (i32.sub (call $sym_len (local.get $a)) (i32.const 4)) (i32.const 0xA100) (i32.const 3)) ;; U32.add
-              (then
-                (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 2) (i32.const 4)))
-                (local.set $cur (call $ir_fn_off (local.get $fid)))
-                (i32.store offset=8 (local.get $cur) (i32.const 2))
-                (i32.store offset=12 (local.get $cur)
-                  (call $ir_new (i32.const 5) (i32.const 0)
-                    (call $ir_new (i32.const 2) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0))
-                    (call $ir_new (i32.const 2) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0)))
-                (return (call $lw_curry_fn (local.get $fid) (i32.const 0) (i32.const 0)))))))
+        ;; 4. Builtin function used as first-class value (e.g. F32.show, U32.show, Nat.show, U32.is_le, String.is_le, ...)
+        (local.set $res (call $lw_builtin_as_val (local.get $a)))
+        (if (i32.ne (local.get $res) (i32.const 0))
+          (then (return (local.get $res))))
         ;; 5. Special constants False/True/Unit
         (if (call $lw_sym_eq (local.get $a) (i32.const 0xA010) (i32.const 4)) ;; True
           (then (return (call $ir_new (i32.const 1) (i32.const 1) (i32.const 0) (i32.const 0) (i32.const 0)))))
@@ -2979,10 +5823,27 @@
             (i32.or (call $lw_sym_eq (local.get $a) (i32.const 0xA380) (i32.const 3)) ;; U32{x} -> x
                     (call $lw_sym_eq (local.get $a) (i32.const 0xA388) (i32.const 3)))) ;; F32{x} -> x
           (then (return (call $lw_expr (local.get $b) (local.get $is_tail)))))
+        ;; WNil{} -> 0; WCon{h, t} -> (t << 1) | (h & 1)
+        (if (call $lw_sym_eq (local.get $a) (i32.const 0xA600) (i32.const 4)) ;; WNil
+          (then (return (call $ir_c (i32.const 0)))))
+        (if (call $lw_sym_eq (local.get $a) (i32.const 0xA608) (i32.const 4)) ;; WCon{h, t}
+          (then
+            (return
+              (call $ir_bin (i32.const 6)
+                (call $ir_bin (i32.const 8) (call $lw_expr (call $lw_list_nth (local.get $b) (i32.const 1)) (i32.const 0)) (call $ir_c (i32.const 1)))
+                (call $ir_bin (i32.const 5) (call $lw_expr (call $lw_list_nth (local.get $b) (i32.const 0)) (i32.const 0)) (call $ir_c (i32.const 1)))))))
         ;; ALeaf{v} -> 1-element flat array!
         (if (call $lw_sym_eq (local.get $a) (i32.const 0xA4F8) (i32.const 5)) ;; ALeaf
           (then
             (return (call $ir_new (i32.const 15) (call $lw_expr (local.get $b) (i32.const 0)) (i32.const 1) (i32.const 0) (i32.const 0)))))
+        ;; ANode{xs, ys} -> flat array concatenation!
+        (if (call $lw_sym_eq (local.get $a) (i32.const 0xA500) (i32.const 5)) ;; ANode
+          (then
+            (return
+              (call $ir_call2 (call $lw_get_rt_arr_join)
+                (call $lw_expr (call $lw_list_nth (local.get $b) (i32.const 0)) (i32.const 0))
+                (call $lw_expr (call $lw_list_nth (local.get $b) (i32.const 1)) (i32.const 0))
+                (local.get $is_tail)))))
         (local.set $args_ir (call $lw_lower_expr_list (local.get $b)))
         (local.set $argc (call $lw_list_len (local.get $b)))
         (return (call $ir_new (i32.const 10) (call $lw_ctor_tag (local.get $a)) (local.get $args_ir) (local.get $argc) (i32.const 0)))))
@@ -3029,12 +5890,38 @@
             (if (i32.eq (local.get $a) (i32.const 54)) (then (local.set $bop (i32.const 21)))) ;; f32 -
             (if (i32.eq (local.get $a) (i32.const 55)) (then (local.set $bop (i32.const 22)))) ;; f32 *
             (if (i32.eq (local.get $a) (i32.const 56)) (then (local.set $bop (i32.const 23)))) ;; f32 /
+            (if (i32.eq (local.get $a) (i32.const 57)) ;; f32 % -> a - floor(a/b)*b
+              (then
+                (local.set $tmp (call $lw_alloc_local))
+                (local.set $lidx (call $lw_alloc_local))
+                (return
+                  (call $ir_let (local.get $tmp) (call $lw_expr (local.get $b) (i32.const 0))
+                    (call $ir_let (local.get $lidx) (call $lw_expr (local.get $c) (i32.const 0))
+                      (call $ir_bin (i32.const 21)
+                        (call $ir_l (local.get $tmp))
+                        (call $ir_bin (i32.const 22)
+                          (call $ir_un (i32.const 6) (call $ir_bin (i32.const 23) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $lidx))))
+                          (call $ir_l (local.get $lidx)))))))))
             (if (i32.eq (local.get $a) (i32.const 63)) (then (local.set $bop (i32.const 24)))) ;; f32 ==
             (if (i32.eq (local.get $a) (i32.const 64)) (then (local.set $bop (i32.const 25)))) ;; f32 !=
             (if (i32.eq (local.get $a) (i32.const 65)) (then (local.set $bop (i32.const 26)))) ;; f32 <
             (if (i32.eq (local.get $a) (i32.const 66)) (then (local.set $bop (i32.const 27)))) ;; f32 <=
             (if (i32.eq (local.get $a) (i32.const 67)) (then (local.set $bop (i32.const 28)))) ;; f32 >
             (if (i32.eq (local.get $a) (i32.const 68)) (then (local.set $bop (i32.const 29)))))) ;; f32 >=
+        ;; Total U32/Nat div (bop=3: b==0 -> 0) and mod (bop=4: b==0 -> a)
+        (if (i32.or (i32.eq (local.get $bop) (i32.const 3)) (i32.eq (local.get $bop) (i32.const 4)))
+          (then
+            (local.set $tmp (call $lw_alloc_local))
+            (local.set $lidx (call $lw_alloc_local))
+            (return
+              (call $ir_let (local.get $tmp) (call $lw_expr (local.get $b) (i32.const 0))
+                (call $ir_let (local.get $lidx) (call $lw_expr (local.get $c) (i32.const 0))
+                  (call $ir_if
+                    (call $ir_un (i32.const 2) (call $ir_l (local.get $lidx)))
+                    (if (result i32) (i32.eq (local.get $bop) (i32.const 4))
+                      (then (call $ir_l (local.get $tmp)))
+                      (else (call $ir_c (i32.const 0))))
+                    (call $ir_bin (local.get $bop) (call $ir_l (local.get $tmp)) (call $ir_l (local.get $lidx)))))))))
         (return
           (call $ir_new (i32.const 5) (local.get $bop)
             (call $lw_expr (local.get $b) (i32.const 0))
@@ -3117,22 +6004,26 @@
         (local.set $argc (call $lw_list_len (local.get $a)))
         (return (call $ir_new (i32.const 15) (local.get $args_ir) (local.get $argc) (i32.const 0) (i32.const 0)))))
 
-    ;; E_ARR_GET (31): a=arr, b=idx
+    ;; E_ARR_GET (31): a=arr, b=idx -> Pair{arr, arr_get(arr, idx % len)}
     (if (i32.eq (local.get $tag) (i32.const 31))
       (then
+        (local.set $tmp (call $lw_alloc_local))
         (return
-          (call $ir_new (i32.const 17)
-            (call $lw_expr (local.get $a) (i32.const 0))
-            (call $lw_expr (local.get $b) (i32.const 0)) (i32.const 0) (i32.const 0)))))
+          (call $ir_let (local.get $tmp) (call $lw_expr (local.get $a) (i32.const 0))
+            (call $ir_pair (call $ir_l (local.get $tmp))
+              (call $ir_new (i32.const 17) (call $ir_l (local.get $tmp))
+                (call $ir_bin (i32.const 4) (call $lw_expr (local.get $b) (i32.const 0)) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp))))
+                (i32.const 0) (i32.const 0)))))))
 
-    ;; E_ARR_SET (32): a=arr, b=idx, c=val
+    ;; E_ARR_SET (32): a=arr, b=idx, c=val -> arr_set(arr, idx % len, val)
     (if (i32.eq (local.get $tag) (i32.const 32))
       (then
+        (local.set $tmp (call $lw_alloc_local))
         (return
-          (call $ir_new (i32.const 18)
-            (call $lw_expr (local.get $a) (i32.const 0))
-            (call $lw_expr (local.get $b) (i32.const 0))
-            (call $lw_expr (local.get $c) (i32.const 0)) (i32.const 0)))))
+          (call $ir_let (local.get $tmp) (call $lw_expr (local.get $a) (i32.const 0))
+            (call $ir_new (i32.const 18) (call $ir_l (local.get $tmp))
+              (call $ir_bin (i32.const 4) (call $lw_expr (local.get $b) (i32.const 0)) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp))))
+              (call $lw_expr (local.get $c) (i32.const 0)) (i32.const 0))))))
 
     ;; E_DO (33): a=stmts_head, b=monad_ty
     (if (i32.eq (local.get $tag) (i32.const 33))
@@ -3178,6 +6069,9 @@
     (call $lw_reg_ctor (call $sym_intern (i32.const 0xA350) (i32.const 2)) (i32.const 15) (i32.const 0) (i32.const 0)) ;; GT
     (call $lw_reg_ctor (call $sym_intern (i32.const 0xA358) (i32.const 4)) (i32.const 16) (i32.const 1) (i32.const 0)) ;; Fail
     (call $lw_reg_ctor (call $sym_intern (i32.const 0xA360) (i32.const 4)) (i32.const 17) (i32.const 1) (i32.const 0)) ;; Done
+    (call $lw_reg_ctor (call $sym_intern (i32.const 0xA738) (i32.const 4)) (i32.const 18) (i32.const 0) (i32.const 0)) ;; MTip
+    (call $lw_reg_ctor (call $sym_intern (i32.const 0xA740) (i32.const 5)) (i32.const 19) (i32.const 2) (i32.const 0)) ;; MLeaf
+    (call $lw_reg_ctor (call $sym_intern (i32.const 0xA748) (i32.const 5)) (i32.const 20) (i32.const 3) (i32.const 0)) ;; MNode
   )
 
   ;; Helper: emit IR_STR for a static literal in compiler memory
@@ -3202,8 +6096,42 @@
     (i32.const 0)
   )
 
-  ;; Format user ADT value of D_TYPE `dt` up to nesting depth `depth`
-  (func $lw_format_adt (param $val_ir i32) (param $dt i32) (param $depth i32) (result i32)
+  ;; Find D_DEF AST node by name symbol
+  (func $lw_find_def_decl (param $sym i32) (result i32)
+    (local $d i32)
+    (local.set $d (global.get $lw_decls))
+    (block $done
+      (loop $lp
+        (br_if $done (i32.eqz (local.get $d)))
+        (if (i32.and (i32.eq (call $lw_ast_tag (local.get $d)) (i32.const 1))
+                     (i32.eq (call $lw_ast_a (local.get $d)) (local.get $sym)))
+          (then (return (local.get $d))))
+        (local.set $d (call $lw_ast_next (local.get $d)))
+        (br $lp)))
+    (i32.const 0)
+  )
+
+  ;; Substitute a type param E_VAR against D_TYPE's params_head and call-site targs_head
+  (func $lw_subst_ty (param $fty i32) (param $params_head i32) (param $targs_head i32) (result i32)
+    (local $p i32) (local $a i32) (local $fsym i32)
+    (if (i32.or (i32.eqz (local.get $fty)) (i32.eqz (local.get $targs_head))) (then (return (local.get $fty))))
+    (if (i32.ne (call $lw_ast_tag (local.get $fty)) (i32.const 10)) (then (return (local.get $fty))))
+    (local.set $fsym (call $lw_ast_a (local.get $fty)))
+    (local.set $p (local.get $params_head))
+    (local.set $a (local.get $targs_head))
+    (block $done
+      (loop $lp
+        (br_if $done (i32.or (i32.eqz (local.get $p)) (i32.eqz (local.get $a))))
+        (if (i32.eq (call $lw_ast_a (local.get $p)) (local.get $fsym))
+          (then (return (local.get $a))))
+        (local.set $p (call $lw_ast_next (local.get $p)))
+        (local.set $a (call $lw_ast_next (local.get $a)))
+        (br $lp)))
+    (local.get $fty)
+  )
+
+  ;; Format user ADT value of D_TYPE `dt` with optional `targs_head` up to nesting depth `depth`
+  (func $lw_format_adt (param $val_ir i32) (param $dt i32) (param $targs_head i32) (param $depth i32) (result i32)
     (local $tmp i32)
     (local $c i32)
     (local $ctag i32)
@@ -3240,7 +6168,8 @@
             (local.set $fstr
               (call $lw_format_val_d
                 (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (local.get $fidx) (i32.const 0) (i32.const 0))
-                (call $lw_ast_b (local.get $f)) (i32.const 0) (i32.sub (local.get $depth) (i32.const 1))))
+                (call $lw_subst_ty (call $lw_ast_b (local.get $f)) (call $lw_ast_b (local.get $dt)) (local.get $targs_head))
+                (i32.const 0) (i32.sub (local.get $depth) (i32.const 1))))
             (if (i32.eqz (local.get $fstr))
               (then
                 (local.set $fstr
@@ -3268,43 +6197,60 @@
     (call $ir_new (i32.const 3) (local.get $tmp) (local.get $val_ir) (local.get $chain) (i32.const 0))
   )
 
-  ;; Format right-nested Pair elements: (a, (b, c)) -> "a, b, c"
-  (func $lw_format_pair_elems (param $val_ir i32) (param $ty_ast i32) (param $depth i32) (result i32)
+  ;; Extract (t1, t2) if ty_ast is a pair-like type (A & B, Pair(A,B), Sigma<...,A,_=>B>, E_ALL)
+  ;; Writes t2 into local or returns 1 if pair-like; simpler: direct helper $lw_format_pair_elems(val, t1, t2, depth)
+  (func $lw_format_pair_elems (param $val_ir i32) (param $t1 i32) (param $t2 i32) (param $depth i32) (result i32)
     (local $tmp i32)
     (local $f1 i32)
     (local $f2 i32)
-    (local $t2 i32)
+    (local $sym i32)
+    (local $args i32)
+    (local $sub1 i32)
+    (local $sub2 i32)
     (local.set $tmp (call $lw_alloc_local))
-    (local.set $f1 (call $lw_format_val_d
-      (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 0) (i32.const 0) (i32.const 0))
-      (call $lw_ast_b (local.get $ty_ast)) (i32.const 0) (local.get $depth)))
-    (local.set $t2 (call $lw_ast_c (local.get $ty_ast)))
-    (if (i32.and (i32.ne (local.get $t2) (i32.const 0))
-          (i32.and (i32.eq (call $lw_ast_tag (local.get $t2)) (i32.const 23))
-                   (i32.eq (call $lw_ast_a (local.get $t2)) (i32.const 58))))
+    (local.set $f1 (call $lw_format_val_d (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 0)) (local.get $t1) (i32.const 0) (local.get $depth)))
+    (local.set $f2 (i32.const 0))
+    ;; Right-flatten if t2 is A & B, Pair(A, B), or Sigma<..., A, _ => B>
+    (if (i32.ne (local.get $t2) (i32.const 0))
       (then
-        (local.set $f2 (call $lw_format_pair_elems
-          (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 1) (i32.const 0) (i32.const 0))
-          (local.get $t2) (local.get $depth))))
-      (else
-        (local.set $f2 (call $lw_format_val_d
-          (call $ir_new (i32.const 11) (call $ir_new (i32.const 2) (local.get $tmp) (i32.const 0) (i32.const 0) (i32.const 0)) (i32.const 1) (i32.const 0) (i32.const 0))
-          (local.get $t2) (i32.const 0) (local.get $depth)))))
-    (if (i32.or (i32.eqz (local.get $f1)) (i32.eqz (local.get $f2)))
+        (if (i32.and (i32.eq (call $lw_ast_tag (local.get $t2)) (i32.const 23)) (i32.eq (call $lw_ast_a (local.get $t2)) (i32.const 58)))
+          (then
+            (local.set $f2 (call $lw_format_pair_elems (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 1))
+              (call $lw_ast_b (local.get $t2)) (call $lw_ast_c (local.get $t2)) (local.get $depth)))))
+        (if (i32.and (i32.eqz (local.get $f2))
+              (i32.and (i32.eq (call $lw_ast_tag (local.get $t2)) (i32.const 16))
+                       (i32.eq (call $lw_ast_tag (call $lw_ast_a (local.get $t2))) (i32.const 10))))
+          (then
+            (local.set $sym (call $lw_ast_a (call $lw_ast_a (local.get $t2))))
+            (local.set $args (call $lw_ast_b (local.get $t2)))
+            (if (i32.and (call $lw_sym_eq (local.get $sym) (i32.const 0xA038) (i32.const 4)) (i32.ge_u (call $lw_list_len (local.get $args)) (i32.const 2))) ;; Pair
+              (then
+                (local.set $f2 (call $lw_format_pair_elems (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 1))
+                  (call $lw_list_nth (local.get $args) (i32.const 0)) (call $lw_list_nth (local.get $args) (i32.const 1)) (local.get $depth)))))
+            (if (i32.and (call $lw_sym_eq (local.get $sym) (i32.const 0xA868) (i32.const 5)) (i32.ge_u (call $lw_list_len (local.get $args)) (i32.const 4))) ;; Sigma
+              (then
+                (local.set $sub1 (call $lw_list_nth (local.get $args) (i32.const 2)))
+                (local.set $sub2 (call $lw_list_nth (local.get $args) (i32.const 3)))
+                (if (i32.eq (call $lw_ast_tag (local.get $sub2)) (i32.const 17)) (then (local.set $sub2 (call $lw_ast_b (local.get $sub2)))))
+                (local.set $f2 (call $lw_format_pair_elems (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 1))
+                  (local.get $sub1) (local.get $sub2) (local.get $depth)))))))))
+    (if (i32.eqz (local.get $f2))
+      (then
+        (local.set $f2 (call $lw_format_val_d (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 1)) (local.get $t2) (i32.const 0) (local.get $depth)))))
+    (if (i32.and (i32.eqz (local.get $f1)) (i32.eqz (local.get $f2)))
       (then (return (i32.const 0))))
-    (call $ir_new (i32.const 3) (local.get $tmp) (local.get $val_ir)
-      (call $ir_new (i32.const 5) (i32.const 40)
-        (local.get $f1)
-        (call $ir_new (i32.const 5) (i32.const 40)
-          (call $lw_str_lit (i32.const 0xA3D8) (i32.const 2))
-          (local.get $f2) (i32.const 0))
-        (i32.const 0))
-      (i32.const 0))
+    (if (i32.eqz (local.get $f1))
+      (then (local.set $f1 (call $ir_un (i32.const 9) (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 0))))))
+    (if (i32.eqz (local.get $f2))
+      (then (local.set $f2 (call $ir_un (i32.const 9) (call $ir_fld (call $ir_l (local.get $tmp)) (i32.const 1))))))
+    (call $ir_let (local.get $tmp) (local.get $val_ir)
+      (call $ir_bin (i32.const 40) (local.get $f1)
+        (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3D8) (i32.const 2)) (local.get $f2))))
   )
 
   ;; Format a value of known AST type `ty_ast` into a Bend String IR node.
   (func $lw_format_val (param $val_ir i32) (param $ty_ast i32) (param $top i32) (result i32)
-    (call $lw_format_val_d (local.get $val_ir) (local.get $ty_ast) (local.get $top) (i32.const 4))
+    (call $lw_format_val_d (local.get $val_ir) (local.get $ty_ast) (local.get $top) (i32.const 8))
   )
 
   (func $lw_format_val_d (param $val_ir i32) (param $ty_ast i32) (param $top i32) (param $depth i32) (result i32)
@@ -3323,10 +6269,22 @@
     (if (i32.eq (local.get $tag) (i32.const 27))
       (then
         (return (call $ir_new (i32.const 4) (local.get $val_ir) (call $lw_str_lit (i32.const 0xA3C0) (i32.const 4)) (i32.const 0) (i32.const 0)))))
+    ;; E_ALL (26): Sigma (&y:A -> B or exs y:A, B) -> format as (fst: A, snd: B)
+    (if (i32.and (i32.eq (local.get $tag) (i32.const 26)) (i32.ne (call $lw_ast_a (local.get $ty_ast)) (i32.const 0)))
+      (then
+        (local.set $f1 (call $lw_format_pair_elems (local.get $val_ir)
+          (call $lw_ast_b (call $lw_ast_a (local.get $ty_ast))) (call $lw_ast_b (local.get $ty_ast)) (local.get $depth)))
+        (if (i32.ne (local.get $f1) (i32.const 0))
+          (then
+            (return
+              (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3D0) (i32.const 1))
+                (call $ir_bin (i32.const 40) (local.get $f1) (call $lw_str_lit (i32.const 0xA3E0) (i32.const 1)))))))
+        (return (i32.const 0))))
     ;; E_BIN (23) with '&' (58) -> Pair (T1 & T2 & ...)
     (if (i32.and (i32.eq (local.get $tag) (i32.const 23)) (i32.eq (call $lw_ast_a (local.get $ty_ast)) (i32.const 58)))
       (then
-        (local.set $f1 (call $lw_format_pair_elems (local.get $val_ir) (local.get $ty_ast) (local.get $depth)))
+        (local.set $f1 (call $lw_format_pair_elems (local.get $val_ir)
+          (call $lw_ast_b (local.get $ty_ast)) (call $lw_ast_c (local.get $ty_ast)) (local.get $depth)))
         (if (i32.ne (local.get $f1) (i32.const 0))
           (then
             (return
@@ -3405,10 +6363,87 @@
                           (call $lw_str_lit (i32.const 0xA520) (i32.const 1)) ;; "]"
                           (i32.const 0))
                         (i32.const 0)))))))
+            ;; Pair(A, B) -> "(" ++ pair_elems(A, B) ++ ")"
+            (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA038) (i32.const 4)) ;; Pair
+              (then
+                (local.set $dt (call $lw_ast_b (local.get $ty_ast)))
+                (if (i32.ge_u (call $lw_list_len (local.get $dt)) (i32.const 2))
+                  (then
+                    (local.set $f1 (call $lw_format_pair_elems (local.get $val_ir)
+                      (call $lw_list_nth (local.get $dt) (i32.const 0)) (call $lw_list_nth (local.get $dt) (i32.const 1)) (local.get $depth)))
+                    (if (i32.ne (local.get $f1) (i32.const 0))
+                      (then
+                        (return
+                          (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3D0) (i32.const 1))
+                            (call $ir_bin (i32.const 40) (local.get $f1) (call $lw_str_lit (i32.const 0xA3E0) (i32.const 1)))))))))))
+            ;; Sigma<q1, q2, A, _ => B> -> "(" ++ pair_elems(A, B) ++ ")"
+            (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA868) (i32.const 5)) ;; Sigma
+              (then
+                (local.set $dt (call $lw_ast_b (local.get $ty_ast)))
+                (if (i32.ge_u (call $lw_list_len (local.get $dt)) (i32.const 4))
+                  (then
+                    (local.set $f2 (call $lw_list_nth (local.get $dt) (i32.const 3)))
+                    (if (i32.eq (call $lw_ast_tag (local.get $f2)) (i32.const 17)) (then (local.set $f2 (call $lw_ast_b (local.get $f2)))))
+                    (local.set $f1 (call $lw_format_pair_elems (local.get $val_ir)
+                      (call $lw_list_nth (local.get $dt) (i32.const 2)) (local.get $f2) (local.get $depth)))
+                    (if (i32.ne (local.get $f1) (i32.const 0))
+                      (then
+                        (return
+                          (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3D0) (i32.const 1))
+                            (call $ir_bin (i32.const 40) (local.get $f1) (call $lw_str_lit (i32.const 0xA3E0) (i32.const 1)))))))))))
+            ;; Array<..., ElemTy> -> "[" ++ join_elems(arr) ++ "]"
+            (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA820) (i32.const 5)) ;; Array
+              (then
+                (local.set $dt (call $lw_ast_b (local.get $ty_ast)))
+                (local.set $tmp (call $lw_list_len (local.get $dt)))
+                (if (i32.gt_u (local.get $tmp) (i32.const 0))
+                  (then
+                    (local.set $dt (call $lw_list_nth (local.get $dt) (i32.sub (local.get $tmp) (i32.const 1))))
+                    ;; Emit tiny recursive helper f(arr=0, idx=1, len=2)
+                    (local.set $prev_nl (global.get $lw_nlocals))
+                    (global.set $lw_nlocals (i32.const 3))
+                    (local.set $fid (call $lw_add_fn (i32.const 0) (i32.const 3) (i32.const 4)))
+                    (local.set $f1
+                      (call $lw_format_val_d
+                        (call $ir_new (i32.const 17) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0) (i32.const 0))
+                        (local.get $dt) (i32.const 0) (i32.sub (local.get $depth) (i32.const 1))))
+                    (if (i32.eqz (local.get $f1))
+                      (then (local.set $f1 (call $ir_un (i32.const 9) (call $ir_new (i32.const 17) (call $ir_l (i32.const 0)) (call $ir_l (i32.const 1)) (i32.const 0) (i32.const 0))))))
+                    (local.set $f2
+                      (call $ir_if (call $ir_bin (i32.const 15) (call $ir_l (i32.const 1)) (call $ir_l (i32.const 2)))
+                        (call $ir_new (i32.const 10) (i32.const 10) (i32.const 0) (i32.const 0) (i32.const 0))
+                        (call $ir_if (call $ir_bin (i32.const 15) (call $ir_bin (i32.const 0) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1))) (call $ir_l (i32.const 2)))
+                          (local.get $f1)
+                          (call $ir_bin (i32.const 40) (local.get $f1)
+                            (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3D8) (i32.const 2))
+                              (call $ir_call3 (local.get $fid) (call $ir_l (i32.const 0)) (call $ir_bin (i32.const 0) (call $ir_l (i32.const 1)) (call $ir_c (i32.const 1))) (call $ir_l (i32.const 2)) (i32.const 0)))))))
+                    (drop (call $lw_rt_finish (local.get $fid) (global.get $lw_nlocals) (local.get $f2)))
+                    (global.set $lw_nlocals (local.get $prev_nl))
+                    (local.set $tmp (call $lw_alloc_local))
+                    (return
+                      (call $ir_let (local.get $tmp) (local.get $val_ir)
+                        (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA518) (i32.const 1))
+                          (call $ir_bin (i32.const 40)
+                            (call $ir_call3 (local.get $fid) (call $ir_l (local.get $tmp)) (call $ir_c (i32.const 0)) (call $ir_un (i32.const 13) (call $ir_l (local.get $tmp))) (i32.const 0))
+                            (call $lw_str_lit (i32.const 0xA520) (i32.const 1))))))))))
             ;; User parameterized ADT<...>
             (local.set $dt (call $lw_find_type_decl (local.get $sym)))
             (if (i32.ne (local.get $dt) (i32.const 0))
-              (then (return (call $lw_format_adt (local.get $val_ir) (local.get $dt) (local.get $depth)))))))
+              (then (return (call $lw_format_adt (local.get $val_ir) (local.get $dt) (call $lw_ast_b (local.get $ty_ast)) (local.get $depth)))))
+            ;; User type family / alias D_DEF (e.g. pick(U32) -> {t == t : Type}, Witness(x) -> Unit)
+            (if (i32.gt_s (local.get $depth) (i32.const 0))
+              (then
+                (local.set $dt (call $lw_find_def_decl (local.get $sym)))
+                (if (i32.ne (local.get $dt) (i32.const 0))
+                  (then
+                    (local.set $f1 (call $lw_ast_d (local.get $dt)))
+                    (if (i32.and (i32.ne (local.get $f1) (i32.const 0)) (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 17))) ;; E_LAM
+                      (then (local.set $f1 (call $lw_ast_b (local.get $f1)))))
+                    (if (i32.and (i32.ne (local.get $f1) (i32.const 0))
+                          (i32.or (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 27))
+                          (i32.or (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 23))
+                                  (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 10)))))
+                      (then (return (call $lw_format_val_d (local.get $val_ir) (local.get $f1) (local.get $top) (i32.sub (local.get $depth) (i32.const 1))))))))))))
         (return (i32.const 0))))
     ;; E_VAR (10): Nat, Bool, Unit, String, U32, or User D_TYPE
     (if (i32.eq (local.get $tag) (i32.const 10))
@@ -3432,16 +6467,22 @@
         (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA018) (i32.const 4))
           (then
             (return (call $ir_new (i32.const 4) (local.get $val_ir) (call $lw_str_lit (i32.const 0xA3B8) (i32.const 6)) (i32.const 0) (i32.const 0)))))
-        ;; String -> "\"" ++ v ++ "\""
+        ;; String -> "\"" ++ str_quote_go(v) ++ "\""
         (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA378) (i32.const 6))
           (then
             (return
-              (call $ir_new (i32.const 5) (i32.const 40)
-                (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1))
-                (call $ir_new (i32.const 5) (i32.const 40)
-                  (local.get $val_ir)
-                  (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1)) (i32.const 0))
-                (i32.const 0)))))
+              (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1))
+                (call $ir_bin (i32.const 40)
+                  (call $ir_call1 (call $lw_get_rt_str_quote_go) (local.get $val_ir) (i32.const 0))
+                  (call $lw_str_lit (i32.const 0xA3C8) (i32.const 1)))))))
+        ;; Char -> "'" ++ char_esc(v, 39) ++ "'"
+        (if (call $lw_sym_eq (local.get $sym) (i32.const 0xA818) (i32.const 4))
+          (then
+            (return
+              (call $ir_bin (i32.const 40) (call $lw_str_lit (i32.const 0xA828) (i32.const 1))
+                (call $ir_bin (i32.const 40)
+                  (call $ir_call2 (call $lw_get_rt_char_esc) (local.get $val_ir) (call $ir_c (i32.const 39)) (i32.const 0))
+                  (call $lw_str_lit (i32.const 0xA828) (i32.const 1)))))))
         ;; U32 (only format when nested inside Pair/List/ADT, not at top-level!)
         (if (i32.and (i32.eqz (local.get $top)) (call $lw_sym_eq (local.get $sym) (i32.const 0xA380) (i32.const 3)))
           (then
@@ -3473,7 +6514,20 @@
         ;; User D_TYPE -> Ctor{f0, f1, ...}
         (local.set $dt (call $lw_find_type_decl (local.get $sym)))
         (if (i32.ne (local.get $dt) (i32.const 0))
-          (then (return (call $lw_format_adt (local.get $val_ir) (local.get $dt) (local.get $depth)))))))
+          (then (return (call $lw_format_adt (local.get $val_ir) (local.get $dt) (i32.const 0) (local.get $depth)))))
+        ;; User 0-arg type alias D_DEF
+        (if (i32.gt_s (local.get $depth) (i32.const 0))
+          (then
+            (local.set $dt (call $lw_find_def_decl (local.get $sym)))
+            (if (i32.ne (local.get $dt) (i32.const 0))
+              (then
+                (local.set $f1 (call $lw_ast_d (local.get $dt)))
+                (if (i32.and (i32.ne (local.get $f1) (i32.const 0))
+                      (i32.or (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 27))
+                      (i32.or (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 23))
+                      (i32.or (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 16))
+                              (i32.eq (call $lw_ast_tag (local.get $f1)) (i32.const 10))))))
+                  (then (return (call $lw_format_val_d (local.get $val_ir) (local.get $f1) (local.get $top) (i32.sub (local.get $depth) (i32.const 1))))))))))))
     (i32.const 0)
   )
 
@@ -3493,7 +6547,7 @@
     ;; Reset IR state
     (global.set $ir_fn_cnt (i32.const 0))
     (global.set $ir_ctor_cnt (i32.const 0))
-    (global.set $ir_next_tag (i32.const 20))
+    (global.set $ir_next_tag (i32.const 24))
     (global.set $ir_str_cnt (i32.const 0))
     (global.set $ir_str_data_cur (i32.const 0x0100))
     (global.set $ir_table_cnt (i32.const 0))
@@ -3520,6 +6574,7 @@
     (global.set $lw_rt_list_zip (i32.const -1))
     (global.set $lw_rt_f32_show (i32.const -1))
     (global.set $lw_rt_f32_frac (i32.const -1))
+    (memory.fill (i32.const 0x00C98000) (i32.const 0xff) (i32.const 1024))
     (global.set $lw_decls (local.get $decls))
     (call $lw_init_builtin_ctors)
 

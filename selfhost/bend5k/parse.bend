@@ -215,23 +215,23 @@ def pba(c: U32) -> Bool:
     case 93: True{}
     case 125: True{}
     case _: False{}
-def pbb(toks: List<&2,Tok>,done: Bool,hit: Bool,+target: U32,+d: U32) -> Bool:
-  match toks done:
-    case _ True{}: hit
-    case Nil{} False{}: False{}
-    case Con{Tok{TkNewline{},_},_} False{}: False{}
-    case Con{Tok{TkIndent{},_},_} False{}: False{}
-    case Con{Tok{TkDedent{},_},_} False{}: False{}
-    case Con{Tok{TkEof{},_},_} False{}: False{}
-    case Con{Tok{TkSym{+c},_},t} False{}:
+def pbb(toks: List<&2,Tok>,+target: U32,+d: U32) -> Bool:
+  match toks:
+    case Nil{}: False{}
+    case Con{Tok{TkNewline{},_},_}: False{}
+    case Con{Tok{TkIndent{},_},_}: False{}
+    case Con{Tok{TkDedent{},_},_}: False{}
+    case Con{Tok{TkEof{},_},_}: False{}
+    case Con{Tok{TkSym{+c},_},t}:
       +z = U32.is_zero(d)
-      +eq = Bool.and(z,U32.is_eq(c,target))
-      pbb(t,Bool.or(eq,Bool.and(z,pba(c))),eq,target,lxaj(c,d))
-    case Con{_,t} False{}: pbb(t,False{},False{},target,d)
+      Bool.pick(Bool,Bool.and(z,U32.is_eq(c,target)),True{},
+        Bool.pick(Bool,Bool.and(z,pba(c)),False{},pbb(t,target,lxaj(c,d))))
+    case Con{_,t}: pbb(t,target,d)
 def pbc(toks: List<&2,Tok>,target: U32) -> Bool:
   match toks:
     case Con{Tok{TkKw{_},_},_}: False{}
-    case xs: pbb(xs,False{},False{},target,0)
+    case Con{Tok{TkIdent{_},_},Con{Tok{TkSym{40},_},_}}: False{}
+    case xs: pbb(xs,target,0)
 def pbd(fuel: Nat,done: Bool,hit: Bool,toks: List<&2,Tok>,+d: U32) -> Bool:
   match fuel done toks:
     case _ True{} _: hit

@@ -10,27 +10,24 @@ def um_set(m: U32Map,+k: U32,v: U32) -> U32Map:
 def um_get(m: U32Map,+k: U32) -> U32:
   match m:
     case UM0{}: 0
-    case WA1{t}: ra_vec_get(U32,8n,0,k,t)
+    case WA1{t}: ra_vec_get_go(U32,t,k,0)
 def L2K() -> Nat: U32.to_nat(2048)
 def lbb(m: U32Map,k: U32) -> U32:
   +v = um_get(m,k)
   u32_sel(U32.is_zero(v),0,U32.sub(v,1))
 def b5k_prelude_src() -> String:
-  "def Bool.not(b: Bool) -> Bool:\n  if b: False{} else: True{}\ndef Bool.and(a: Bool, b: Bool) -> Bool:\n  if a: b else: False{}\ndef Bool.or(a: Bool, b: Bool) -> Bool:\n  if a: True{} else: b\ndef Bool.xor(a: Bool, b: Bool) -> Bool:\n  if a: Bool.not(b) else: b\ndef Bool.full_add(a: Bool, b: Bool, c: Bool) -> Bool & Bool:\n  if a: Tuple{Bool.not(Bool.xor(b, c)), Bool.or(b, c)} else: Tuple{Bool.xor(b, c), Bool.and(b, c)}\ndef Word.to_nat(n: Nat, w: Word) -> Nat:\n  if U32.is_ge(n, 32): w else: U32.and(w, U32.sub(U32.shln(1, n), 1))\ndef Word.add(n: Nat, a: Word, b: Word) -> Word:\n  Word.to_nat(n, U32.add(a, b))\ndef Word.add_comm(-n: Nat, -a: Word, -b: Word) -> U32:\n  0\ndef U32.add_comm(-a: U32, -b: U32) -> U32:\n  0\ndef Equal.sym(-T: Data, -a: U32, -b: U32, e: U32) -> U32:\n  e\ndef Equal.trans(-T: Data, -a: U32, -b: U32, -c: U32, e1: U32, e2: U32) -> U32:\n  e2\ndef Equal.cong(-A: Data, -B: Data, -f: U32, -a: U32, -b: U32, e: U32) -> U32:\n  e\ndef Bool.to_u32(b: Bool) -> U32:\n  if b: 1 else: 0\ndef Bool.pick(-T: Data, b: Bool, t: T, f: T) -> T:\n  if b: t else: f\ndef Char.to_u32(c: Char) -> U32:\n  c\ndef Char.from_u32(n: U32) -> Char:\n  n\ndef Char.show(c: Char) -> String:\n  SCon{c, SNil{}}\ndef Char.cmp(a: Char, b: Char) -> Cmp:\n  Tuple{Tuple{a, b}, if U32.is_lt(a, b): LT{} else: if U32.is_gt(a, b): GT{} else: EQ{}}\ndef Cmp.is_eq(c: Cmp) -> Bool:\n  match c:\n    case EQ{}: True{}\n    case _: False{}\ndef Maybe.default(-q: Data, -A: Data, m: Maybe<A>, d: A) -> A:\n  match m:\n    case None{}: d\n    case Some{v}: v\ndef List.append(-q: Data, -T: Data, a: List<T>, b: List<T>) -> List<T>:\n  match a:\n    case Nil{}: b\n    case Con{h, t}: Con{h, List.append(q, T, t, b)}\ndef String.is_empty(s: String) -> Bool:\n  match s:\n    case SNil{}: True{}\n    case SCon{_, _}: False{}\ndef String.length.go(s: String, acc: Nat) -> Nat:\n  match s:\n    case SNil{}: acc\n    case SCon{_, t}: String.length.go(t, U32.add(acc, 1))\ndef String.length(s: String) -> Nat:\n  String.length.go(s, 0)\n" ++
-  "def String.starts_with(s: String, p: String) -> Bool:\n  match p s:\n    case SNil{} _: True{}\n    case SCon{_, _} SNil{}: False{}\n    case SCon{c1, t1} SCon{c2, t2}: if U32.is_eq(c1, c2): String.starts_with(t2, t1) else: False{}\ndef String.drop(s: String, n: Nat) -> String:\n  match n s:\n    case 0n _: s\n    case _ SNil{}: SNil{}\n    case 1n+p SCon{_, t}: String.drop(t, p)\ndef __b5k_str_append(a: String, b: String) -> String:\n  String.reverse.go(String.reverse(a), b)\ndef String.append(a: String, b: String) -> String:\n  __b5k_str_append(a, b)\ndef String.reverse.go(s: String, acc: String) -> String:\n  match s:\n    case SNil{}: acc\n    case SCon{h, t}: String.reverse.go(t, SCon{h, acc})\ndef String.reverse(s: String) -> String:\n  String.reverse.go(s, SNil{})\ndef String.order(a: String, b: String) -> Cmp:\n  match a b:\n    case SNil{} SNil{}: EQ{}\n    case SNil{} SCon{_, _}: LT{}\n    case SCon{_, _} SNil{}: GT{}\n    case SCon{x, t1} SCon{y, t2}:\n      if U32.is_lt(x, y): LT{} else: if U32.is_gt(x, y): GT{} else: String.order(t1, t2)\ndef String.cmp(a: String, b: String) -> (String & String) & Cmp:\n  Tuple{Tuple{a, b}, String.order(a, b)}\ndef String.eq(a: String, b: String) -> Bool:\n  match String.order(a, b):\n    case EQ{}: True{}\n    case _: False{}\ndef U32.show.go(n: U32, acc: String) -> String:\n  if U32.is_zero(n): acc else: U32.show.go(U32.div(n, 10), SCon{U32.add(48, U32.mod(n, 10)), acc})\ndef U32.show(n: U32) -> String:\n  if U32.is_zero(n): \"0\" else: U32.show.go(n, SNil{})\ndef U32.read.go(s: String, acc: U32) -> Maybe<U32>:\n  match s:\n    case SNil{}: Some{acc}\n    case SCon{c, t}:\n      d = U32.sub(c, 48)\n      n = U32.add(U32.mul(acc, 10), d)\n      if Bool.and(U32.is_lt(d, 10), U32.is_eq(U32.div(n, 10), acc)): U32.read.go(t, n) else: None{}\ndef U32.read(s: String) -> Maybe<U32>:\n  match s:\n    case SNil{}: None{}\n    case SCon{c, t}: U32.read.go(SCon{c, t}, 0)\ndef U32.max(a: U32, b: U32) -> U32:\n  if U32.is_gt(a, b): a else: b\ndef U32.min(a: U32, b: U32) -> U32:\n  if U32.is_lt(a, b): a else: b\n" ++
-  "def U32.log2.go(k: Nat, n: U32, b: Nat) -> Nat:\n  match k:\n    case 0n: b\n    case 1n+p:\n      s = U32.shln(1, p)\n      t = if U32.is_ne(U32.shrn(n, s), 0): s else: 0\n      U32.log2.go(p, U32.shrn(n, t), U32.add(b, t))\ndef U32.log2(n: U32) -> Nat:\n  U32.log2.go(5n, n, 0)\ndef U32.cmp(a: U32, b: U32) -> Cmp:\n  if U32.is_lt(a, b): LT{} else: if U32.is_eq(a, b): EQ{} else: GT{}\ndef Nat.min(a: Nat, b: Nat) -> Nat:\n  if Nat.is_lt(a, b): a else: b\ndef Nat.max(a: Nat, b: Nat) -> Nat:\n  if Nat.is_lt(b, a): a else: b\ndef Nat.is_le(a: Nat, b: Nat) -> Bool:\n  Bool.not(Nat.is_lt(b, a))\ndef Nat.is_gt(a: Nat, b: Nat) -> Bool:\n  Nat.is_lt(b, a)\ndef Nat.is_ge(a: Nat, b: Nat) -> Bool:\n  Bool.not(Nat.is_lt(a, b))\ndef Nat.is_eq(a: Nat, b: Nat) -> Bool:\n  Cmp.is_eq(Nat.cmp(a, b))\ndef Nat.is_ne(a: Nat, b: Nat) -> Bool:\n  Bool.not(Cmp.is_eq(Nat.cmp(a, b)))\ndef Nat.show.go(n: Nat, acc: String) -> String:\n  if U32.is_zero(n): acc else:\n    (q, r) = Nat.divmod(n, 10)\n    Nat.show.go(q, SCon{U32.add(48, r), acc})\ndef Nat.show(n: Nat) -> String:\n  if U32.is_zero(n): \"0\" else: Nat.show.go(n, SNil{})\ndef Nat.read.trim(s: String) -> String:\n  match s:\n    case SCon{c, t}: if U32.is_eq(c, 48): Nat.read.trim(t) else: SCon{c, t}\n    case SNil{}: SNil{}\ndef Nat.read.go(s: String, acc: Nat) -> Maybe<Nat>:\n  match s:\n    case SNil{}: Some{acc}\n    case SCon{c, t}:\n      d = U32.sub(c, 48)\n      if U32.is_lt(d, 10): Nat.read.go(t, __nat_add(__nat_mul(acc, 10), d)) else: None{}\ndef Nat.read(s: String) -> Maybe<Nat>:\n  match s:\n    case SNil{}: None{}\n    case SCon{h, t}:\n      u = Nat.read.trim(SCon{h, t})\n      n = String.length(u)\n      if Bool.or(U32.is_lt(n, 15), Bool.and(U32.is_eq(n, 15), String.is_le(u, \"281474976710655\"))): Nat.read.go(u, 0) else: None{}\ndef IO.pure(-A: Data, x: A) -> IO(A):\n  k => k(x)\ndef IO.bind(-A: Data, -B: Data, m: IO(A), f: A -> IO(B)) -> IO(B):\n  k => m(x => f(x)(k))\ndef IO.print(s: String) -> IO(Unit):\n  k => __io_print(s, k)\ndef IO.print_err(s: String) -> IO(Unit):\n" ++
-  "  k => __io_print_err(s, k)\ndef IO.exit(c: U32) -> IO(Unit):\n  k => Exit{c}\ndef __b5k_seal_args(xs: List<String>) -> List<String>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{s, t}: Con{String.reverse(String.reverse(s)), __b5k_seal_args(t)}\ndef IO.args() -> IO(List<String>):\n  IO.bind(List<String>, List<String>, k => __io_args(k), xs => IO.pure(List<String>, __b5k_seal_args(xs)))\ndef IO.now() -> IO(U32):\n  k => __io_now(k)\ndef File.open(p: String, m: String) -> IO(U32):\n  k => __file_open(p, m, k)\ndef File.read(f: U32, n: U32) -> IO(U32):\n  k => __file_read(f, n, k)\ndef File.read_bytes(f: U32, n: U32) -> IO(U32):\n  k => __file_read_bytes(f, n, k)\ndef File.size(f: U32) -> IO(U32):\n  k => __file_size(f, k)\ndef File.write(f: U32, s: String) -> IO(U32):\n  k => __file_write(f, s, k)\ndef File.write_bytes(f: U32, bs: List<U32>) -> IO(U32):\n  k => __file_write_bytes(f, bs, k)\ndef File.close(f: U32) -> IO(Unit):\n  k => __file_close(f, k)\ndef __arr_len(n: U32, v: U32) -> Array<U32>:\n  d = if U32.is_le(n, 1): 0 else: U32.log2(n)\n  Array.new(U32, d, v)\ndef Array.fork(-T: Data, +a: Array<T>) -> Array<T>:\n  Tuple{a, a}\ndef Array.join(-T: Data, a: Array<T>, b: Array<T>) -> Array<T>:\n  a\ndef __arr_toli_go(n: Nat, i: U32, a: Array<U32>, acc: List<U32>) -> List<U32>:\n  match n:\n    case 0n: acc\n    case 1n+p:\n      (a2, v) = Array.get(U32, a, i)\n      __arr_toli_go(p, U32.sub(i, 1), a2, Con{v, acc})\ndef Array.to_list(-T: Data, a: Array<T>) -> List<T>:\n  (a2, n) = Array.size(T, a)\n  __arr_toli_go(U32.to_nat(n), U32.sub(n, 1), a2, Nil{})\ndef Map.new(-q: Data, -V: Data) -> Map<V>:\n  MTip{}\ndef Map.set(-q: Data, -V: Data, m: Map<V>, k: String, v: V) -> Map<V>:\n  match m:\n    case MTip{}: MLeaf{k, v}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case LT{}: MNode{k, MLeaf{k, v}, MLeaf{k0, v0}}\n        case GT{}: MNode{k0, MLeaf{k0, v0}, MLeaf{k, v}}\n        case EQ{}: MLeaf{k, v}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}: MNode{k0, l, Map.set(q, V, r, k, v)}\n        case _: MNode{k0, Map.set(q, V, l, k, v), r}\n" ++
-  "def Map.get(-V: Data, d: V, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: Tuple{MTip{}, d}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: Tuple{MLeaf{k0, v0}, v0}\n        case _: Tuple{MLeaf{k0, v0}, d}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          (r2, res) = Map.get(V, d, r, k)\n          Tuple{MNode{k0, l, r2}, res}\n        case _:\n          (l2, res) = Map.get(V, d, l, k)\n          Tuple{MNode{k0, l2, r}, res}\ndef Map.del(-q: Data, -V: Data, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: MTip{}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: MTip{}\n        case _: MLeaf{k0, v0}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          r2 = Map.del(q, V, r, k)\n          match r2:\n            case MTip{}: l\n            case _: MNode{k0, l, r2}\n        case _:\n          l2 = Map.del(q, V, l, k)\n          match l2:\n            case MTip{}: r\n            case _: MNode{k0, l2, r}\ndef Map.to_list.go(m: Map<U32>, acc: List<U32>) -> List<U32>:\n  match m:\n    case MTip{}: acc\n    case MLeaf{k, v}: Con{Tuple{k, v}, acc}\n    case MNode{_, l, r}: Map.to_list.go(l, Map.to_list.go(r, acc))\ndef Map.to_list(-q: Data, -V: Data, m: Map<V>) -> List<V>:\n  Map.to_list.go(m, Nil{})\ndef Map.has(-q: Data, -V: Data, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: Tuple{MTip{}, False{}}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: Tuple{MLeaf{k0, v0}, True{}}\n        case _: Tuple{MLeaf{k0, v0}, False{}}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          (r2, h) = Map.has(q, V, r, k)\n          Tuple{MNode{k0, l, r2}, h}\n        case _:\n          (l2, h) = Map.has(q, V, l, k)\n          Tuple{MNode{k0, l2, r}, h}\ndef Map.pop_r(k0: String, l: Map<U32>, r2: Map<U32>, o: Maybe<U32>) -> Map<U32>:\n  match r2:\n    case MTip{}: Tuple{l, o}\n" ++
-  "    case _: Tuple{MNode{k0, l, r2}, o}\ndef Map.pop_l(k0: String, l2: Map<U32>, r: Map<U32>, o: Maybe<U32>) -> Map<U32>:\n  match l2:\n    case MTip{}: Tuple{r, o}\n    case _: Tuple{MNode{k0, l2, r}, o}\ndef Map.pop(-q: Data, -V: Data, m: Map<V>, k: String) -> Map<V>:\n  match m:\n    case MTip{}: Tuple{MTip{}, None{}}\n    case MLeaf{k0, v0}:\n      match String.order(k, k0):\n        case EQ{}: Tuple{MTip{}, Some{v0}}\n        case _: Tuple{MLeaf{k0, v0}, None{}}\n    case MNode{k0, l, r}:\n      match String.order(k, k0):\n        case GT{}:\n          (r2, o) = Map.pop(q, V, r, k)\n          Map.pop_r(k0, l, r2, o)\n        case _:\n          (l2, o) = Map.pop(q, V, l, k)\n          Map.pop_l(k0, l2, r, o)\ndef Map.from_list.go(xs: List<U32>, m: Map<U32>) -> Map<U32>:\n  match xs:\n    case Nil{}: m\n    case Con{kv, t}:\n      (k, v) = kv\n      Map.from_list.go(t, Map.set(0, 0, m, k, v))\ndef Map.from_list(-q: Data, -V: Data, xs: List<U32>) -> Map<V>:\n  Map.from_list.go(xs, MTip{})\ndef Map.union(-q: Data, -V: Data, a: Map<V>, b: Map<V>) -> Map<V>:\n  Map.from_list.go(Map.to_list(q, V, b), a)\ndef Map.keys.go(m: Map<U32>, acc: List<String>) -> List<String>:\n  match m:\n    case MTip{}: acc\n    case MLeaf{k, _}: Con{k, acc}\n    case MNode{_, l, r}: Map.keys.go(l, Map.keys.go(r, acc))\ndef Map.keys(-q: Data, -V: Data, m: Map<V>) -> List<String>:\n  Map.keys.go(m, Nil{})\ndef Map.values.go(m: Map<U32>, acc: List<U32>) -> List<U32>:\n  match m:\n    case MTip{}: acc\n    case MLeaf{_, v}: Con{v, acc}\n    case MNode{_, l, r}: Map.values.go(l, Map.values.go(r, acc))\ndef Map.values(-q: Data, -V: Data, m: Map<V>) -> List<V>:\n  Map.values.go(m, Nil{})\ndef Set.new() -> Map<Unit>:\n  MTip{}\ndef Set.add(s: Map<Unit>, k: String) -> Map<Unit>:\n  Map.set(0, 0, s, k, Unit{})\ndef Set.has(s: Map<Unit>, k: String) -> Map<Unit>:\n  Map.has(0, 0, s, k)\ndef Set.del(s: Map<Unit>, k: String) -> Map<Unit>:\n  Map.del(0, 0, s, k)\ndef Set.to_list(s: Map<Unit>) -> List<String>:\n  Map.keys(0, 0, s)\n" ++
-  "def Set.size(s: Map<Unit>) -> Nat:\n  Map.size(0, 0, s)\ndef Set.from_list.go(xs: List<String>, s: Map<Unit>) -> Map<Unit>:\n  match xs:\n    case Nil{}: s\n    case Con{k, t}: Set.from_list.go(t, Set.add(s, k))\ndef Set.from_list(xs: List<String>) -> Map<Unit>:\n  Set.from_list.go(xs, MTip{})\ndef Bool.show(b: Bool) -> String:\n  if b: \"True\" else: \"False\"\ndef Cmp.is_lt(c: Cmp) -> Bool:\n  match c:\n    case LT{}: True{}\n    case _: False{}\ndef Cmp.is_gt(c: Cmp) -> Bool:\n  match c:\n    case GT{}: True{}\n    case _: False{}\ndef Cmp.is_le(c: Cmp) -> Bool:\n  match c:\n    case GT{}: False{}\n    case _: True{}\ndef Cmp.is_ge(c: Cmp) -> Bool:\n  match c:\n    case LT{}: False{}\n    case _: True{}\ndef Pair.fst(-A: Data, -B: Data, p: A & B) -> A:\n  (a, b) = p\n  a\ndef Pair.snd(-A: Data, -B: Data, p: A & B) -> B:\n  (a, b) = p\n  b\ndef Char.eq(a: Char, b: Char) -> Bool:\n  U32.is_eq(a, b)\ndef Char.is_eq(a: Char, b: Char) -> Bool:\n  U32.is_eq(a, b)\ndef Char.is_digit(c: Char) -> Bool:\n  Bool.and(U32.is_ge(c, 48), U32.is_le(c, 57))\ndef Char.is_upper(c: Char) -> Bool:\n  Bool.and(U32.is_ge(c, 65), U32.is_le(c, 90))\ndef Char.is_lower(c: Char) -> Bool:\n  Bool.and(U32.is_ge(c, 97), U32.is_le(c, 122))\ndef Char.is_alpha(c: Char) -> Bool:\n  Bool.or(Char.is_upper(c), Char.is_lower(c))\ndef Char.is_space(c: Char) -> Bool:\n  Bool.or(U32.is_eq(c, 32), Bool.or(U32.is_eq(c, 9), Bool.or(U32.is_eq(c, 10), U32.is_eq(c, 13))))\ndef Char.to_lower(c: Char) -> Char:\n  if Char.is_upper(c): U32.add(c, 32) else: c\ndef Char.to_upper(c: Char) -> Char:\n  if Char.is_lower(c): U32.sub(c, 32) else: c\ndef Maybe.pure(-q: Data, -A: Data, x: A) -> Maybe<A>:\n  Some{x}\ndef Maybe.some(-q: Data, -A: Data, x: A) -> Maybe<A>:\n  Some{x}\ndef Maybe.bind(-q1: Data, -q2: Data, -A: Data, -B: Data, m: Maybe<A>, f: A -> Maybe<B>) -> Maybe<B>:\n  match m:\n    case None{}: None{}\n    case Some{v}: f(v)\ndef __mb_pure(-A: Data, x: A) -> Maybe<A>:\n  Some{x}\ndef __mb_bind(-A: Data, -B: Data, m: Maybe<A>, f: A -> Maybe<B>) -> Maybe<B>:\n  match m:\n" ++
-  "    case None{}: None{}\n    case Some{v}: f(v)\ndef Maybe.is_some(-q: Data, -A: Data, m: Maybe<A>) -> Bool:\n  match m:\n    case None{}: False{}\n    case Some{_}: True{}\ndef Maybe.is_none(-q: Data, -A: Data, m: Maybe<A>) -> Bool:\n  match m:\n    case None{}: True{}\n    case Some{_}: False{}\ndef Maybe.map(-q: Data, -A: Data, -B: Data, f: A -> B, m: Maybe<A>) -> Maybe<B>:\n  match m:\n    case None{}: None{}\n    case Some{v}: Some{f(v)}\ndef Maybe.or(-q: Data, -A: Data, m: Maybe<A>, n: Maybe<A>) -> Maybe<A>:\n  match m:\n    case None{}: n\n    case Some{v}: Some{v}\ndef Maybe.show(-q: Data, -A: Data, f: A -> String, m: Maybe<A>) -> String:\n  match m:\n    case None{}: \"None\"\n    case Some{v}: String.append(\"Some(\", String.append(f(v), \")\"))\ndef Result.pure(-q1: Data, -q2: Data, -E: Data, -A: Data, x: A) -> Result<E, A>:\n  Done{x}\ndef Result.bind(-q1: Data, -q2: Data, -E: Data, -A: Data, -B: Data, r: Result<E, A>, f: A -> Result<E, B>) -> Result<E, B>:\n  match r:\n    case Fail{e}: Fail{e}\n    case Done{v}: f(v)\ndef __res_pure(-A: Data, x: A) -> Result<U32, A>:\n  Done{x}\ndef __res_bind(-A: Data, -B: Data, r: Result<U32, A>, f: A -> Result<U32, B>) -> Result<U32, B>:\n  match r:\n    case Fail{e}: Fail{e}\n    case Done{v}: f(v)\ndef Result.default(-q1: Data, -q2: Data, -E: Data, -A: Data, r: Result<E, A>, d: A) -> A:\n  match r:\n    case Fail{_}: d\n    case Done{v}: v\ndef Result.is_done(-q1: Data, -q2: Data, -E: Data, -A: Data, r: Result<E, A>) -> Bool:\n  match r:\n    case Fail{_}: False{}\n    case Done{_}: True{}\ndef Result.is_fail(-q1: Data, -q2: Data, -E: Data, -A: Data, r: Result<E, A>) -> Bool:\n  match r:\n    case Fail{_}: True{}\n    case Done{_}: False{}\ndef Result.map(-q1: Data, -q2: Data, -E: Data, -A: Data, -B: Data, f: A -> B, r: Result<E, A>) -> Result<E, B>:\n  match r:\n    case Fail{e}: Fail{e}\n    case Done{v}: Done{f(v)}\ndef Result.or(-q1: Data, -q2: Data, -E: Data, -A: Data, r: Result<E, A>, b: Result<E, A>) -> Result<E, A>:\n  match r:\n    case Fail{_}: b\n" ++
-  "    case Done{v}: Done{v}\ndef List.length.go(xs: List<U32>, acc: Nat) -> Nat:\n  match xs:\n    case Nil{}: acc\n    case Con{_, t}: List.length.go(t, U32.add(acc, 1))\ndef List.length(-q: Data, -A: Data, xs: List<A>) -> Nat:\n  List.length.go(xs, 0)\ndef List.concat(-q: Data, -A: Data, xss: List<List<A>>) -> List<A>:\n  match xss:\n    case Nil{}: Nil{}\n    case Con{h, t}: List.append(q, A, h, List.concat(q, A, t))\ndef List.reverse.go(xs: List<U32>, acc: List<U32>) -> List<U32>:\n  match xs:\n    case Nil{}: acc\n    case Con{h, t}: List.reverse.go(t, Con{h, acc})\ndef List.reverse(-q: Data, -A: Data, xs: List<A>) -> List<A>:\n  List.reverse.go(xs, Nil{})\ndef List.is_empty(-q: Data, -A: Data, xs: List<A>) -> Bool:\n  match xs:\n    case Nil{}: True{}\n    case Con{_, _}: False{}\ndef List.head(-q: Data, -A: Data, xs: List<A>) -> Maybe<A>:\n  match xs:\n    case Nil{}: None{}\n    case Con{h, _}: Some{h}\ndef List.tail(-q: Data, -A: Data, xs: List<A>) -> List<A>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{_, t}: t\ndef List.last.go(xs: List<U32>, last: U32) -> U32:\n  match xs:\n    case Nil{}: last\n    case Con{h, t}: List.last.go(t, h)\ndef List.last(-q: Data, -A: Data, xs: List<A>) -> Maybe<A>:\n  match xs:\n    case Nil{}: None{}\n    case Con{h, t}: Some{List.last.go(t, h)}\ndef List.get(-q: Data, -A: Data, xs: List<A>, n: Nat) -> Maybe<A>:\n  match xs n:\n    case Nil{} _: None{}\n    case Con{h, _} 0n: Some{h}\n    case Con{_, t} 1n+p: List.get(q, A, t, p)\ndef List.set(-q: Data, -A: Data, xs: List<A>, n: Nat, x: A) -> List<A>:\n  match xs n:\n    case Nil{} _: Nil{}\n    case Con{_, t} 0n: Con{x, t}\n    case Con{h, t} 1n+p: Con{h, List.set(q, A, t, p, x)}\ndef List.take(-q: Data, -A: Data, xs: List<A>, n: Nat) -> List<A>:\n  match xs n:\n    case _ 0n: Nil{}\n    case Nil{} _: Nil{}\n    case Con{h, t} 1n+p: Con{h, List.take(q, A, t, p)}\ndef List.drop(-q: Data, -A: Data, xs: List<A>, n: Nat) -> List<A>:\n  match xs n:\n    case _ 0n: xs\n    case Nil{} _: Nil{}\n" ++
-  "    case Con{_, t} 1n+p: List.drop(q, A, t, p)\ndef List.zip(-q1: Data, -q2: Data, -A: Data, -B: Data, xs: List<A>, ys: List<B>) -> List<A & B>:\n  match xs ys:\n    case Con{x, xt} Con{y, yt}: Con{Tuple{x, y}, List.zip(q1, q2, A, B, xt, yt)}\n    case _ _: Nil{}\ndef List.range.go(n: Nat, acc: List<Nat>) -> List<Nat>:\n  match n:\n    case 0n: acc\n    case 1n+p: List.range.go(p, Con{p, acc})\ndef List.range(n: Nat) -> List<Nat>:\n  List.range.go(n, Nil{})\ndef List.replicate(-A: Data, n: Nat, x: A) -> List<A>:\n  match n:\n    case 0n: Nil{}\n    case 1n+p: Con{x, List.replicate(A, p, x)}\ndef List.map(-A: Data, -B: Data, f: A -> B, xs: List<A>) -> List<B>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{h, t}: Con{f(h), List.map(A, B, f, t)}\ndef List.filter(-A: Data, f: A -> Bool, xs: List<A>) -> List<A>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{h, t}: if f(h): Con{h, List.filter(A, f, t)} else: List.filter(A, f, t)\ndef List.foldl(-q: Data, -A: Data, -B: Data, f: B -> A -> B, xs: List<A>, acc: B) -> B:\n  match xs:\n    case Nil{}: acc\n    case Con{h, t}: List.foldl(q, A, B, f, t, f(acc)(h))\ndef List.foldr(-q: Data, -A: Data, -B: Data, f: A -> B -> B, xs: List<A>, acc: B) -> B:\n  match xs:\n    case Nil{}: acc\n    case Con{h, t}: f(h)(List.foldr(q, A, B, f, t, acc))\ndef List.any(-q: Data, -A: Data, f: A -> Bool, xs: List<A>) -> Bool:\n  match xs:\n    case Nil{}: False{}\n    case Con{h, t}: if f(h): True{} else: List.any(q, A, f, t)\ndef List.all(-q: Data, -A: Data, f: A -> Bool, xs: List<A>) -> Bool:\n  match xs:\n    case Nil{}: True{}\n    case Con{h, t}: if f(h): List.all(q, A, f, t) else: False{}\ndef List.find(-A: Data, f: A -> Bool, xs: List<A>) -> Maybe<A>:\n  match xs:\n    case Nil{}: None{}\n    case Con{h, t}: if f(h): Some{h} else: List.find(A, f, t)\ndef List.contains(-A: Data, eq: A -> A -> Bool, xs: List<A>, x: A) -> Bool:\n  match xs:\n    case Nil{}: False{}\n    case Con{h, t}: if eq(h)(x): True{} else: List.contains(A, eq, t, x)\n" ++
-  "def List.merge(le: U32 -> U32 -> Bool, xs: List<U32>, ys: List<U32>) -> List<U32>:\n  match xs ys:\n    case Nil{} _: ys\n    case _ Nil{}: xs\n    case Con{x, xt} Con{y, yt}: if le(x)(y): Con{x, List.merge(le, xt, Con{y, yt})} else: Con{y, List.merge(le, Con{x, xt}, yt)}\ndef List.sort.pairs(le: U32 -> U32 -> Bool, xs: List<U32>) -> List<List<U32>>:\n  match xs:\n    case Nil{}: Nil{}\n    case Con{x, Nil{}}: Con{Con{x, Nil{}}, Nil{}}\n    case Con{x, Con{y, t}}: Con{if le(x)(y): Con{x, Con{y, Nil{}}} else: Con{y, Con{x, Nil{}}}, List.sort.pairs(le, t)}\ndef List.sort.pass(le: U32 -> U32 -> Bool, xss: List<List<U32>>) -> List<List<U32>>:\n  match xss:\n    case Nil{}: Nil{}\n    case Con{a, Nil{}}: Con{a, Nil{}}\n    case Con{a, Con{b, t}}: Con{List.merge(le, a, b), List.sort.pass(le, t)}\ndef List.sort.go(le: U32 -> U32 -> Bool, xss: List<List<U32>>) -> List<U32>:\n  match xss:\n    case Nil{}: Nil{}\n    case Con{a, Nil{}}: a\n    case _: List.sort.go(le, List.sort.pass(le, xss))\ndef List.sort(-A: Data, le: A -> A -> Bool, xs: List<A>) -> List<A>:\n  List.sort.go(le, List.sort.pairs(le, xs))\ndef List.for_each(-q: Data, -A: Data, f: A -> IO(Unit), xs: List<A>) -> IO(Unit):\n  match xs:\n    case Nil{}: IO.pure(Unit, Unit{})\n    case Con{h, t}: IO.bind(Unit, Unit, f(h), _ => List.for_each(q, A, f, t))\ndef List.show.go(f: U32 -> String, xs: List<U32>) -> String:\n  match xs:\n    case Nil{}: \"]\"\n    case Con{h, t}: String.append(\", \", String.append(f(h), List.show.go(f, t)))\ndef List.show(-q: Data, -A: Data, f: A -> String, xs: List<A>) -> String:\n  match xs:\n    case Nil{}: \"[]\"\n    case Con{h, t}: String.append(\"[\", String.append(f(h), List.show.go(f, t)))\ndef String.is_lt(a: String, b: String) -> Bool:\n  Cmp.is_lt(String.order(a, b))\ndef String.is_le(a: String, b: String) -> Bool:\n  Cmp.is_le(String.order(a, b))\ndef String.is_gt(a: String, b: String) -> Bool:\n  Cmp.is_gt(String.order(a, b))\ndef String.is_ge(a: String, b: String) -> Bool:\n  Cmp.is_ge(String.order(a, b))\n" ++
-  "def String.ends_with(s: String, p: String) -> Bool:\n  String.starts_with(String.reverse(s), String.reverse(p))\ndef String.contains(s: String, p: String) -> Bool:\n  if String.starts_with(s, p): True{} else: match s:\n    case SNil{}: False{}\n    case SCon{_, t}: String.contains(t, p)\ndef String.take(s: String, n: Nat) -> String:\n  match s n:\n    case _ 0n: SNil{}\n    case SNil{} _: SNil{}\n    case SCon{h, t} 1n+p: SCon{h, String.take(t, p)}\ndef String.get(s: String, n: Nat) -> Maybe<Char>:\n  match s n:\n    case SNil{} _: None{}\n    case SCon{h, _} 0n: Some{h}\n    case SCon{_, t} 1n+p: String.get(t, p)\ndef String.to_list(s: String) -> List<Char>:\n  match s:\n    case SNil{}: Nil{}\n    case SCon{h, t}: Con{h, String.to_list(t)}\ndef String.from_list(cs: List<Char>) -> String:\n  match cs:\n    case Nil{}: SNil{}\n    case Con{h, t}: SCon{h, String.from_list(t)}\ndef String.concat(xs: List<String>) -> String:\n  match xs:\n    case Nil{}: SNil{}\n    case Con{h, t}: String.append(h, String.concat(t))\ndef String.join.go(xs: List<String>, h: String, sep: String) -> String:\n  match xs:\n    case Nil{}: h\n    case Con{x, t}: String.append(h, String.append(sep, String.join.go(t, x, sep)))\ndef String.join(xs: List<String>, sep: String) -> String:\n  match xs:\n    case Nil{}: SNil{}\n    case Con{h, t}: String.join.go(t, h, sep)\ndef String.split.push(c: Char, ps: List<String>) -> List<String>:\n  match ps:\n    case Nil{}: Con{SCon{c, SNil{}}, Nil{}}\n    case Con{h, t}: Con{SCon{c, h}, t}\ndef String.split(s: String, sep: Char) -> List<String>:\n  match s:\n    case SNil{}: Con{SNil{}, Nil{}}\n    case SCon{h, t}: if U32.is_eq(h, sep): Con{SNil{}, String.split(t, sep)} else: String.split.push(h, String.split(t, sep))\ndef String.lines(s: String) -> List<String>:\n  String.split(s, 10)\ndef String.repeat(s: String, n: Nat) -> String:\n  match n:\n    case 0n: SNil{}\n    case 1n+p: String.append(s, String.repeat(s, p))\ndef String.to_upper(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n" ++
-  "    case SCon{h, t}: SCon{Char.to_upper(h), String.to_upper(t)}\ndef String.to_lower(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n    case SCon{h, t}: SCon{Char.to_lower(h), String.to_lower(t)}\ndef String.trim_start(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n    case SCon{h, t}: if Char.is_space(h): String.trim_start(t) else: SCon{h, t}\ndef String.trim_end(s: String) -> String:\n  String.reverse(String.trim_start(String.reverse(s)))\ndef String.trim(s: String) -> String:\n  String.trim_end(String.trim_start(s))\ndef U32.MAX() -> U32:\n  4294967295\ndef U32.clamp(x: U32, lo: U32, hi: U32) -> U32:\n  U32.min(U32.max(x, lo), hi)\ndef U32.is_even(n: U32) -> Bool:\n  U32.is_zero(U32.and(n, 1))\ndef U32.pow(a: U32, n: Nat) -> U32:\n  match n:\n    case 0n: 1\n    case 1n+p: U32.mul(a, U32.pow(a, p))\ndef U32.popcount(n: U32) -> Nat:\n  a = U32.sub(n, U32.and(U32.shrn(n, 1n), 1431655765))\n  b = U32.add(U32.and(a, 858993459), U32.and(U32.shrn(a, 2n), 858993459))\n  c = U32.and(U32.add(b, U32.shrn(b, 4n)), 252645135)\n  U32.shrn(U32.mul(c, 16843009), 24n)\ndef U32.ctz(n: U32) -> Nat:\n  U32.popcount(U32.and(U32.not(n), U32.sub(n, 1)))\ndef Nat.div(a: Nat, b: Nat) -> Nat:\n  (q, r) = Nat.divmod(a, b)\n  q\ndef Nat.mod(a: Nat, b: Nat) -> Nat:\n  (q, r) = Nat.divmod(a, b)\n  r\ndef Nat.pow(a: Nat, n: Nat) -> Nat:\n  match n:\n    case 0n: 1\n    case 1n+p: __nat_mul(a, Nat.pow(a, p))\ndef F32.min(a: F32, b: F32) -> F32:\n  if F32.is_lt(a, b): a else: b\ndef F32.max(a: F32, b: F32) -> F32:\n  if F32.is_lt(a, b): b else: a\ndef F32.clamp(x: F32, lo: F32, hi: F32) -> F32:\n  F32.min(F32.max(x, lo), hi)\ndef F32.lerp(a: F32, b: F32, t: F32) -> F32:\n  if F32.is_eq(t, 0.0): a else: if F32.is_eq(t, 1.0): b else: F32.add(F32.mul(a, F32.sub(1.0, t)), F32.mul(b, t))\ndef F32.square(a: F32) -> F32:\n  F32.mul(a, a)\ndef F32.hypot(a: F32, b: F32) -> F32:\n  x = F32.abs(a)\n  y = F32.abs(b)\n  m = F32.max(x, y)\n  hi = F32.is_gt(m, F32.pow(2.0, 60.0))\n  lo = F32.is_lt(m, F32.pow(2.0, F32.neg(60.0)))\n" ++
-  "  s = if hi: F32.pow(2.0, F32.neg(70.0)) else: if lo: F32.pow(2.0, 100.0) else: 1.0\n  u = if hi: F32.pow(2.0, 70.0) else: if lo: F32.pow(2.0, F32.neg(100.0)) else: 1.0\n  p = F32.mul(x, s)\n  q = F32.mul(y, s)\n  F32.mul(F32.sqrt(F32.add(F32.mul(p, p), F32.mul(q, q))), u)\ndef F32.round(a: F32) -> F32:\n  f = F32.floor(a)\n  r = F32.add(f, if F32.is_ge(F32.sub(a, f), 0.5): 1.0 else: 0.0)\n  if F32.is_eq(r, 0.0): F32.mul(a, 0.0) else: r\ndef F32.pi() -> F32:\n  F32.div(3141593.0, 1000000.0)\ndef F32.inf() -> F32:\n  F32.div(1.0, 0.0)\ndef F32.to_nat(a: F32) -> Nat:\n  p32 = F32.pow(2.0, 32.0)\n  p48 = F32.pow(2.0, 48.0)\n  if F32.is_gt(a, 0.0): if Bool.and(F32.is_ge(a, p32), F32.is_lt(a, p48)): __nat_add(__nat_mul(F32.to_u32(F32.div(a, p32)), __nat_mul(65536, 65536)), F32.to_u32(F32.mod(a, p32))) else: if F32.is_lt(a, p32): F32.to_u32(a) else: 0 else: 0\ndef Map.size(-q: Data, -V: Data, m: Map<V>) -> Nat:\n  match m:\n    case MTip{}: 0\n    case MLeaf{_, _}: 1\n    case MNode{_, l, r}: U32.add(Map.size(q, V, l), Map.size(q, V, r))\ndef Map.bit.u(x: U32, k: Nat) -> Bool:\n  U32.is_ne(U32.and(U32.shrn(x, k), 1), 0)\ndef Map.bit.go(s: String, ci: Nat, off: Nat) -> String & Bool:\n  match s:\n    case SNil{}: Tuple{SNil{}, False{}}\n    case SCon{c, t}: if Nat.is_eq(ci, 0): Tuple{SCon{c, t}, if Nat.is_eq(off, 0): True{} else: Map.bit.u(c, U32.sub(32, off))} else:\n      (t2, b) = Map.bit.go(t, Nat.sub(ci, 1), off)\n      Tuple{SCon{c, t2}, b}\ndef Map.bit(key: String, pos: Nat) -> String & Bool:\n  (ci, off) = Nat.divmod(pos, 33)\n  Map.bit.go(key, ci, off)\ndef Map.msb.u(n: Nat, x: U32) -> Nat:\n  match n:\n    case 0n: 0\n    case 1n+p: if U32.is_zero(x): 0 else: U32.add(1, Map.msb.u(p, U32.shr(x)))\ndef Array.set.fin(-T: Data, r: Array<T> & T) -> Array<T>:\n  (a, _) = r\n  a\ndef Array.map.go(n: Nat, i: U32, f: U32 -> U32, src: Array<U32>, dst: Array<U32>) -> Array<U32>:\n  match n:\n    case 0n: dst\n    case 1n+p:\n      (src2, v) = Array.get(U32, src, i)\n" ++
-  "      Array.map.go(p, U32.add(i, 1), f, src2, Array.set(U32, dst, i, f(v)))\ndef Array.map(-T: Data, -U: Data, f: T -> U, a: Array<T>) -> Array<U>:\n  (a2, n) = Array.size(T, a)\n  (a3, v0) = Array.get(T, a2, 0)\n  d = if U32.is_le(n, 1): 0 else: U32.log2(n)\n  Array.map.go(U32.to_nat(n), 0, f, a3, Array.new(U, d, f(v0)))\ndef U32.hex.go(f: Nat, n: U32, acc: String) -> String:\n  match f:\n    case 0n: acc\n    case 1n+g: if U32.is_zero(n): acc else:\n      d = U32.and(n, 15)\n      U32.hex.go(g, U32.shrn(n, 4n), SCon{U32.add(U32.add(d, 48), U32.mul(Bool.to_u32(U32.is_gt(d, 9)), 39)), acc})\ndef U32.hex(a: U32) -> String:\n  U32.hex.go(8n, a, SNil{})\ndef Char.quote(q: U32, x: Char) -> String:\n  k = U32.add(U32.add(U32.add(U32.add(U32.mul(Bool.to_u32(U32.is_eq(x, 10)), 110), U32.mul(Bool.to_u32(U32.is_eq(x, 9)), 116)), U32.mul(Bool.to_u32(U32.is_eq(x, 13)), 114)), U32.mul(Bool.to_u32(U32.is_eq(x, 0)), 48)), U32.mul(Bool.to_u32(Bool.or(U32.is_eq(x, 92), U32.is_eq(x, q))), x))\n  raw = Bool.or(Bool.or(U32.is_lt(x, 32), U32.is_eq(x, 127)), Bool.or(Bool.and(U32.is_ge(x, 55296), U32.is_le(x, 57343)), U32.is_gt(x, 1114111)))\n  if U32.is_zero(k): if raw: SCon{92, SCon{117, SCon{123, String.append(U32.hex(x), SCon{125, SNil{}})}}} else: SCon{x, SNil{}} else: SCon{92, SCon{k, SNil{}}}\ndef String.quote.go(s: String, acc: String) -> String:\n  match s:\n    case SNil{}: String.reverse(SCon{34, acc})\n    case SCon{c, t}: String.quote.go(t, String.reverse.go(Char.quote(34, c), acc))\ndef String.quote(s: String) -> String:\n  String.quote.go(s, SCon{34, SNil{}})\ndef IO.die(-A: Data, code: U32, msg: String) -> IO(A):\n  IO.bind(Unit, Unit, IO.print_err(msg), _ => IO.exit(code))\ndef IO.write.strip(s: String) -> String:\n  match s:\n    case SNil{}: SNil{}\n    case SCon{c, SNil{}}: if U32.is_eq(c, 10): SNil{} else: SCon{c, SNil{}}\n    case SCon{c, t}: SCon{c, IO.write.strip(t)}\ndef IO.write(s: String) -> IO(Unit):\n  IO.print(IO.write.strip(s))\n"
+  "def Bool.not(b:Bool): if b:False{} else:True{}\ndef Bool.and(a:Bool,b:Bool): if a:b else:False{}\ndef Bool.or(a:Bool,b:Bool): if a:True{} else:b\ndef Bool.xor(a:Bool,b:Bool): if a:Bool.not(b) else:b\ndef Bool.full_add(a:Bool,b:Bool,c:Bool): if a:Tuple{Bool.not(Bool.xor(b,c)),Bool.or(b,c)} else:Tuple{Bool.xor(b,c),Bool.and(b,c)}\ndef Word.to_nat(n:Nat,w:Word): if U32.is_ge(n,32):w else:U32.and(w,U32.sub(U32.shln(1,n),1))\ndef Word.add(n:Nat,a:Word,b:Word): Word.to_nat(n,U32.add(a,b))\ndef Word.add_comm(-n:Nat,-a:Word,-b:Word): 0\ndef U32.add_comm(-a:U32,-b:U32): 0\ndef Equal.sym(-T,-a:U32,-b:U32,e:U32): e\ndef Equal.trans(-T,-a:U32,-b:U32,-c:U32,e1:U32,e2:U32): e2\ndef Equal.cong(-A,-B,-f:U32,-a:U32,-b:U32,e:U32): e\ndef Bool.to_u32(b:Bool): if b:1 else:0\ndef Bool.pick(-T,b:Bool,t,f): if b:t else:f\ndef Char.to_u32(c:Char): c\ndef Char.from_u32(n:U32): n\ndef Char.show(c:Char): SCon{c,SNil{}}\ndef Char.cmp(a:Char,b:Char): Tuple{Tuple{a,b},if U32.is_lt(a,b):LT{} else:if U32.is_gt(a,b):GT{} else:EQ{}}\ndef Cmp.is_eq(c):\n match c:\n  case EQ{}:True{}\n  case _:False{}\ndef Maybe.default(-q,-A,m,d):\n match m:\n  case None{}:d\n  case Some{v}:v\ndef List.append(-q:Data,-T:Data,a,b):\n match a:\n  case Nil{}:b\n  case Con{h,t}:Con{h,List.append(q,T,t,b)}\ndef String.is_empty(s):\n match s:\n  case SNil{}:True{}\n  case SCon{_,_}:False{}\ndef String.length.go(s,acc:Nat):\n match s:\n  case SNil{}:acc\n  case SCon{_,t}:String.length.go(t,U32.add(acc,1))\ndef String.length(s): String.length.go(s,0)\ndef String.starts_with(s,p):\n match p s:\n  case SNil{} _:True{}\n  case SCon{_,_} SNil{}:False{}\n  case SCon{c1,t1} SCon{c2,t2}:if U32.is_eq(c1,c2):String.starts_with(t2,t1) else:False{}\ndef String.drop(s,n:Nat):\n match n s:\n  case 0n _:s\n  case _ SNil{}:SNil{}\n  case 1n+p SCon{_,t}:String.drop(t,p)\ndef __b5k_str_append(a,b): String.reverse.go(String.reverse(a),b)\ndef String.append(a,b): __b5k_str_append(a,b)\ndef String.reverse.go(s,acc):\n match s:\n  case SNil{}:acc\n  case SCon{h,t}:String.reverse.go(t,SCon{h,acc})\n" ++
+  "def String.reverse(s): String.reverse.go(s,SNil{})\ndef String.order(a,b):\n match a b:\n  case SNil{} SNil{}:EQ{}\n  case SNil{} SCon{_,_}:LT{}\n  case SCon{_,_} SNil{}:GT{}\n  case SCon{x,t1} SCon{y,t2}:\n   if U32.is_lt(x,y):LT{} else:if U32.is_gt(x,y):GT{} else:String.order(t1,t2)\ndef String.cmp(a,b): Tuple{Tuple{a,b},String.order(a,b)}\ndef String.eq(a,b):\n match String.order(a,b):\n  case EQ{}:True{}\n  case _:False{}\ndef U32.show.go(n:U32,acc): if U32.is_zero(n):acc else:U32.show.go(U32.div(n,10),SCon{U32.add(48,U32.mod(n,10)),acc})\ndef U32.show(n:U32): if U32.is_zero(n):\"0\" else:U32.show.go(n,SNil{})\ndef U32.read.go(s,acc:U32):\n match s:\n  case SNil{}:Some{acc}\n  case SCon{c,t}:\n   d=U32.sub(c,48)\n   n=U32.add(U32.mul(acc,10),d)\n   if Bool.and(U32.is_lt(d,10),U32.is_eq(U32.div(n,10),acc)):U32.read.go(t,n) else:None{}\ndef U32.read(s):\n match s:\n  case SNil{}:None{}\n  case SCon{c,t}:U32.read.go(SCon{c,t},0)\ndef U32.max(a:U32,b:U32): if U32.is_gt(a,b):a else:b\ndef U32.min(a:U32,b:U32): if U32.is_lt(a,b):a else:b\ndef U32.log2.go(k:Nat,n:U32,b:Nat):\n match k:\n  case 0n:b\n  case 1n+p:\n   s=U32.shln(1,p)\n   t=if U32.is_ne(U32.shrn(n,s),0):s else:0\n   U32.log2.go(p,U32.shrn(n,t),U32.add(b,t))\ndef U32.log2(n:U32): U32.log2.go(5n,n,0)\ndef U32.cmp(a:U32,b:U32): if U32.is_lt(a,b):LT{} else:if U32.is_eq(a,b):EQ{} else:GT{}\ndef Nat.min(a:Nat,b:Nat): if Nat.is_lt(a,b):a else:b\ndef Nat.max(a:Nat,b:Nat): if Nat.is_lt(b,a):a else:b\ndef Nat.is_le(a:Nat,b:Nat): Bool.not(Nat.is_lt(b,a))\ndef Nat.is_gt(a:Nat,b:Nat): Nat.is_lt(b,a)\ndef Nat.is_ge(a:Nat,b:Nat): Bool.not(Nat.is_lt(a,b))\ndef Nat.is_eq(a:Nat,b:Nat): Cmp.is_eq(Nat.cmp(a,b))\ndef Nat.is_ne(a:Nat,b:Nat): Bool.not(Cmp.is_eq(Nat.cmp(a,b)))\ndef Nat.show.go(n:Nat,acc):\n if U32.is_zero(n):acc else:\n  (q,r)=Nat.divmod(n,10)\n  Nat.show.go(q,SCon{U32.add(48,r),acc})\n" ++
+  "def Nat.show(n:Nat): if U32.is_zero(n):\"0\" else:Nat.show.go(n,SNil{})\ndef Nat.read.trim(s):\n match s:\n  case SCon{c,t}:if U32.is_eq(c,48):Nat.read.trim(t) else:SCon{c,t}\n  case SNil{}:SNil{}\ndef Nat.read.go(s,acc:Nat):\n match s:\n  case SNil{}:Some{acc}\n  case SCon{c,t}:\n   d=U32.sub(c,48)\n   if U32.is_lt(d,10):Nat.read.go(t,__nat_add(__nat_mul(acc,10),d)) else:None{}\ndef Nat.read(s):\n match s:\n  case SNil{}:None{}\n  case SCon{h,t}:\n   u=Nat.read.trim(SCon{h,t})\n   n=String.length(u)\n   if Bool.or(U32.is_lt(n,15),Bool.and(U32.is_eq(n,15),String.is_le(u,\"281474976710655\"))):Nat.read.go(u,0) else:None{}\ndef IO.pure(-A,x): k=>k(x)\ndef IO.bind(-A,-B,m,f): k=>m(x=>f(x)(k))\ndef IO.print(s): k=>__io_print(s,k)\ndef IO.print_err(s): k=>__io_print_err(s,k)\ndef IO.exit(c:U32): k=>Exit{c}\ndef __b5k_seal_args(xs):\n match xs:\n  case Nil{}:Nil{}\n  case Con{s,t}:Con{String.reverse(String.reverse(s)),__b5k_seal_args(t)}\ndef IO.args(): IO.bind(List<String>,List<String>,k=>__io_args(k),xs=>IO.pure(List<String>,__b5k_seal_args(xs)))\ndef IO.now(): k=>__io_now(k)\ndef File.open(p,m): k=>__file_open(p,m,k)\ndef File.read(f:U32,n:U32): k=>__file_read(f,n,k)\ndef File.read_bytes(f:U32,n:U32): k=>__file_read_bytes(f,n,k)\ndef File.size(f:U32): k=>__file_size(f,k)\ndef File.write(f:U32,s): k=>__file_write(f,s,k)\ndef File.write_bytes(f:U32,bs): k=>__file_write_bytes(f,bs,k)\ndef File.close(f:U32): k=>__file_close(f,k)\ndef __arr_len(n:U32,v:U32):\n d=if U32.is_le(n,1):0 else:U32.log2(n)\n Array.new(U32,d,v)\ndef Array.fork(-T,+a:Array<T>): Tuple{a,a}\ndef Array.join(-T,a:Array<T>,b:Array<T>): a\ndef __arr_toli_go(n:Nat,i:U32,a:Array<U32>,acc):\n match n:\n  case 0n:acc\n  case 1n+p:\n   (a2,v)=Array.get(U32,a,i)\n   __arr_toli_go(p,U32.sub(i,1),a2,Con{v,acc})\ndef Array.to_list(-T:Data,a:Array<T>):\n (a2,n)=Array.size(T,a)\n __arr_toli_go(U32.to_nat(n),U32.sub(n,1),a2,Nil{})\ndef Map.new(-q,-V): MTip{}\ndef Map.set(-q:Data,-V:Data,m,k,v):\n match m:\n  case MTip{}:MLeaf{k,v}\n  case MLeaf{k0,v0}:\n" ++
+  "   match String.order(k,k0):\n    case LT{}:MNode{k,MLeaf{k,v},MLeaf{k0,v0}}\n    case GT{}:MNode{k0,MLeaf{k0,v0},MLeaf{k,v}}\n    case EQ{}:MLeaf{k,v}\n  case MNode{k0,l,r}:\n   match String.order(k,k0):\n    case GT{}:MNode{k0,l,Map.set(q,V,r,k,v)}\n    case _:MNode{k0,Map.set(q,V,l,k,v),r}\ndef Map.get(-V:Data,d,m,k):\n match m:\n  case MTip{}:Tuple{MTip{},d}\n  case MLeaf{k0,v0}:\n   match String.order(k,k0):\n    case EQ{}:Tuple{MLeaf{k0,v0},v0}\n    case _:Tuple{MLeaf{k0,v0},d}\n  case MNode{k0,l,r}:\n   match String.order(k,k0):\n    case GT{}:\n     (r2,res)=Map.get(V,d,r,k)\n     Tuple{MNode{k0,l,r2},res}\n    case _:\n     (l2,res)=Map.get(V,d,l,k)\n     Tuple{MNode{k0,l2,r},res}\ndef Map.del(-q:Data,-V:Data,m,k):\n match m:\n  case MTip{}:MTip{}\n  case MLeaf{k0,v0}:\n   match String.order(k,k0):\n    case EQ{}:MTip{}\n    case _:MLeaf{k0,v0}\n  case MNode{k0,l,r}:\n   match String.order(k,k0):\n    case GT{}:\n     r2=Map.del(q,V,r,k)\n     match r2:\n      case MTip{}:l\n      case _:MNode{k0,l,r2}\n    case _:\n     l2=Map.del(q,V,l,k)\n     match l2:\n      case MTip{}:r\n      case _:MNode{k0,l2,r}\ndef Map.to_list.go(m,acc):\n match m:\n  case MTip{}:acc\n  case MLeaf{k,v}:Con{Tuple{k,v},acc}\n  case MNode{_,l,r}:Map.to_list.go(l,Map.to_list.go(r,acc))\ndef Map.to_list(-q,-V,m): Map.to_list.go(m,Nil{})\ndef Map.has(-q:Data,-V:Data,m,k):\n match m:\n  case MTip{}:Tuple{MTip{},False{}}\n  case MLeaf{k0,v0}:\n   match String.order(k,k0):\n    case EQ{}:Tuple{MLeaf{k0,v0},True{}}\n    case _:Tuple{MLeaf{k0,v0},False{}}\n  case MNode{k0,l,r}:\n   match String.order(k,k0):\n    case GT{}:\n     (r2,h)=Map.has(q,V,r,k)\n     Tuple{MNode{k0,l,r2},h}\n    case _:\n     (l2,h)=Map.has(q,V,l,k)\n     Tuple{MNode{k0,l2,r},h}\ndef Map.pop_r(k0,l,r2,o):\n match r2:\n  case MTip{}:Tuple{l,o}\n  case _:Tuple{MNode{k0,l,r2},o}\ndef Map.pop_l(k0,l2,r,o):\n match l2:\n  case MTip{}:Tuple{r,o}\n  case _:Tuple{MNode{k0,l2,r},o}\ndef Map.pop(-q:Data,-V:Data,m,k):\n match m:\n  case MTip{}:Tuple{MTip{},None{}}\n  case MLeaf{k0,v0}:\n" ++
+  "   match String.order(k,k0):\n    case EQ{}:Tuple{MTip{},Some{v0}}\n    case _:Tuple{MLeaf{k0,v0},None{}}\n  case MNode{k0,l,r}:\n   match String.order(k,k0):\n    case GT{}:\n     (r2,o)=Map.pop(q,V,r,k)\n     Map.pop_r(k0,l,r2,o)\n    case _:\n     (l2,o)=Map.pop(q,V,l,k)\n     Map.pop_l(k0,l2,r,o)\ndef Map.from_list.go(xs,m):\n match xs:\n  case Nil{}:m\n  case Con{kv,t}:\n   (k,v)=kv\n   Map.from_list.go(t,Map.set(0,0,m,k,v))\ndef Map.from_list(-q,-V,xs): Map.from_list.go(xs,MTip{})\ndef Map.union(-q:Data,-V:Data,a,b): Map.from_list.go(Map.to_list(q,V,b),a)\ndef Map.keys.go(m,acc):\n match m:\n  case MTip{}:acc\n  case MLeaf{k,_}:Con{k,acc}\n  case MNode{_,l,r}:Map.keys.go(l,Map.keys.go(r,acc))\ndef Map.keys(-q,-V,m): Map.keys.go(m,Nil{})\ndef Map.values.go(m,acc):\n match m:\n  case MTip{}:acc\n  case MLeaf{_,v}:Con{v,acc}\n  case MNode{_,l,r}:Map.values.go(l,Map.values.go(r,acc))\ndef Map.values(-q,-V,m): Map.values.go(m,Nil{})\ndef Set.new(): MTip{}\ndef Set.add(s,k): Map.set(0,0,s,k,Unit{})\ndef Set.has(s,k): Map.has(0,0,s,k)\ndef Set.del(s,k): Map.del(0,0,s,k)\ndef Set.to_list(s): Map.keys(0,0,s)\ndef Set.size(s): Map.size(0,0,s)\ndef Set.from_list.go(xs,s):\n match xs:\n  case Nil{}:s\n  case Con{k,t}:Set.from_list.go(t,Set.add(s,k))\ndef Set.from_list(xs): Set.from_list.go(xs,MTip{})\ndef Bool.show(b:Bool): if b:\"True\" else:\"False\"\ndef Cmp.is_lt(c):\n match c:\n  case LT{}:True{}\n  case _:False{}\ndef Cmp.is_gt(c):\n match c:\n  case GT{}:True{}\n  case _:False{}\ndef Cmp.is_le(c):\n match c:\n  case GT{}:False{}\n  case _:True{}\ndef Cmp.is_ge(c):\n match c:\n  case LT{}:False{}\n  case _:True{}\ndef Pair.fst(-A,-B,p):\n (a,b)=p\n a\ndef Pair.snd(-A,-B,p):\n (a,b)=p\n b\ndef Char.eq(a:Char,b:Char): U32.is_eq(a,b)\ndef Char.is_eq(a:Char,b:Char): U32.is_eq(a,b)\ndef Char.is_digit(c:Char): Bool.and(U32.is_ge(c,48),U32.is_le(c,57))\ndef Char.is_upper(c:Char): Bool.and(U32.is_ge(c,65),U32.is_le(c,90))\ndef Char.is_lower(c:Char): Bool.and(U32.is_ge(c,97),U32.is_le(c,122))\n" ++
+  "def Char.is_alpha(c:Char): Bool.or(Char.is_upper(c),Char.is_lower(c))\ndef Char.is_space(c:Char): Bool.or(U32.is_eq(c,32),Bool.or(U32.is_eq(c,9),Bool.or(U32.is_eq(c,10),U32.is_eq(c,13))))\ndef Char.to_lower(c:Char): if Char.is_upper(c):U32.add(c,32) else:c\ndef Char.to_upper(c:Char): if Char.is_lower(c):U32.sub(c,32) else:c\ndef Maybe.pure(-q,-A,x): Some{x}\ndef Maybe.some(-q,-A,x): Some{x}\ndef Maybe.bind(-q1,-q2,-A,-B,m,f):\n match m:\n  case None{}:None{}\n  case Some{v}:f(v)\ndef __mb_pure(-A,x): Some{x}\ndef __mb_bind(-A,-B,m,f):\n match m:\n  case None{}:None{}\n  case Some{v}:f(v)\ndef Maybe.is_some(-q,-A,m):\n match m:\n  case None{}:False{}\n  case Some{_}:True{}\ndef Maybe.is_none(-q,-A,m):\n match m:\n  case None{}:True{}\n  case Some{_}:False{}\ndef Maybe.map(-q,-A,-B,f,m):\n match m:\n  case None{}:None{}\n  case Some{v}:Some{f(v)}\ndef Maybe.or(-q,-A,m,n):\n match m:\n  case None{}:n\n  case Some{v}:Some{v}\ndef Maybe.show(-q,-A,f,m):\n match m:\n  case None{}:\"None\"\n  case Some{v}:String.append(\"Some(\",String.append(f(v),\")\"))\ndef Result.pure(-q1,-q2,-E,-A,x): Done{x}\ndef Result.bind(-q1,-q2,-E,-A,-B,r,f):\n match r:\n  case Fail{e}:Fail{e}\n  case Done{v}:f(v)\ndef __res_pure(-A,x): Done{x}\ndef __res_bind(-A,-B,r,f):\n match r:\n  case Fail{e}:Fail{e}\n  case Done{v}:f(v)\ndef Result.default(-q1,-q2,-E,-A,r,d):\n match r:\n  case Fail{_}:d\n  case Done{v}:v\ndef Result.is_done(-q1,-q2,-E,-A,r):\n match r:\n  case Fail{_}:False{}\n  case Done{_}:True{}\ndef Result.is_fail(-q1,-q2,-E,-A,r):\n match r:\n  case Fail{_}:True{}\n  case Done{_}:False{}\ndef Result.map(-q1,-q2,-E,-A,-B,f,r):\n match r:\n  case Fail{e}:Fail{e}\n  case Done{v}:Done{f(v)}\ndef Result.or(-q1,-q2,-E,-A,r,b):\n match r:\n  case Fail{_}:b\n  case Done{v}:Done{v}\ndef List.length.go(xs,acc:Nat):\n match xs:\n  case Nil{}:acc\n  case Con{_,t}:List.length.go(t,U32.add(acc,1))\ndef List.length(-q,-A,xs): List.length.go(xs,0)\ndef List.concat(-q:Data,-A:Data,xss):\n match xss:\n  case Nil{}:Nil{}\n  case Con{h,t}:List.append(q,A,h,List.concat(q,A,t))\n" ++
+  "def List.reverse.go(xs,acc):\n match xs:\n  case Nil{}:acc\n  case Con{h,t}:List.reverse.go(t,Con{h,acc})\ndef List.reverse(-q,-A,xs): List.reverse.go(xs,Nil{})\ndef List.is_empty(-q,-A,xs):\n match xs:\n  case Nil{}:True{}\n  case Con{_,_}:False{}\ndef List.head(-q,-A,xs):\n match xs:\n  case Nil{}:None{}\n  case Con{h,_}:Some{h}\ndef List.tail(-q,-A,xs):\n match xs:\n  case Nil{}:Nil{}\n  case Con{_,t}:t\ndef List.last.go(xs,last:U32):\n match xs:\n  case Nil{}:last\n  case Con{h,t}:List.last.go(t,h)\ndef List.last(-q,-A,xs):\n match xs:\n  case Nil{}:None{}\n  case Con{h,t}:Some{List.last.go(t,h)}\ndef List.get(-q:Data,-A:Data,xs,n:Nat):\n match xs n:\n  case Nil{} _:None{}\n  case Con{h,_} 0n:Some{h}\n  case Con{_,t} 1n+p:List.get(q,A,t,p)\ndef List.set(-q:Data,-A:Data,xs,n:Nat,x):\n match xs n:\n  case Nil{} _:Nil{}\n  case Con{_,t} 0n:Con{x,t}\n  case Con{h,t} 1n+p:Con{h,List.set(q,A,t,p,x)}\ndef List.take(-q:Data,-A:Data,xs,n:Nat):\n match xs n:\n  case _ 0n:Nil{}\n  case Nil{} _:Nil{}\n  case Con{h,t} 1n+p:Con{h,List.take(q,A,t,p)}\ndef List.drop(-q:Data,-A:Data,xs,n:Nat):\n match xs n:\n  case _ 0n:xs\n  case Nil{} _:Nil{}\n  case Con{_,t} 1n+p:List.drop(q,A,t,p)\ndef List.zip(-q1:Data,-q2:Data,-A:Data,-B:Data,xs,ys):\n match xs ys:\n  case Con{x,xt} Con{y,yt}:Con{Tuple{x,y},List.zip(q1,q2,A,B,xt,yt)}\n  case _ _:Nil{}\ndef List.range.go(n:Nat,acc):\n match n:\n  case 0n:acc\n  case 1n+p:List.range.go(p,Con{p,acc})\ndef List.range(n:Nat): List.range.go(n,Nil{})\ndef List.replicate(-A:Data,n:Nat,x):\n match n:\n  case 0n:Nil{}\n  case 1n+p:Con{x,List.replicate(A,p,x)}\ndef List.map(-A:Data,-B:Data,f,xs):\n match xs:\n  case Nil{}:Nil{}\n  case Con{h,t}:Con{f(h),List.map(A,B,f,t)}\ndef List.filter(-A:Data,f,xs):\n match xs:\n  case Nil{}:Nil{}\n  case Con{h,t}:if f(h):Con{h,List.filter(A,f,t)} else:List.filter(A,f,t)\ndef List.foldl(-q:Data,-A:Data,-B:Data,f,xs,acc):\n match xs:\n  case Nil{}:acc\n  case Con{h,t}:List.foldl(q,A,B,f,t,f(acc)(h))\ndef List.foldr(-q:Data,-A:Data,-B:Data,f,xs,acc):\n match xs:\n  case Nil{}:acc\n" ++
+  "  case Con{h,t}:f(h)(List.foldr(q,A,B,f,t,acc))\ndef List.any(-q:Data,-A:Data,f,xs):\n match xs:\n  case Nil{}:False{}\n  case Con{h,t}:if f(h):True{} else:List.any(q,A,f,t)\ndef List.all(-q:Data,-A:Data,f,xs):\n match xs:\n  case Nil{}:True{}\n  case Con{h,t}:if f(h):List.all(q,A,f,t) else:False{}\ndef List.find(-A:Data,f,xs):\n match xs:\n  case Nil{}:None{}\n  case Con{h,t}:if f(h):Some{h} else:List.find(A,f,t)\ndef List.contains(-A:Data,eq,xs,x):\n match xs:\n  case Nil{}:False{}\n  case Con{h,t}:if eq(h)(x):True{} else:List.contains(A,eq,t,x)\ndef List.merge(le,xs,ys):\n match xs ys:\n  case Nil{} _:ys\n  case _ Nil{}:xs\n  case Con{x,xt} Con{y,yt}:if le(x)(y):Con{x,List.merge(le,xt,Con{y,yt})} else:Con{y,List.merge(le,Con{x,xt},yt)}\ndef List.sort.pairs(le,xs):\n match xs:\n  case Nil{}:Nil{}\n  case Con{x,Nil{}}:Con{Con{x,Nil{}},Nil{}}\n  case Con{x,Con{y,t}}:Con{if le(x)(y):Con{x,Con{y,Nil{}}} else:Con{y,Con{x,Nil{}}},List.sort.pairs(le,t)}\ndef List.sort.pass(le,xss):\n match xss:\n  case Nil{}:Nil{}\n  case Con{a,Nil{}}:Con{a,Nil{}}\n  case Con{a,Con{b,t}}:Con{List.merge(le,a,b),List.sort.pass(le,t)}\ndef List.sort.go(le,xss):\n match xss:\n  case Nil{}:Nil{}\n  case Con{a,Nil{}}:a\n  case _:List.sort.go(le,List.sort.pass(le,xss))\ndef List.sort(-A,le,xs): List.sort.go(le,List.sort.pairs(le,xs))\ndef List.for_each(-q:Data,-A:Data,f,xs):\n match xs:\n  case Nil{}:IO.pure(Unit,Unit{})\n  case Con{h,t}:IO.bind(Unit,Unit,f(h),_=>List.for_each(q,A,f,t))\ndef List.show.go(f,xs):\n match xs:\n  case Nil{}:\"]\"\n  case Con{h,t}:String.append(\", \",String.append(f(h),List.show.go(f,t)))\ndef List.show(-q,-A,f,xs):\n match xs:\n  case Nil{}:\"[]\"\n  case Con{h,t}:String.append(\"[\",String.append(f(h),List.show.go(f,t)))\ndef String.is_lt(a,b): Cmp.is_lt(String.order(a,b))\ndef String.is_le(a,b): Cmp.is_le(String.order(a,b))\ndef String.is_gt(a,b): Cmp.is_gt(String.order(a,b))\ndef String.is_ge(a,b): Cmp.is_ge(String.order(a,b))\ndef String.ends_with(s,p): String.starts_with(String.reverse(s),String.reverse(p))\n" ++
+  "def String.contains(s,p):\n if String.starts_with(s,p):True{} else:match s:\n  case SNil{}:False{}\n  case SCon{_,t}:String.contains(t,p)\ndef String.take(s,n:Nat):\n match s n:\n  case _ 0n:SNil{}\n  case SNil{} _:SNil{}\n  case SCon{h,t} 1n+p:SCon{h,String.take(t,p)}\ndef String.get(s,n:Nat):\n match s n:\n  case SNil{} _:None{}\n  case SCon{h,_} 0n:Some{h}\n  case SCon{_,t} 1n+p:String.get(t,p)\ndef String.to_list(s):\n match s:\n  case SNil{}:Nil{}\n  case SCon{h,t}:Con{h,String.to_list(t)}\ndef String.from_list(cs):\n match cs:\n  case Nil{}:SNil{}\n  case Con{h,t}:SCon{h,String.from_list(t)}\ndef String.concat(xs):\n match xs:\n  case Nil{}:SNil{}\n  case Con{h,t}:String.append(h,String.concat(t))\ndef String.join.go(xs,h,sep):\n match xs:\n  case Nil{}:h\n  case Con{x,t}:String.append(h,String.append(sep,String.join.go(t,x,sep)))\ndef String.join(xs,sep):\n match xs:\n  case Nil{}:SNil{}\n  case Con{h,t}:String.join.go(t,h,sep)\ndef String.split.push(c:Char,ps):\n match ps:\n  case Nil{}:Con{SCon{c,SNil{}},Nil{}}\n  case Con{h,t}:Con{SCon{c,h},t}\ndef String.split(s,sep:Char):\n match s:\n  case SNil{}:Con{SNil{},Nil{}}\n  case SCon{h,t}:if U32.is_eq(h,sep):Con{SNil{},String.split(t,sep)} else:String.split.push(h,String.split(t,sep))\ndef String.lines(s): String.split(s,10)\ndef String.repeat(s,n:Nat):\n match n:\n  case 0n:SNil{}\n  case 1n+p:String.append(s,String.repeat(s,p))\ndef String.to_upper(s):\n match s:\n  case SNil{}:SNil{}\n  case SCon{h,t}:SCon{Char.to_upper(h),String.to_upper(t)}\ndef String.to_lower(s):\n match s:\n  case SNil{}:SNil{}\n  case SCon{h,t}:SCon{Char.to_lower(h),String.to_lower(t)}\ndef String.trim_start(s):\n match s:\n  case SNil{}:SNil{}\n  case SCon{h,t}:if Char.is_space(h):String.trim_start(t) else:SCon{h,t}\ndef String.trim_end(s): String.reverse(String.trim_start(String.reverse(s)))\ndef String.trim(s): String.trim_end(String.trim_start(s))\ndef U32.MAX(): 4294967295\ndef U32.clamp(x:U32,lo:U32,hi:U32): U32.min(U32.max(x,lo),hi)\ndef U32.is_even(n:U32): U32.is_zero(U32.and(n,1))\n" ++
+  "def U32.pow(a:U32,n:Nat):\n match n:\n  case 0n:1\n  case 1n+p:U32.mul(a,U32.pow(a,p))\ndef U32.popcount(n:U32):\n a=U32.sub(n,U32.and(U32.shrn(n,1n),1431655765))\n b=U32.add(U32.and(a,858993459),U32.and(U32.shrn(a,2n),858993459))\n c=U32.and(U32.add(b,U32.shrn(b,4n)),252645135)\n U32.shrn(U32.mul(c,16843009),24n)\ndef U32.ctz(n:U32): U32.popcount(U32.and(U32.not(n),U32.sub(n,1)))\ndef Nat.div(a:Nat,b:Nat):\n (q,r)=Nat.divmod(a,b)\n q\ndef Nat.mod(a:Nat,b:Nat):\n (q,r)=Nat.divmod(a,b)\n r\ndef Nat.pow(a:Nat,n:Nat):\n match n:\n  case 0n:1\n  case 1n+p:__nat_mul(a,Nat.pow(a,p))\ndef F32.min(a:F32,b:F32): if F32.is_lt(a,b):a else:b\ndef F32.max(a:F32,b:F32): if F32.is_lt(a,b):b else:a\ndef F32.clamp(x:F32,lo:F32,hi:F32): F32.min(F32.max(x,lo),hi)\ndef F32.lerp(a:F32,b:F32,t:F32): if F32.is_eq(t,0.0):a else:if F32.is_eq(t,1.0):b else:F32.add(F32.mul(a,F32.sub(1.0,t)),F32.mul(b,t))\ndef F32.square(a:F32): F32.mul(a,a)\ndef F32.hypot(a:F32,b:F32):\n x=F32.abs(a)\n y=F32.abs(b)\n m=F32.max(x,y)\n hi=F32.is_gt(m,F32.pow(2.0,60.0))\n lo=F32.is_lt(m,F32.pow(2.0,F32.neg(60.0)))\n s=if hi:F32.pow(2.0,F32.neg(70.0)) else:if lo:F32.pow(2.0,100.0) else:1.0\n u=if hi:F32.pow(2.0,70.0) else:if lo:F32.pow(2.0,F32.neg(100.0)) else:1.0\n p=F32.mul(x,s)\n q=F32.mul(y,s)\n F32.mul(F32.sqrt(F32.add(F32.mul(p,p),F32.mul(q,q))),u)\ndef F32.round(a:F32):\n f=F32.floor(a)\n r=F32.add(f,if F32.is_ge(F32.sub(a,f),0.5):1.0 else:0.0)\n if F32.is_eq(r,0.0):F32.mul(a,0.0) else:r\ndef F32.pi(): F32.div(3141593.0,1000000.0)\ndef F32.inf(): F32.div(1.0,0.0)\ndef F32.to_nat(a:F32):\n p32=F32.pow(2.0,32.0)\n p48=F32.pow(2.0,48.0)\n if F32.is_gt(a,0.0):if Bool.and(F32.is_ge(a,p32),F32.is_lt(a,p48)):__nat_add(__nat_mul(F32.to_u32(F32.div(a,p32)),__nat_mul(65536,65536)),F32.to_u32(F32.mod(a,p32))) else:if F32.is_lt(a,p32):F32.to_u32(a) else:0 else:0\ndef Map.size(-q:Data,-V:Data,m):\n match m:\n  case MTip{}:0\n  case MLeaf{_,_}:1\n  case MNode{_,l,r}:U32.add(Map.size(q,V,l),Map.size(q,V,r))\n" ++
+  "def Map.bit.u(x:U32,k:Nat): U32.is_ne(U32.and(U32.shrn(x,k),1),0)\ndef Map.bit.go(s,ci:Nat,off:Nat):\n match s:\n  case SNil{}:Tuple{SNil{},False{}}\n  case SCon{c,t}:if Nat.is_eq(ci,0):Tuple{SCon{c,t},if Nat.is_eq(off,0):True{} else:Map.bit.u(c,U32.sub(32,off))} else:\n   (t2,b)=Map.bit.go(t,Nat.sub(ci,1),off)\n   Tuple{SCon{c,t2},b}\ndef Map.bit(key,pos:Nat):\n (ci,off)=Nat.divmod(pos,33)\n Map.bit.go(key,ci,off)\ndef Map.msb.u(n:Nat,x:U32):\n match n:\n  case 0n:0\n  case 1n+p:if U32.is_zero(x):0 else:U32.add(1,Map.msb.u(p,U32.shr(x)))\ndef Array.set.fin(-T,r:Array<T> & T):\n (a,_)=r\n a\ndef Array.map.go(n:Nat,i:U32,f,src:Array<U32>,dst:Array<U32>):\n match n:\n  case 0n:dst\n  case 1n+p:\n   (src2,v)=Array.get(U32,src,i)\n   Array.map.go(p,U32.add(i,1),f,src2,Array.set(U32,dst,i,f(v)))\ndef Array.map(-T:Data,-U:Data,f,a:Array<T>):\n (a2,n)=Array.size(T,a)\n (a3,v0)=Array.get(T,a2,0)\n d=if U32.is_le(n,1):0 else:U32.log2(n)\n Array.map.go(U32.to_nat(n),0,f,a3,Array.new(U,d,f(v0)))\ndef U32.hex.go(f:Nat,n:U32,acc):\n match f:\n  case 0n:acc\n  case 1n+g:if U32.is_zero(n):acc else:\n   d=U32.and(n,15)\n   U32.hex.go(g,U32.shrn(n,4n),SCon{U32.add(U32.add(d,48),U32.mul(Bool.to_u32(U32.is_gt(d,9)),39)),acc})\ndef U32.hex(a:U32): U32.hex.go(8n,a,SNil{})\ndef Char.quote(q:U32,x:Char):\n k=U32.add(U32.add(U32.add(U32.add(U32.mul(Bool.to_u32(U32.is_eq(x,10)),110),U32.mul(Bool.to_u32(U32.is_eq(x,9)),116)),U32.mul(Bool.to_u32(U32.is_eq(x,13)),114)),U32.mul(Bool.to_u32(U32.is_eq(x,0)),48)),U32.mul(Bool.to_u32(Bool.or(U32.is_eq(x,92),U32.is_eq(x,q))),x))\n raw=Bool.or(Bool.or(U32.is_lt(x,32),U32.is_eq(x,127)),Bool.or(Bool.and(U32.is_ge(x,55296),U32.is_le(x,57343)),U32.is_gt(x,1114111)))\n if U32.is_zero(k):if raw:SCon{92,SCon{117,SCon{123,String.append(U32.hex(x),SCon{125,SNil{}})}}} else:SCon{x,SNil{}} else:SCon{92,SCon{k,SNil{}}}\ndef String.quote.go(s,acc):\n match s:\n  case SNil{}:String.reverse(SCon{34,acc})\n  case SCon{c,t}:String.quote.go(t,String.reverse.go(Char.quote(34,c),acc))\n" ++
+  "def String.quote(s): String.quote.go(s,SCon{34,SNil{}})\ndef IO.die(-A,code:U32,msg): IO.bind(Unit,Unit,IO.print_err(msg),_=>IO.exit(code))\ndef IO.write.strip(s):\n match s:\n  case SNil{}:SNil{}\n  case SCon{c,SNil{}}:if U32.is_eq(c,10):SNil{} else:SCon{c,SNil{}}\n  case SCon{c,t}:SCon{c,IO.write.strip(t)}\ndef IO.write(s): IO.print(IO.write.strip(s))\n"
 def opt_foldl0(~A: Data,~S: Data,~f: A -> S -> S,b: List<&2,A>,+a: S) -> S:
   match b:
     case Nil{}: a
@@ -610,14 +607,12 @@ def lfo(+d: U32,+f: QD,+h: QB,+i: U32,+w: List<&2,Pat>,+j: List<&2,Pat>,+r: U32,
       +l = laj(g,False{},B5K_OP_SHR(),r,lm(s))
       WC{l,b5k_list_app(Pat,w,j),Con{lm(g),Con{lm(l),k}},Con{1,Con{1,a}},Con{0,Con{0,b}}}
     case 19 _: WC{h,j,k,a,b}
-    case _ Nil{}: Bool.pick(QJ,u32_eq3(d,1,2,3),WC{Bool.pick(QB,c,lbo(h,U32.is_eq(d,2),r,e),h),j,k,
-      a,b},Bool.pick(QJ,u32_eq3(d,5,14,16),WC{h,j,Con{r,k},Con{1,a},Con{0,b}},
-      Bool.pick(QJ,u32_eq2(d,8,9),ld4(d,f,h,i,Nil{},j,r,k,p,a,o,b,e,c),
-      WC{la5(Bool.and(c,U32.is_zero(um_get(lae(f,1),i))),h,r,o,lbb(lae(f,0),i),e),j,k,a,b})))
     case _ +m: low_if(QJ,u32_eq3(d,1,2,3),_ => WC{Bool.pick(QB,c,lbo(h,U32.is_eq(d,2),r,e),h),j,k,a,
       b},_ => low_if(QJ,u32_eq3(d,5,14,16),_ => WC{h,b5k_list_app(Pat,m,j),Con{r,k},Con{1,a},
       Con{0,b}},_ => low_if(QJ,u32_eq2(d,8,9),_ => ld4(d,f,h,i,m,j,r,k,p,a,o,b,e,c),_ =>
-      lfo_take(f,h,i,m,j,r,k,p,a,o,b,e,c))))
+      low_if(QJ,p_is_nil(Pat,m),_ =>
+      WC{la5(Bool.and(c,U32.is_zero(um_get(lae(f,1),i))),h,r,o,lbb(lae(f,0),i),e),j,k,a,b},_ =>
+      lfo_take(f,h,i,m,j,r,k,p,a,o,b,e,c)))))
 def lf3(g: QB,r: U32,h: List<&2,Pat>,i: List<&2,U32>,e: U32,f: U32,a: List<&2,U32>,b: List<&2,
   U32>) -> QJ:
   +c = laa(g,False{})
@@ -626,13 +621,6 @@ def lf3(g: QB,r: U32,h: List<&2,Pat>,i: List<&2,U32>,e: U32,f: U32,a: List<&2,U3
 def lgi(+t: QD,+l: QB,w: Pat,+m: List<&2,Pat>,+r: U32,n: List<&2,U32>,+i: U32,e: List<&2,U32>,
   q: U32,f: List<&2,U32>,o: Expr,g: U32,+d: Bool) -> QJ:
   match w:
-    case PWild{}:
-      +k = l
-      WC{Bool.pick(QB,Bool.or(d,U32.is_eq(i,1)),k,lad(k,ISink{r})),m,n,e,f}
-    case PVar{+j,_}:
-      +p = lac(L2K(),j,WB{o})
-      +s = lcu(Bool.or(U32.is_eq(i,1),Bool.and(d,U32.is_zero(p))),l,r,p)
-      WC{lak(s,um_set(laf(s,False{}),j,U32.add(r,1)),um_set(laf(s,True{}),j,i)),m,n,e,f}
     case PNum{v}: WC{Bool.pick(QB,d,lav(l,B5K_CMP_EQ(),r,v,g),l),m,n,e,f}
     case PChr{c}: WC{Bool.pick(QB,d,lav(l,B5K_CMP_EQ(),r,c,g),l),m,n,e,f}
     case PPair{+a,+b}:
@@ -644,14 +632,11 @@ def lgi(+t: QD,+l: QB,w: Pat,+m: List<&2,Pat>,+r: U32,n: List<&2,U32>,+i: U32,e:
       +u = lcg(la5(d,l,r,q,5,g),d,r)
       lf3(u,lm(u),Con{h,Con{PList{x},m}},n,0,0,e,f)
     case PCtr{+j,+y}: lfo(um_get(lae(t,6),j),t,l,j,y,m,r,n,i,e,q,f,o,g,d)
+    case _: WC{l,m,n,e,f}
 def lc9(b: List<&2,U32>,a: QB) -> QB:
   match b:
     case Nil{}: a
     case Con{r,t}: lc9(t,lad(a,ISink{r}))
-def ldb(b: Bool,r: U32,a: List<&2,U32>) -> List<&2,U32>:
-  match b:
-    case True{}: Con{r,a}
-    case False{}: a
 def lfq(+g: QD,+c: Bool,l: Pat,+h: List<&2,Pat>) -> Bool:
   match c l:
     case False{} _: False{}
@@ -666,40 +651,36 @@ def lfq(+g: QD,+c: Bool,l: Pat,+h: List<&2,Pat>) -> Bool:
     case True{} _: False{}
 def lb5(n: Nat,d: List<&2,U32>,a: List<&2,U32>) -> List<&2,IrOp>:
   match n d a:
-    case 0n _ _: Nil{}
     case 1n+p Con{r,b} Con{1,c}: lb5(p,b,c)
     case 1n+p Con{r,b} Con{_,c}: Con{ISink{r},lb5(p,b,c)}
     case _ _ _: Nil{}
 type Q1 is Data:
   WN{step: QJ,fb: U32,cblks: List<&2,IrBlock>}
-def lfg(g: List<&2,IrOp>,i: QB,j: List<&2,Pat>,c: List<&2,U32>,d: List<&2,U32>,e: List<&2,U32>,
-  +a: U32,b: List<&2,IrBlock>) -> Q1:
-  match g:
-    case Nil{}: WN{WC{i,j,c,d,e},a,b}
-    case Con{h,t}:
-      +f = laa(i,True{})
-      +k = lm(f)
-      WN{WC{f,j,c,d,e},k,Con{IrBlock{k,Con{h,t},TJmp{a}},b}}
-def lf9(b: Bool,g: QJ,e: U32,a: U32,c: List<&2,IrBlock>) -> Q1:
+def lf9(b: Bool,g: QJ,e: U32,+a: U32,+c: List<&2,IrBlock>) -> Q1:
   match b g:
-    case False{} s: WN{s,a,c}
-    case True{} WC{k,l,+d,+h,i}:
-      lfg(lb5(U32.to_nat(U32.sub(b5k_u32_list_len(d),e)),d,h),k,l,d,h,i,a,c)
-def la1(v: Nat,+j: QD,fw: Q1,g: List<&2,U32>,+h: Expr,+a: Bool) -> QB:
+    case True{} WC{+k,+l,+d,+h,+i}:
+      +ops = lb5(U32.to_nat(U32.sub(b5k_u32_list_len(d),e)),d,h)
+      +f = laa(k,True{})
+      Bool.pick(Q1,p_is_nil(IrOp,ops),WN{WC{k,l,d,h,i},a,c},
+        WN{WC{f,l,d,h,i},lm(f),Con{IrBlock{lm(f),ops,TJmp{a}},c}})
+    case _ s: WN{s,a,c}
+def la1(v: Nat,+j: QD,fw: Q1,+g: List<&2,U32>,+h: Expr,+a: Bool) -> QB:
   match v fw:
     case 1n+p WN{WC{n,Con{PWild{},s},Con{+r,t},Con{+i,b},Con{_,c}},u,d}:
       +f = U32.is_eq(i,1)
-      la1(p,j,WN{WC{lcu(Bool.or(a,f),n,r,0),s,t,b,c},u,d},ldb(Bool.and(a,Bool.not(f)),r,g),h,a)
+      g2 = Bool.pick(List<&2,U32>,Bool.and(a,Bool.not(f)),Con{r,g},g)
+      la1(p,j,WN{WC{lcu(Bool.or(a,f),n,r,0),s,t,b,c},u,d},g2,h,a)
     case 1n+p WN{WC{n,Con{PVar{+o,_},s},Con{+r,t},Con{+i,b},Con{_,c}},u,d}:
       +m = lac(L2K(),o,WB{h})
       +f = U32.is_eq(i,1)
       +l = Bool.and(a,Bool.and(U32.is_zero(m),Bool.not(f)))
       +k = lcu(Bool.or(f,l),n,r,m)
       w = lak(k,um_set(laf(k,False{}),o,U32.add(r,1)),um_set(laf(k,True{}),o,i))
-      la1(p,j,WN{WC{w,s,t,b,c},u,d},ldb(l,r,g),h,a)
+      la1(p,j,WN{WC{w,s,t,b,c},u,d},Bool.pick(List<&2,U32>,l,Con{r,g},g),h,a)
     case 1n+p WN{WC{n,Con{+z,+s},Con{+r,+t},Con{i,b},Con{x,c}},+u,d}:
       +dk = lfq(j,a,z,s)
-      la1(p,j,lf9(dk,lgi(j,n,z,s,r,t,i,b,x,c,h,u,a),b5k_u32_list_len(t),u,d),ldb(dk,r,g),h,a)
+      g2 = Bool.pick(List<&2,U32>,dk,Con{r,g},g)
+      la1(p,j,lf9(dk,lgi(j,n,z,s,r,t,i,b,x,c,h,u,a),b5k_u32_list_len(t),u,d),g2,h,a)
     case _ WN{WC{n,_,_,_,_},_,d}: lfu(d,lc9(g,n))
 def lbu(d: Nat,f: QD,h: QB,i: List<&2,Pat>,+c: List<&2,U32>,g: List<&2,U32>,e: Expr,a: U32,
   b: Bool) -> QB:
@@ -891,14 +872,11 @@ def lfr(+k: U32,+d: QD,+b: QB,+e: U32,+c: List<&2,U32>) -> QB:
       +f = laj(a,False{},B5K_OP_SHL(),j,lm(a))
       +g = laj(f,False{},B5K_OP_AND(),i,lm(a))
       laj(g,False{},B5K_OP_OR(),lm(f),lm(g))
-    case _ Con{+h,_}:
-      Bool.pick(QB,u32_eq3(k,5,14,16),lay(b,h),Bool.pick(QB,u32_eq2(k,8,9),lam(b,True{},k,c),
-        Bool.pick(QB,Bool.or(U32.is_eq(k,1),Bool.or(U32.is_eq(k,3),u32_eq2(k,19,20))),lai(b,0),
-        lar(b,lbb(lae(d,0),e),c))))
-    case _ Nil{}: Bool.pick(QB,u32_eq2(k,8,9),lam(b,True{},k,Nil{}),
-      Bool.pick(QB,Bool.or(U32.is_eq(k,1),Bool.or(U32.is_eq(k,3),
-      Bool.or(U32.is_eq(k,5),Bool.or(U32.is_eq(k,14),u32_eq3(k,16,19,20))))),lai(b,0),
-      lar(b,lbb(lae(d,0),e),Nil{})))
+    case _ +xs:
+      Bool.pick(QB,Bool.and(Bool.not(p_is_nil(U32,xs)),u32_eq3(k,5,14,16)),
+        lay(b,chk_hd(U32,xs,0)),Bool.pick(QB,u32_eq2(k,8,9),lam(b,True{},k,xs),
+        Bool.pick(QB,Bool.or(u32_eq2(k,1,3),Bool.or(u32_eq2(k,19,20),
+        Bool.and(p_is_nil(U32,xs),u32_eq3(k,5,14,16)))),lai(b,0),lar(b,lbb(lae(d,0),e),xs))))
 def lda(+a: QD,d: QB,+b: U32,c: List<&2,U32>) -> QB: lfr(um_get(lae(a,6),b),a,d,b,c)
 type Q0 is Data:
   WAJ{e: Expr}
@@ -2024,16 +2002,14 @@ def lf5(i: ParseRes,+b: List<&2,TypeDef>,+c: List<&2,Def>,g: List<&2,LawDef>) ->
   h = b5k_list_app(Def,ldx(opt_foldl0(~Def,~U32Map,~(d => a => um_set(a,chk_def_sym(d),1)),c,UM0{}),
     f),c)
   lf7(ldc(lb4(e,leg(),UM0{}),b,lep(lf0(),QG{e,0,UM0{},UM0{},UM0{},UM0{},UM0{},Nil{}})),b,h,g)
-def ld1(b: Nat,e: Expr,a: List<&2,Param>) -> List<&2,Param>:
-  match b e:
-    case 0n _: b5k_list_rev(Param,a)
-    case 1n+p EAll{d,c}: ld1(p,c,Con{d,a})
-    case _ _: b5k_list_rev(Param,a)
-def ld3(a: List<&2,LawDef>,+b: U32) -> List<&2,Param>:
-  match a:
-    case Nil{}: Nil{}
-    case Con{LawDef{s,c,ret},t}:
-      Bool.pick(List<&2,Param>,U32.is_eq(s,b),b5k_list_app(Param,c,ld1(32n,ret,Nil{})),ld3(t,b))
+def ld3(b: Nat,a: List<&2,LawDef>,+s: U32,e: Expr,acc: List<&2,Param>) -> List<&2,Param>:
+  match b a e:
+    case 0n _ _: b5k_list_rev(Param,acc)
+    case 1n+p Nil{} EAll{d,c}: ld3(p,Nil{},s,c,Con{d,acc})
+    case _ Nil{} _: b5k_list_rev(Param,acc)
+    case 1n++p Con{LawDef{k,c,ret},t} _:
+      Bool.pick(List<&2,Param>,U32.is_eq(k,s),b5k_list_app(Param,c,ld3(p,Nil{},s,ret,Nil{})),
+        ld3(p,t,s,e,acc))
 def lcn(+a: SymTab,c: List<&2,Param>,+b: U32Map) -> U32Map:
   match c:
     case Nil{}: b
@@ -2041,70 +2017,64 @@ def lcn(+a: SymTab,c: List<&2,Param>,+b: U32Map) -> U32Map:
     case Con{_,t}: lcn(a,t,b)
 def lbs(+e: Nat,+c: SymTab,+d: U32Map,i: Expr) -> Bool:
   match e i:
-    case 0n _: False{}
     case 1n+p EAnn{v,_}: lbs(p,c,d,v)
     case 1n++p EOp{5,a,b}: Bool.or(lbs(p,c,d,a),lbs(p,c,d,b))
     case 1n+_ EApp{f,Con{g,Nil{}}}: Bool.and(String.eq(la4(c,f),"Array"),
       chk_maybe(U32,Bool,la2(g),False{},h => U32.is_ne(um_get(d,h),0)))
     case _ _: False{}
-def lbz(+a: SymTab,+b: U32Map,c: List<&2,Param>) -> Bool:
-  match c:
-    case Nil{}: False{}
-    case Con{Param{_,Some{d},_,_},t}: Bool.or(lbs(16n,a,b,d),lbz(a,b,t))
-    case Con{_,t}: lbz(a,b,t)
-type Q9 is Data:
-  WT{e: Expr}
-  WAK{es: List<&2,Expr>}
-  WV{ps: List<&2,Pat>}
-  WAZ{cs: List<&2,Case>}
-  WZ{ss: List<&2,Stmt>}
-def lah(+l: Nat,+e: SymTab,+g: U32Map,+d: Bool,w: Q9) -> Bool:
-  match l w:
-    case 0n _: False{}
-    case 1n+_ WAK{Nil{}}: False{}
-    case 1n++p WAK{Con{h,t}}: Bool.or(lah(p,e,g,d,WT{h}),lah(p,e,g,d,WAK{t}))
-    case 1n+_ WV{Nil{}}: False{}
-    case 1n++p WV{Con{PCtr{s,q},t}}:
+def lah_p(+l: Nat,+e: SymTab,ps: List<&2,Pat>) -> Bool:
+  match l ps:
+    case 1n++p Con{PCtr{s,q},t}:
       +k = symtab_name(e,s)
-      Bool.or(Bool.and(d,Bool.or(String.eq(k,"ALeaf"),String.eq(k,"ANode"))),
-        Bool.or(lah(p,e,g,d,WV{q}),lah(p,e,g,d,WV{t})))
-    case 1n+p WV{Con{PPair{a,b},t}}: lah(p,e,g,d,WV{Con{a,Con{b,t}}})
-    case 1n+p WV{Con{_,t}}: lah(p,e,g,d,WV{t})
-    case 1n+_ WAZ{Nil{}}: False{}
-    case 1n++p WAZ{Con{Case{q,b},t}}:
-      Bool.or(lah(p,e,g,d,WV{q}),Bool.or(lah(p,e,g,d,WT{b}),lah(p,e,g,d,WAZ{t})))
-    case 1n+_ WZ{Nil{}}: False{}
-    case 1n++p WZ{Con{StBind{m,v},t}}:
-      Bool.or(lah(p,e,g,d,WV{[m]}),Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t})))
-    case 1n++p WZ{Con{StLet{m,v},t}}:
-      Bool.or(lah(p,e,g,d,WV{[m]}),Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t})))
-    case 1n++p WZ{Con{StExpr{v},t}}: Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t}))
-    case 1n++p WZ{Con{StRet{v},t}}: Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WZ{t}))
-    case 1n+p WT{EApp{EVar{s},Con{+u,n}}}:
+      Bool.or(Bool.or(String.eq(k,"ALeaf"),String.eq(k,"ANode")),
+        Bool.or(lah_p(p,e,q),lah_p(p,e,t)))
+    case 1n+p Con{PPair{a,b},t}: lah_p(p,e,Con{a,Con{b,t}})
+    case 1n+p Con{_,t}: lah_p(p,e,t)
+    case _ _: False{}
+def lah(+l: Nat,+e: SymTab,+g: U32Map,+d: Bool,es: List<&2,Expr>) -> Bool:
+  match l es:
+    case 1n+p Con{EApp{EVar{s},Con{+u,n}},t}:
       +k = symtab_name(e,s)
       i = Bool.and(String.starts_with(k,"Array."),Bool.not(Bool.or(String.eq(k,"Array.fork"),
         String.eq(k,"Array.join"))))
       r = Bool.and(i,chk_maybe(U32,Bool,la2(u),False{},h => U32.is_ne(um_get(g,h),0)))
-      Bool.or(r,lah(p,e,g,d,WAK{Con{u,n}}))
-    case 1n++p WT{EMat{o,x}}: Bool.or(lah(p,e,g,d,WAK{o}),lah(p,e,g,d,WAZ{x}))
-    case 1n++p WT{ELet{m,v,b}}:
-      Bool.or(lah(p,e,g,d,WV{[m]}),Bool.or(lah(p,e,g,d,WT{v}),lah(p,e,g,d,WT{b})))
-    case 1n+p WT{EIf{c,t,f}}: lah(p,e,g,d,WAK{[c,t,f]})
-    case 1n+p WT{ELam{_,b}}: lah(p,e,g,d,WT{b})
-    case 1n+p WT{EDo{y}}: lah(p,e,g,d,WZ{y})
-    case 1n+p WT{j}: lah(p,e,g,d,WAK{ldd(j)})
+      Bool.or(r,lah(p,e,g,d,Con{u,b5k_list_app(Expr,n,t)}))
+    case 1n++p Con{EMat{o,Con{Case{q,b},cs}},t}:
+      Bool.or(Bool.and(d,lah_p(p,e,q)),lah(p,e,g,d,Con{b,Con{EMat{o,cs},t}}))
+    case 1n+p Con{EMat{o,Nil{}},t}: lah(p,e,g,d,b5k_list_app(Expr,o,t))
+    case 1n++p Con{ELet{m,v,b},t}:
+      Bool.or(Bool.and(d,lah_p(p,e,[m])),lah(p,e,g,d,Con{v,Con{b,t}}))
+    case 1n+p Con{EIf{c,a,b},t}: lah(p,e,g,d,Con{c,Con{a,Con{b,t}}})
+    case 1n+p Con{ELam{_,b},t}: lah(p,e,g,d,Con{b,t})
+    case 1n++p Con{EDo{Con{StBind{m,v},ss}},t}:
+      Bool.or(Bool.and(d,lah_p(p,e,[m])),lah(p,e,g,d,Con{v,Con{EDo{ss},t}}))
+    case 1n++p Con{EDo{Con{StLet{m,v},ss}},t}:
+      Bool.or(Bool.and(d,lah_p(p,e,[m])),lah(p,e,g,d,Con{v,Con{EDo{ss},t}}))
+    case 1n+p Con{EDo{Con{StExpr{v},ss}},t}: lah(p,e,g,d,Con{v,Con{EDo{ss},t}})
+    case 1n+p Con{EDo{Con{StRet{v},ss}},t}: lah(p,e,g,d,Con{v,Con{EDo{ss},t}})
+    case 1n+p Con{EDo{Nil{}},t}: lah(p,e,g,d,t)
+    case 1n+p Con{j,t}: lah(p,e,g,d,b5k_list_app(Expr,ldd(j),t))
+    case _ _: False{}
+def lcq_ap(a: SymTab,c: U32Map,pm: Param) -> Bool:
+  match pm:
+    case Param{_,Some{ty},_,_}: Bool.not(lbs(16n,a,c,ty))
+    case _: True{}
+def lcq_c(+a: SymTab,+g: List<&2,Param>,d: Expr,c0: U32Map) -> Bool:
+  match c0:
+    case UM0{}: False{}
+    case WA1{r}:
+      +c: U32Map = WA1{r}
+      lah(U32.to_nat(256),a,c,Bool.not(opt_alll2(~Param,~SymTab,~U32Map,~lcq_ap,a,c,g)),[d])
 def lcq(+a: SymTab,+b: List<&2,LawDef>,h: List<&2,Def>) -> Bool:
   match h:
     case Nil{}: False{}
     case Con{Def{e,f,_,d,_,_},t}:
-      +g = b5k_list_app(Param,f,ld3(b,e))
-      +c = lcn(a,g,UM0{})
-      Bool.or(lah(U32.to_nat(256),a,c,lbz(a,c,g),WT{d}),lcq(a,b,t))
+      +g = b5k_list_app(Param,f,ld3(U32.to_nat(256),b,e,EUnit{},Nil{}))
+      Bool.or(lcq_c(a,g,d,lcn(a,g,UM0{})),lcq(a,b,t))
 def b5k_lower_with_pre(f: Book,a: String) -> LowerRes:
   Book{+e,+b,+c,+d} = f
   low_if(LowerRes,lcq(d,c,b),_ => LowerRes{False{},"Error: an open Array element type",
     IrProg{Nil{},Nil{},Nil{},0,False{},Nil{},Nil{},Nil{}}},_ => lf5(b5k_parse(a,d),e,b,c))
-def b5k_lower(a: Book) -> LowerRes: b5k_lower_with_pre(a,b5k_prelude_src())
 type QE is Data:
   QE{id: U32,name: String,deps: List<&2,U32>,src: String}
 type QK is Data:
@@ -2113,29 +2083,6 @@ type QU is Data:
   QU{line: String,rest: String}
 type QF is Data:
   QF{wl: List<&2,U32>,vis: U32Map}
-type QP is Data:
-  QP{s: String,id: U32,cur_nm: String,cur_rev: String,acc: List<&2,QE>}
-type QH is Data:
-  QH{s: String,id: U32,nm: String,deps: List<&2,U32>,has: Bool,cur_rev: String,cnt: U32,
-    vec: RaVec<Maybe<&2,QE>>}
-def lfk(a: Bool,e: QE) -> String:
-  QE{_,c,_,b} = e
-  Bool.pick(String,a,b,c)
-def lgd(e: QE) -> List<&2,U32>:
-  QE{_,_,a,_} = e
-  a
-def lgl(e: QE,m: RaVec<List<&2,StrEnt>>) -> RaVec<List<&2,StrEnt>>:
-  QE{a,b,_,_} = e
-  strmap_set(m,b,U32.add(a,1))
-def lcj(-R: Type,a: QU,k: String -> String -> R) -> R:
-  QU{l,r} = a
-  k(l,r)
-def lgm(-R: Type,a: QF,k: List<&2,U32> -> U32Map -> R) -> R:
-  QF{w,v} = a
-  k(w,v)
-def lgk(-R: Type,a: QK,k: U32 -> RaVec<Maybe<&2,QE>> -> List<&2,QE> -> R) -> R:
-  QK{c,v,e} = a
-  k(c,v,e)
 def pre_srev_app(s: String,a: String) -> String:
   match s:
     case SNil{}: a
@@ -2152,32 +2099,35 @@ def ldp(s: String,a: String) -> String:
     case SCon{Chr{32},_}: String.reverse(a)
     case SCon{Chr{10},_}: String.reverse(a)
     case SCon{c,t}: ldp(t,SCon{c,a})
-def lej_step(+f: U32,+a: String,+b: String,+d: List<&2,QE>,+k: String,h: String) -> QP:
-  +c = String.starts_with(k,"def ")
-  +e = Bool.and(c,Bool.not(String.is_empty(a)))
-  i = Bool.pick(List<&2,QE>,e,Con{QE{f,a,Nil{},String.reverse(b)},d},d)
-  j = Bool.pick(String,c,pre_srev_app(k,SNil{}),pre_srev_app(k,b))
-  QP{h,u32_sel(e,U32.add(f,1),f),Bool.pick(String,c,ldp(String.drop(k,4n),SNil{}),a),j,i}
-def lej(g: Nat,m: QP) -> List<&2,QE>:
-  match g m:
-    case 0n QP{_,f,+a,b,+d}: Bool.pick(List<&2,QE>,String.is_empty(a),b5k_list_rev(QE,d),
+def lcj(-R: Type,a: QU,k: String -> String -> R) -> R:
+  QU{l,r} = a
+  k(l,r)
+def lej(g: Nat,s: String,+f: U32,+a: String,+b: String,+d: List<&2,QE>) -> List<&2,QE>:
+  match g s:
+    case 1n+p SCon{c0,t0}:
+      lcj(List<&2,QE>,lbx(10,True{},SCon{c0,t0},SNil{}),+k => h =>
+        lej(p,h,u32_sel(Bool.and(String.starts_with(k,"def "),Bool.not(String.is_empty(a))),
+        U32.add(f,1),f),Bool.pick(String,String.starts_with(k,"def "),ldp(String.drop(k,4n),
+        SNil{}),a),Bool.pick(String,String.starts_with(k,"def "),pre_srev_app(k,SNil{}),
+        pre_srev_app(k,b)),Bool.pick(List<&2,QE>,Bool.and(String.starts_with(k,"def "),
+        Bool.not(String.is_empty(a))),Con{QE{f,a,Nil{},String.reverse(b)},d},d)))
+    case _ _: Bool.pick(List<&2,QE>,String.is_empty(a),b5k_list_rev(QE,d),
       b5k_list_rev(QE,Con{QE{f,a,Nil{},String.reverse(b)},d}))
-    case _ QP{SNil{},f,+a,b,+d}: Bool.pick(List<&2,QE>,String.is_empty(a),b5k_list_rev(QE,d),
-      b5k_list_rev(QE,Con{QE{f,a,Nil{},String.reverse(b)},d}))
-    case 1n+p QP{n,f,a,b,d}:
-      lcj(List<&2,QE>,lbx(10,True{},n,SNil{}),k => h => lej(p,lej_step(f,a,b,d,k,h)))
 def lfj(+v: U32,+c: U32,+a: U32Map,+b: List<&2,U32>) -> QF:
   +d = Bool.and(U32.is_ne(v,0),Bool.and(U32.is_ne(U32.sub(v,1),c),
     U32.is_zero(um_get(a,U32.sub(v,1)))))
   QF{Bool.pick(List<&2,U32>,d,Con{U32.sub(v,1),b},b),Bool.pick(U32Map,d,um_set(a,U32.sub(v,1),1),a)}
+def lcm_fin(q: QF) -> List<&2,U32>:
+  QF{g,_} = q
+  b5k_list_rev(U32,g)
 def lcm(+a: RaVec<List<&2,StrEnt>>,+d: U32,s: String,+e: String,+f: QF) -> List<&2,U32>:
   match s f:
     case SNil{} QF{+c,b}: low_if(List<&2,U32>,String.is_empty(e),_ => b5k_list_rev(U32,c),_ =>
-      lgm(List<&2,U32>,lfj(strmap_get(a,String.reverse(e)),d,b,c),g => _ => b5k_list_rev(U32,g)))
+      lcm_fin(lfj(strmap_get(a,String.reverse(e)),d,b,c)))
     case SCon{Chr{+u},+t} QF{+c,+b}:
-      h = Bool.or(u32_in(u,65,90),u32_in(u,97,122))
-      i = Bool.or(u32_in(u,48,57),u32_eq2(u,95,46))
-      low_if(List<&2,U32>,Bool.or(h,i),_ => lcm(a,d,t,SCon{Chr{u},e},QF{c,b}),_ =>
+      h = Bool.or(Bool.or(u32_in(u,65,90),u32_in(u,97,122)),
+        Bool.or(u32_in(u,48,57),u32_eq2(u,95,46)))
+      low_if(List<&2,U32>,h,_ => lcm(a,d,t,SCon{Chr{u},e},QF{c,b}),_ =>
         low_if(List<&2,U32>,String.is_empty(e),_ => lcm(a,d,t,SNil{},QF{c,b}),_ =>
         lcm(a,d,t,SNil{},lfj(strmap_get(a,String.reverse(e)),d,b,c))))
 def les(+a: RaVec<List<&2,StrEnt>>,h: List<&2,QE>,+b: U32,+c: RaVec<Maybe<&2,QE>>,d: List<&2,
@@ -2187,8 +2137,11 @@ def les(+a: RaVec<List<&2,StrEnt>>,h: List<&2,QE>,+b: U32,+c: RaVec<Maybe<&2,QE>
     case Con{QE{+g,+i,_,+e},t}:
       +f: QE = QE{g,i,lcm(a,g,e,SNil{},QF{Nil{},UM0{}}),e}
       les(a,t,U32.max(b,U32.add(g,1)),ra_vec_set(Maybe<&2,QE>,5n,g,Some{f},c),Con{f,d})
+def lgl(e: QE,m: RaVec<List<&2,StrEnt>>) -> RaVec<List<&2,StrEnt>>:
+  QE{i,n,_,_} = e
+  strmap_set(m,n,U32.add(i,1))
 def pre_build_tab() -> QK:
-  +a = lej(L2K(),QP{b5k_prelude_src(),0,SNil{},SNil{},Nil{}})
+  +a = lej(L2K(),b5k_prelude_src(),0,SNil{},SNil{},Nil{})
   les(opt_foldl0(~QE,~RaVec<List<&2,StrEnt>>,~lgl,a,RVEmpty{}),a,0,RVEmpty{},Nil{})
 def lfa(c: List<&2,U32>,a: Bool,+b: String) -> String:
   match c:
@@ -2215,66 +2168,79 @@ def lcf(s: String,+b: U32,+c: Bool,+a: List<&2,U32>) -> List<&2,U32>:
     case SCon{Chr{44},t}: lcf(t,0,False{},Bool.pick(List<&2,U32>,c,Con{b,a},a))
     case SCon{Chr{+u},+t}: low_if(List<&2,U32>,u32_in(u,48,57),_ =>
       lcf(t,U32.add(U32.mul(b,10),U32.sub(u,48)),True{},a),_ => lcf(t,b,c,a))
-def lcy(e: Bool,+f: U32,g: String,b: List<&2,U32>,a: String,+c: U32,d: RaVec<Maybe<&2,QE>>) -> QK:
-  match e:
-    case False{}: QK{c,d,Nil{}}
-    case True{}: QK{U32.max(c,U32.add(f,1)),ra_vec_set(Maybe<&2,QE>,5n,f,
-      Some{QE{f,g,b,String.reverse(a)}},d),Nil{}}
-def lfe(i: Nat,q: QH) -> QK:
-  match i q:
-    case 0n QH{_,g,h,b,c,a,d,e}: lcy(c,g,h,b,a,d,e)
-    case _ QH{SNil{},g,h,b,c,a,d,e}: lcy(c,g,h,b,a,d,e)
-    case 1n+p QH{r,+g,+h,+b,+c,+a,+d,+e}: lcj(QK,lbx(10,True{},r,SNil{}),+m => +f =>
-      lfe(p,low_if(QH,String.starts_with(m,"@"),_ => lgk(QH,lcy(c,g,h,b,a,d,e),j => k => _ =>
-      lcj(QH,lbx(124,False{},String.drop(m,1n),SNil{}),l => s =>
-      lcj(QH,lbx(124,False{},s,SNil{}),o => t => QH{f,leo(l,0),o,lcf(t,0,False{},Nil{}),True{},
-      SNil{},j,k}))),_ => QH{f,g,h,b,c,pre_srev_app(m,a),d,e})))
-def pre_deserialize_tab(b: String) -> QK: lcj(QK,lbx(10,True{},b,SNil{}),_ => a =>
-  lfe(L2K(),QH{a,0,SNil{},Nil{},False{},SNil{},0,RVEmpty{}}))
-def led_one(+i: U32,g: SymTab,a: Bool,b: Bool,c: Bool,d: Bool,h: Bool,+wl: List<&2,U32>,+e: U32Map,
-  o: QE) -> QF:
-  +f = lfk(False{},o)
+def lfe_row(m: String,k: U32 -> String -> List<&2,U32> -> QK) -> QK:
+  lcj(QK,lbx(124,False{},String.drop(m,1n),SNil{}),l => s =>
+    lcj(QK,lbx(124,False{},s,SNil{}),o => t => k(leo(l,0),o,lcf(t,0,False{},Nil{}))))
+def lfe(i: Nat,r: String,+g: U32,+h: String,+b: List<&2,U32>,+c: Bool,+a: String,+d: U32,
+  +e: RaVec<Maybe<&2,QE>>) -> QK:
+  match i r:
+    case 1n++p SCon{c0,t0}:
+      lcj(QK,lbx(10,True{},SCon{c0,t0},SNil{}),+m => +f =>
+        low_if(QK,String.starts_with(m,"@"),_ => lfe_row(m,g2 => h2 => b2 =>
+        lfe(p,f,g2,h2,b2,True{},SNil{},u32_sel(c,U32.max(d,U32.add(g,1)),d),
+        Bool.pick(RaVec<Maybe<&2,QE>>,c,
+        ra_vec_set(Maybe<&2,QE>,5n,g,Some{QE{g,h,b,String.reverse(a)}},e),e))),
+        _ => lfe(p,f,g,h,b,c,pre_srev_app(m,a),d,e)))
+    case _ _:
+      d2 = u32_sel(c,U32.max(d,U32.add(g,1)),d)
+      e2 = Bool.pick(RaVec<Maybe<&2,QE>>,c,
+        ra_vec_set(Maybe<&2,QE>,5n,g,Some{QE{g,h,b,String.reverse(a)}},e),e)
+      QK{d2,e2,Nil{}}
+def pre_deserialize_tab(b: String) -> QK:
+  lcj(QK,lbx(10,True{},b,SNil{}),_ => a =>
+    lfe(L2K(),a,0,SNil{},Nil{},False{},SNil{},0,RVEmpty{}))
+def led_one(+i: U32,g: SymTab,+fl: U32,+wl: List<&2,U32>,+e: U32Map,o: QE) -> QF:
+  QE{_,+f,_,_} = o
   s = b5k_chk_str_match(False{},["IO.bind","IO.pure","__b5k_str_append","__arr_len"],f)
-  u = Bool.and(d,Bool.or(String.eq(f,"__res_bind"),String.eq(f,"__res_pure")))
-  v = Bool.and(h,Bool.or(String.eq(f,"__mb_bind"),String.eq(f,"__mb_pure")))
-  w = Bool.and(b,b5k_chk_str_match(False{},["String.is_lt","String.is_le","String.is_gt",
-    "String.is_ge"],f))
-  x = Bool.and(c,b5k_chk_str_match(False{},["Nat.is_lt","Nat.is_le","Nat.is_gt","Nat.is_ge"],f))
-  +m = Bool.or(b5k_chk_is_some(U32,symtab_lookup(g,f)),
-    Bool.or(s,Bool.or(Bool.and(a,String.eq(f,"Array.to_list")),Bool.or(u,Bool.or(v,Bool.or(w,x))))))
+  u = Bool.and(U32.is_ne(U32.and(fl,8),0),
+    Bool.or(String.eq(f,"__res_bind"),String.eq(f,"__res_pure")))
+  v = Bool.and(U32.is_ne(U32.and(fl,16),0),
+    Bool.or(String.eq(f,"__mb_bind"),String.eq(f,"__mb_pure")))
+  w = Bool.and(U32.is_ne(U32.and(fl,2),0),b5k_chk_str_match(False{},
+    ["String.is_lt","String.is_le","String.is_gt","String.is_ge"],f))
+  x = Bool.and(U32.is_ne(U32.and(fl,4),0),b5k_chk_str_match(False{},
+    ["Nat.is_lt","Nat.is_le","Nat.is_gt","Nat.is_ge"],f))
+  +m = Bool.or(b5k_chk_is_some(U32,symtab_lookup(g,f)),Bool.or(s,Bool.or(
+    Bool.and(U32.is_ne(U32.and(fl,1),0),String.eq(f,"Array.to_list")),
+    Bool.or(u,Bool.or(v,Bool.or(w,x))))))
   QF{Bool.pick(List<&2,U32>,m,Con{i,wl},wl),Bool.pick(U32Map,m,um_set(e,i,1),e)}
-def led(j: Nat,+i: U32,+k: U32,+l: RaVec<Maybe<&2,QE>>,+g: SymTab,+a: Bool,+b: Bool,+c: Bool,
-  +d: Bool,+h: Bool,q: QF) -> QF:
+def led(j: Nat,+i: U32,+k: U32,+l: RaVec<Maybe<&2,QE>>,+g: SymTab,+fl: U32,q: QF) -> QF:
   match j q:
-    case 0n r: r
     case 1n+p QF{+wl,+e}: low_if(QF,U32.is_ge(i,k),_ => QF{wl,e},_ =>
-      led(p,U32.add(i,1),k,l,g,a,b,c,d,h,chk_maybe(QE,QF,ra_vec_get(Maybe<&2,QE>,5n,None{},i,l),
-      QF{wl,e},o => led_one(i,g,a,b,c,d,h,wl,e,o))))
+      led(p,U32.add(i,1),k,l,g,fl,chk_maybe(QE,QF,ra_vec_get(Maybe<&2,QE>,5n,None{},i,l),QF{wl,e},
+      o => led_one(i,g,fl,wl,e,o))))
+    case _ r: r
 def lem(c: List<&2,U32>,+wl: List<&2,U32>,+b: U32Map) -> QF:
   match c:
     case Nil{}: QF{wl,b}
     case Con{+d,t}:
       +a = U32.is_zero(um_get(b,d))
       lem(t,Bool.pick(List<&2,U32>,a,Con{d,wl},wl),Bool.pick(U32Map,a,um_set(b,d,1),b))
+def lgj_e(f: QE,+b: List<&2,U32>,+a: U32Map) -> QF:
+  QE{_,_,ds,_} = f
+  lem(ds,b,a)
 def lgj(c: Nat,+d: RaVec<Maybe<&2,QE>>,g: QF) -> U32Map:
   match c g:
-    case 0n QF{_,a}: a
-    case _ QF{Nil{},a}: a
     case 1n+p QF{Con{h,+b},+a}:
-      lgj(p,d,chk_maybe(QE,QF,ra_vec_get(Maybe<&2,QE>,5n,None{},h,d),QF{b,a},f => lem(lgd(f),b,a)))
+      lgj(p,d,chk_maybe(QE,QF,ra_vec_get(Maybe<&2,QE>,5n,None{},h,d),QF{b,a},f => lgj_e(f,b,a)))
+    case _ QF{_,a}: a
+def lct_e(f: QE,a: String) -> String:
+  QE{_,_,_,sr} = f
+  pre_srev_app(sr,a)
 def lct(e: Nat,+i: U32,+b: U32,+c: RaVec<Maybe<&2,QE>>,+d: U32Map,+a: String) -> String:
   match e:
     case 0n: String.reverse(a)
     case 1n++p: low_if(String,U32.is_ge(i,b),_ => String.reverse(a),_ =>
       low_if(String,U32.is_zero(um_get(d,i)),_ => lct(p,U32.add(i,1),b,c,d,a),_ =>
-      lct(p,U32.add(i,1),b,c,d,chk_maybe(QE,String,ra_vec_get(Maybe<&2,QE>,5n,None{},i,c),a,f =>
-      pre_srev_app(lfk(True{},f),a)))))
+      lct(p,U32.add(i,1),b,c,d,chk_maybe(QE,String,ra_vec_get(Maybe<&2,QE>,5n,None{},i,c),a,
+      f => lct_e(f,a)))))
 def pre_select_src(i: QK,+a: SymTab) -> String:
   QK{+g,+b,_} = i
-  c = b5k_chk_is_some(U32,symtab_lookup(a,"Array"))
-  d = b5k_chk_is_some(U32,symtab_lookup(a,"String"))
-  e = b5k_chk_is_some(U32,symtab_lookup(a,"Nat"))
-  f = b5k_chk_is_some(U32,symtab_lookup(a,"Result"))
-  h = b5k_chk_is_some(U32,symtab_lookup(a,"Maybe"))
-  j = lgj(U32.to_nat(1024),b,led(U32.to_nat(512),0,g,b,a,c,d,e,f,h,QF{Nil{},UM0{}}))
+  fl = U32.or(Bool.to_u32(b5k_chk_is_some(U32,symtab_lookup(a,"Array"))),
+    U32.or(u32_sel(b5k_chk_is_some(U32,symtab_lookup(a,"String")),2,0),
+    U32.or(u32_sel(b5k_chk_is_some(U32,symtab_lookup(a,"Nat")),4,0),
+    U32.or(u32_sel(b5k_chk_is_some(U32,symtab_lookup(a,"Result")),8,0),
+    u32_sel(b5k_chk_is_some(U32,symtab_lookup(a,"Maybe")),16,0)))))
+  j = lgj(U32.to_nat(1024),b,led(U32.to_nat(512),0,g,b,a,fl,QF{Nil{},UM0{}}))
   lct(U32.to_nat(512),0,g,b,j,SNil{})
+def b5k_lower(a: Book) -> LowerRes: b5k_lower_with_pre(a,b5k_prelude_src())

@@ -38,53 +38,67 @@ type RaVec<-A: Data> is Data:
   RVEmpty{}
   RVLeaf{val: A}
   RVNode{c0: RaVec<A>,c1: RaVec<A>,c2: RaVec<A>,c3: RaVec<A>}
-def rv_s(idx: U32) -> U32: U32.shrn(idx,2n)
-def rv_q(idx: U32) -> U32: U32.and(U32.shrn(idx,2n),3)
 def ra_vec_set_q(-A: Data,d: Nat,+idx: U32,val: A,t: RaVec<A>,q: U32) -> RaVec<A>:
   match d t q:
     case 0n _ _: RVLeaf{val}
-    case 1n+p RVNode{c0,c1,c2,c3} 0: RVNode{ra_vec_set_q(A,p,rv_s(idx),val,c0,rv_q(idx)),c1,c2,c3}
-    case 1n+p RVNode{c0,c1,c2,c3} 1: RVNode{c0,ra_vec_set_q(A,p,rv_s(idx),val,c1,rv_q(idx)),c2,c3}
-    case 1n+p RVNode{c0,c1,c2,c3} 2: RVNode{c0,c1,ra_vec_set_q(A,p,rv_s(idx),val,c2,rv_q(idx)),c3}
-    case 1n+p RVNode{c0,c1,c2,c3} _: RVNode{c0,c1,c2,ra_vec_set_q(A,p,rv_s(idx),val,c3,rv_q(idx))}
+    case 1n+p RVNode{c0,c1,c2,c3} 0:
+      RVNode{ra_vec_set_q(A,p,U32.shrn(idx,2n),val,c0,U32.and(U32.shrn(idx,2n),3)),c1,c2,c3}
+    case 1n+p RVNode{c0,c1,c2,c3} 1:
+      RVNode{c0,ra_vec_set_q(A,p,U32.shrn(idx,2n),val,c1,U32.and(U32.shrn(idx,2n),3)),c2,c3}
+    case 1n+p RVNode{c0,c1,c2,c3} 2:
+      RVNode{c0,c1,ra_vec_set_q(A,p,U32.shrn(idx,2n),val,c2,U32.and(U32.shrn(idx,2n),3)),c3}
+    case 1n+p RVNode{c0,c1,c2,c3} _:
+      RVNode{c0,c1,c2,ra_vec_set_q(A,p,U32.shrn(idx,2n),val,c3,U32.and(U32.shrn(idx,2n),3))}
     case 1n+p _ 0:
-      RVNode{ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx)),RVEmpty{},RVEmpty{},RVEmpty{}}
+      RVNode{ra_vec_set_q(A,p,U32.shrn(idx,2n),val,RVEmpty{},U32.and(U32.shrn(idx,2n),3)),
+        RVEmpty{},RVEmpty{},RVEmpty{}}
     case 1n+p _ 1:
-      RVNode{RVEmpty{},ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx)),RVEmpty{},RVEmpty{}}
+      RVNode{RVEmpty{},ra_vec_set_q(A,p,U32.shrn(idx,2n),val,RVEmpty{},
+        U32.and(U32.shrn(idx,2n),3)),RVEmpty{},RVEmpty{}}
     case 1n+p _ 2:
-      RVNode{RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx)),RVEmpty{}}
+      RVNode{RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,U32.shrn(idx,2n),val,RVEmpty{},
+        U32.and(U32.shrn(idx,2n),3)),RVEmpty{}}
     case 1n+p _ _:
-      RVNode{RVEmpty{},RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,rv_s(idx),val,RVEmpty{},rv_q(idx))}
+      RVNode{RVEmpty{},RVEmpty{},RVEmpty{},ra_vec_set_q(A,p,U32.shrn(idx,2n),val,RVEmpty{},
+        U32.and(U32.shrn(idx,2n),3))}
 def ra_vec_set(-A: Data,d: Nat,+idx: U32,val: A,t: RaVec<A>) -> RaVec<A>:
   ra_vec_set_q(A,d,idx,val,t,U32.and(idx,3))
-def ra_vec_get_q(-A: Data,d: Nat,+idx: U32,defv: A,t: RaVec<A>,q: U32) -> A:
-  match d t q:
-    case _ RVEmpty{} _: defv
-    case _ RVLeaf{v} _: v
-    case 0n RVNode{_,_,_,_} _: defv
-    case 1n+p RVNode{c0,_,_,_} 0: ra_vec_get_q(A,p,rv_s(idx),defv,c0,rv_q(idx))
-    case 1n+p RVNode{_,c1,_,_} 1: ra_vec_get_q(A,p,rv_s(idx),defv,c1,rv_q(idx))
-    case 1n+p RVNode{_,_,c2,_} 2: ra_vec_get_q(A,p,rv_s(idx),defv,c2,rv_q(idx))
-    case 1n+p RVNode{_,_,_,c3} _: ra_vec_get_q(A,p,rv_s(idx),defv,c3,rv_q(idx))
-def ra_vec_get(-A: Data,d: Nat,defv: A,+idx: U32,t: RaVec<A>) -> A:
-  ra_vec_get_q(A,d,idx,defv,t,U32.and(idx,3))
+def ra_vec_get_go(-A: Data,t: RaVec<A>,+idx: U32,+defv: A) -> A:
+  match t:
+    case RVEmpty{}: defv
+    case RVLeaf{v}: v
+    case RVNode{c0,c1,c2,c3}:
+      +q = U32.and(idx,3)
+      +ni = U32.shrn(idx,2n)
+      Bool.pick(A,U32.is_lt(q,2),
+        Bool.pick(A,U32.is_zero(q),ra_vec_get_go(A,c0,ni,defv),ra_vec_get_go(A,c1,ni,defv)),
+        Bool.pick(A,U32.is_eq(q,2),ra_vec_get_go(A,c2,ni,defv),ra_vec_get_go(A,c3,ni,defv)))
+def ra_vec_get(-A: Data,d: Nat,+defv: A,+idx: U32,t: RaVec<A>) -> A:
+  ra_vec_get_go(A,t,idx,defv)
 type StrEnt is Data:
   StrEnt{key: String,val: U32}
 def str_hash_go(s: String,+h: U32) -> U32:
   match s:
     case SNil{}: h
     case SCon{c,t}: str_hash_go(t,U32.xor(U32.mul(h,33),Char.to_u32(c)))
+def str_eq_fast(a: String,b: String) -> Bool:
+  match a b:
+    case SNil{} SNil{}: True{}
+    case SNil{} SCon{_,_}: False{}
+    case SCon{_,_} SNil{}: False{}
+    case SCon{x,t1} SCon{y,t2}:
+      Bool.pick(Bool,U32.is_eq(Char.to_u32(x),Char.to_u32(y)),str_eq_fast(t1,t2),False{})
 def strmap_find_go(xs: List<&2,StrEnt>,hit: Bool,v: U32,+k: String) -> U32:
   match xs hit:
     case _ True{}: v
     case Nil{} False{}: 0
-    case Con{StrEnt{ek,ev},t} False{}: strmap_find_go(t,String.eq(ek,k),ev,k)
+    case Con{StrEnt{ek,ev},t} False{}: strmap_find_go(t,str_eq_fast(ek,k),ev,k)
 def strmap_get(m: RaVec<List<&2,StrEnt>>,+k: String) -> U32:
-  h = U32.and(str_hash_go(k,5381),16383)
-  strmap_find_go(ra_vec_get(List<&2,StrEnt>,7n,Nil{},h,m),False{},0,k)
+  h = U32.and(str_hash_go(k,5381),4095)
+  strmap_find_go(ra_vec_get(List<&2,StrEnt>,6n,Nil{},h,m),False{},0,k)
 def strmap_set(+m: RaVec<List<&2,StrEnt>>,+k: String,v: U32) -> RaVec<List<&2,StrEnt>>:
-  +h = U32.and(str_hash_go(k,5381),16383)
-  ra_vec_set(List<&2,StrEnt>,7n,h,Con{StrEnt{k,v},ra_vec_get(List<&2,StrEnt>,7n,Nil{},h,m)},m)
+  +h = U32.and(str_hash_go(k,5381),4095)
+  ra_vec_set(List<&2,StrEnt>,6n,h,Con{StrEnt{k,v},ra_vec_get(List<&2,StrEnt>,6n,Nil{},h,m)},m)
 type SymTab is Data:
   SymTab{next: U32,by_name: RaVec<List<&2,StrEnt>>,by_id: RaVec<String>}
 type SymRes is Data:
@@ -92,12 +106,12 @@ type SymRes is Data:
 def symtab_new() -> SymTab: SymTab{0,RVEmpty{},RVEmpty{}}
 def symtab_name(st: SymTab,+id: U32) -> String:
   SymTab{_,_,by_id} = st
-  ra_vec_get(String,8n,"",id,by_id)
+  ra_vec_get(String,7n,"",id,by_id)
 def symtab_intern_got(+next: U32,by_name: RaVec<List<&2,StrEnt>>,by_id: RaVec<String>,+name: String,
   found: U32) -> SymRes:
   match found:
     case 0: SymRes{SymTab{U32.add(next,1),strmap_set(by_name,name,U32.add(next,1)),
-      ra_vec_set(String,8n,next,name,by_id)},next}
+      ra_vec_set(String,7n,next,name,by_id)},next}
     case f: SymRes{SymTab{next,by_name,by_id},U32.sub(f,1)}
 def symtab_intern(st: SymTab,+name: String) -> SymRes:
   SymTab{next,+by_name,by_id} = st

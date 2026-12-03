@@ -803,6 +803,359 @@ def format_wasm_got(run_res: dict) -> str:
     return got
 
 
+_BASE_RESERVED_NS = {
+    "Base", "Word", "String", "Array", "Nat", "List", "Map", "U32", "F32",
+    "Bool", "Char", "Unit", "IO", "Result", "Maybe", "Pair", "Either",
+    "Sigma", "Equal", "Empty", "Type", "Data", "Set", "Int",
+}
+
+_IMPORT_FILE_RE = re.compile(
+    r"^\s*import\s+(\S+\.bend)(?:\s+as\s+([A-Za-z_][A-Za-z0-9_]*))?\s*(?:#.*)?$"
+)
+
+_TOKEN_RE = re.compile(
+    r'"(?:\\.|[^"\\])*"'          # string literal
+    r"|'(?:\\.|[^'\\])*'"         # char literal
+    r"|#[^\n]*"                   # line comment
+    r"|[A-Za-z_][A-Za-z0-9_.]*"   # identifier (possibly qualified)
+    r"|\s+"                       # whitespace
+    r"|."                         # single punct/other
+)
+
+
+def _tokenize_bend_line(line: str) -> list[str]:
+    return _TOKEN_RE.findall(line)
+
+
+def _scan_module_exports(src: str) -> tuple[set[str], set[str], set[str]]:
+    """Return (defs_and_laws, types, ctors) declared at top level."""
+    defs: set[str] = set()
+    types: set[str] = set()
+    ctors: set[str] = set()
+    in_type = False
+    for line in src.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_type = False
+            m = re.match(r"^type\s+([A-Za-z_][A-Za-z0-9_.]*)", s)
+            if m:
+                types.add(m.group(1))
+                in_type = True
+                continue
+            m = re.match(r"^(?:def|law)\s+([A-Za-z_][A-Za-z0-9_.]*)", s)
+            if m:
+                defs.add(m.group(1))
+                continue
+        elif in_type:
+            m = re.match(r"^([A-Za-z_][A-Za-z0-9_.]*)\s*\{", s)
+            if m:
+                ctors.add(m.group(1))
+    return defs, types, ctors
+
+
+def _rewrite_line_tokens(
+    line: str,
+    aliases: dict[str, tuple[str, set[str]]],
+    ns: str | None,
+    own_defs: set[str],
+    own_types: set[str],
+    own_ctors: set[str],
+    locals_set: set[str],
+    is_decl_head: bool = False,
+) -> str:
+    """Rewrite alias references and (if ns is not None) module-local top-level refs."""
+    toks = _tokenize_bend_line(line)
+    n = len(toks)
+
+    def next_non_ws(idx: int) -> str:
+        j = idx + 1
+        while j < n and toks[j].isspace():
+            j += 1
+        return toks[j] if j < n else ""
+
+    def prev_non_ws(idx: int) -> str:
+        j = idx - 1
+        while j >= 0 and toks[j].isspace():
+            j -= 1
+        return toks[j] if j >= 0 else ""
+
+    out: list[str] = []
+    for i, tok in enumerate(toks):
+        if not tok or tok[0] in ('"', "'", "#") or tok.isspace():
+            out.append(tok)
+            continue
+        if not (tok[0].isalpha() or tok[0] == "_"):
+            out.append(tok)
+            continue
+        # 1. Alias-qualified reference: Alias.Rest
+        if "." in tok:
+            head, rest = tok.split(".", 1)
+            if head in aliases:
+                target_ns, target_exports = aliases[head]
+                if rest in target_exports or head not in _BASE_RESERVED_NS:
+                    out.append(f"{target_ns}.{rest}")
+                    continue
+            # Also check if tok itself is a dotted own def/type/ctor
+            if ns is not None and not is_decl_head and tok not in locals_set:
+                nxt = next_non_ws(i)
+                if tok in own_ctors and (nxt == "{" or nxt == ":" or prev_non_ws(i) == "case"):
+                    out.append(f"{ns}.{tok}")
+                    continue
+                if tok in own_defs and nxt != "{" and not (nxt == ":" and prev_non_ws(i) in ("{", ";", "\\")):
+                    out.append(f"{ns}.{tok}")
+                    continue
+                if tok in own_types:
+                    out.append(f"{ns}.{tok}")
+                    continue
+            out.append(tok)
+            continue
+        # 2. Bare identifier inside an imported module
+        if ns is not None and not is_decl_head and tok not in locals_set:
+            nxt = next_non_ws(i)
+            prv = prev_non_ws(i)
+            # Constructor position: Name{ or case Name or \{Name: / ; Name:
+            if tok in own_ctors and (nxt == "{" or prv == "case" or (nxt == ":" and prv in ("{", ";"))):
+                out.append(f"{ns}.{tok}")
+                continue
+            # Do not rename a def if it is being used as a constructor (e.g. Done{b} or Done: b => ...)
+            if tok in own_defs and nxt != "{" and not (nxt == ":" and prv in ("{", ";")) and prv != "case":
+                # Also don't rename lambda binder `tok =>`
+                if not (nxt == "=" and i + 2 < n and toks[i + 1] == "=" and toks[i + 2] == ">"):
+                    # Check if followed by `=>` (tokens are `=`, `>`)
+                    j = i + 1
+                    while j < n and toks[j].isspace():
+                        j += 1
+                    is_lam_binder = (j + 1 < n and toks[j] == "=" and toks[j + 1] == ">")
+                    if not is_lam_binder:
+                        out.append(f"{ns}.{tok}")
+                        continue
+            if tok in own_types and nxt != "{":
+                out.append(f"{ns}.{tok}")
+                continue
+        out.append(tok)
+    return "".join(out)
+
+
+def _extract_param_names(sig: str) -> set[str]:
+    names: set[str] = set()
+    m = re.search(r"\(([^)]*)\)", sig)
+    if not m:
+        return names
+    for part in m.group(1).split(","):
+        p = part.strip()
+        if not p:
+            continue
+        if ":" in p:
+            p = p.split(":", 1)[0].strip()
+        p = p.lstrip("+-~@&")
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", p):
+            names.add(p)
+    return names
+
+
+def _rewrite_module_source(
+    src: str,
+    aliases: dict[str, tuple[str, set[str]]],
+    ns: str | None,
+    own_defs: set[str],
+    own_types: set[str],
+    own_ctors: set[str],
+) -> str:
+    lines = src.splitlines()
+    out_lines: list[str] = []
+    in_type = False
+    block_locals: set[str] = set()
+    # Track indented scopes as list of (indent, set_of_names)
+    scope_stack: list[tuple[int, set[str]]] = []
+
+    def current_locals() -> set[str]:
+        res = set(block_locals)
+        for _, s in scope_stack:
+            res |= s
+        return res
+
+    for line in lines:
+        s = line.strip()
+        if _IMPORT_FILE_RE.match(line):
+            continue
+        if ns is not None and re.match(r"^\s*import\s+Base\b", line):
+            continue
+        if not s or s.startswith("#"):
+            out_lines.append(line)
+            continue
+
+        indent = len(line) - len(line.lstrip(" "))
+        # Pop scopes deeper than current indent
+        while scope_stack and scope_stack[-1][0] > indent:
+            scope_stack.pop()
+
+        if indent == 0:
+            in_type = False
+            block_locals = set()
+            scope_stack = []
+            if ns is not None:
+                m = re.match(r"^(type\s+)([A-Za-z_][A-Za-z0-9_.]*)(.*)$", line)
+                if m:
+                    in_type = True
+                    rest = _rewrite_line_tokens(m.group(3), aliases, ns, own_defs, own_types, own_ctors, set())
+                    out_lines.append(f"{m.group(1)}{ns}.{m.group(2)}{rest}")
+                    continue
+                m = re.match(r"^(law\s+)([A-Za-z_][A-Za-z0-9_.]*)(.*)$", line)
+                if m:
+                    out_lines.append(f"{m.group(1)}{ns}.{m.group(2)}{m.group(3)}")
+                    continue
+                m = re.match(r"^(def\s+)([A-Za-z_][A-Za-z0-9_.]*)(.*)$", line)
+                if m:
+                    block_locals = _extract_param_names(m.group(3))
+                    rest = _rewrite_line_tokens(m.group(3), aliases, ns, own_defs, own_types, own_ctors, block_locals)
+                    out_lines.append(f"{m.group(1)}{ns}.{m.group(2)}{rest}")
+                    continue
+            out_lines.append(_rewrite_line_tokens(line, aliases, ns, own_defs, own_types, own_ctors, set()))
+            continue
+
+        if in_type and ns is not None:
+            m = re.match(r"^(\s*)([A-Za-z_][A-Za-z0-9_.]*)(\s*\{.*)$", line)
+            if m:
+                rest = _rewrite_line_tokens(m.group(3), aliases, ns, own_defs, own_types, own_ctors, set())
+                out_lines.append(f"{m.group(1)}{ns}.{m.group(2)}{rest}")
+                continue
+            out_lines.append(_rewrite_line_tokens(line, aliases, ns, own_defs, own_types, own_ctors, set()))
+            continue
+
+        # Inside def/law body:
+        # Check for law `for` / `exs` binder
+        m_for = re.match(r"^(\s*(?:for|exs)\s+[+-~@]*([A-Za-z_][A-Za-z0-9_]*)\s*:)(.*)$", line)
+        if m_for:
+            bname = m_for.group(2)
+            rhs = _rewrite_line_tokens(m_for.group(3), aliases, ns, own_defs, own_types, own_ctors, current_locals())
+            block_locals.add(bname)
+            out_lines.append(m_for.group(1) + rhs)
+            continue
+
+        # Check for `case Ctor{a, +b}: rhs`
+        m_case = re.match(r"^(\s*case\s+)([A-Za-z_][A-Za-z0-9_.]*)\s*\{([^}]*)\}\s*:(.*)$", line)
+        if m_case:
+            cname = m_case.group(2)
+            if "." in cname:
+                ch, cr = cname.split(".", 1)
+                if ch in aliases:
+                    cname = f"{aliases[ch][0]}.{cr}"
+            elif ns is not None and cname in own_ctors:
+                cname = f"{ns}.{cname}"
+            pat_names: set[str] = set()
+            for p in m_case.group(3).split(","):
+                pn = p.strip().lstrip("+-~")
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", pn):
+                    pat_names.add(pn)
+            scope_stack.append((indent + 1, pat_names))
+            rhs = _rewrite_line_tokens(m_case.group(4), aliases, ns, own_defs, own_types, own_ctors, current_locals() | pat_names)
+            out_lines.append(f"{m_case.group(1)}{cname}{{{m_case.group(3)}}}:{rhs}")
+            continue
+
+        # Check for `let` binding: `[+]name = rhs` (not `==`, not `=>`)
+        m_let = re.match(r"^(\s*[+-~]*([A-Za-z_][A-Za-z0-9_]*)\s*=)(?![=>])(.*)$", line)
+        if m_let:
+            bname = m_let.group(2)
+            # Rewrite RHS BEFORE adding bname to locals!
+            rhs = _rewrite_line_tokens(m_let.group(3), aliases, ns, own_defs, own_types, own_ctors, current_locals())
+            scope_stack.append((indent, {bname}))
+            out_lines.append(m_let.group(1) + rhs)
+            continue
+
+        # Check for inline lambda binders `(x => ...)` on this line
+        lam_binders = set(re.findall(r"(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*=>", line))
+        out_lines.append(
+            _rewrite_line_tokens(line, aliases, ns, own_defs, own_types, own_ctors, current_locals() | lam_binders)
+        )
+
+    return "\n".join(out_lines) + "\n"
+
+
+def bundle_bend_imports(entry_path: Path, work_dir: Path) -> Path:
+    """If entry_path has cross-file `import <file>.bend [as <alias>]`, bundle into a single .bend file."""
+    entry_src = entry_path.read_text(encoding="utf-8")
+    has_file_import = any(_IMPORT_FILE_RE.match(l) for l in entry_src.splitlines())
+    if not has_file_import:
+        return entry_path
+
+    used_ns: set[str] = set()
+    loaded: dict[Path, tuple[str, set[str], str]] = {}  # resolved_path -> (ns, exports, rewritten_src)
+    load_order: list[Path] = []
+
+    def alloc_ns(p: Path) -> str:
+        stem = p.stem
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", stem) and stem not in _BASE_RESERVED_NS and stem not in used_ns:
+            used_ns.add(stem)
+            return stem
+        clean = re.sub(r"[^A-Za-z0-9_]", "_", stem)
+        cand = f"_m{len(used_ns)}_{clean}"
+        used_ns.add(cand)
+        return cand
+
+    def load_file(path: Path, is_entry: bool) -> tuple[str | None, set[str], str]:
+        rp = path.resolve()
+        if not is_entry and rp in loaded:
+            ns, exps, _ = loaded[rp]
+            return ns, exps, ""
+        src = rp.read_text(encoding="utf-8")
+        aliases: dict[str, tuple[str, set[str]]] = {}
+        for line in src.splitlines():
+            m = _IMPORT_FILE_RE.match(line)
+            if not m:
+                continue
+            rel_imp = m.group(1)
+            alias = m.group(2) or re.sub(r"[^A-Za-z0-9_]", "_", Path(rel_imp).stem)
+            imp_path = (rp.parent / rel_imp).resolve()
+            if not imp_path.exists():
+                continue
+            dep_ns, dep_exps, _ = load_file(imp_path, is_entry=False)
+            assert dep_ns is not None
+            aliases[alias] = (dep_ns, dep_exps)
+
+        defs, types, ctors = _scan_module_exports(src)
+        exports = defs | types | ctors
+        if is_entry:
+            rewritten = _rewrite_module_source(src, aliases, None, set(), set(), set())
+            return None, exports, rewritten
+        ns = alloc_ns(rp)
+        rewritten = _rewrite_module_source(src, aliases, ns, defs, types, ctors)
+        loaded[rp] = (ns, exports, rewritten)
+        load_order.append(rp)
+        return ns, exports, rewritten
+
+    _, _, entry_rewritten = load_file(entry_path, is_entry=True)
+
+    # Assemble: `import Base` first, then all imported modules in dependency order, then entry body
+    entry_lines = entry_rewritten.splitlines()
+    has_base = False
+    entry_body_lines: list[str] = []
+    for l in entry_lines:
+        if re.match(r"^\s*import\s+Base\b", l):
+            has_base = True
+        else:
+            entry_body_lines.append(l)
+
+    parts: list[str] = []
+    if has_base:
+        parts.append("import Base\n")
+    for rp in load_order:
+        ns, _, mod_src = loaded[rp]
+        parts.append(f"\n# --- bundled module {ns} ({rp.name}) ---\n")
+        parts.append(mod_src)
+    parts.append("\n# --- entry module ---\n")
+    parts.append("\n".join(entry_body_lines) + "\n")
+
+    out_dir = work_dir / "bundled"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", str(entry_path.relative_to(ROOT)))
+    out_path = out_dir / safe_name
+    out_path.write_text("".join(parts), encoding="utf-8")
+    return out_path
+
+
 def evaluate_conformance_opt(
     items: list[dict],
     opt_lvl: int,
@@ -816,7 +1169,7 @@ def evaluate_conformance_opt(
     batch_timeout: int,
     single_timeout: int,
 ) -> dict[str, dict]:
-    queue = [{"id": it["rel"], "src_path": str(it["path"])} for it in items]
+    queue = [{"id": it["rel"], "src_path": str(bundle_bend_imports(it["path"], work_dir))} for it in items]
     raw_results: dict[str, dict] = {}
     t0 = time.perf_counter()
     for start in range(0, len(queue), batch_size):

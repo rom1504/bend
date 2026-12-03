@@ -443,7 +443,7 @@
     (memory.init $chk_b_MLeaf (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
     (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x00020016))))
     (memory.init $chk_b_MNode (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
-    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x00020016))))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x00030016))))
 
     ;; Maybe.None / None (arity 0, TY_MAYBE=16)
     (memory.init $chk_b_None (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
@@ -725,7 +725,7 @@
     (local $sp i32)
     (local $off i32)
     (local.set $sp (global.get $chk_env_sp))
-    (if (i32.ge_u (local.get $sp) (i32.const 512))
+    (if (i32.ge_u (local.get $sp) (i32.const 2048))
       (then
         (memory.init $chk_e_env_ovf (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 27))
         (call $chk_err_finish (i32.const 27) (i32.const -1))
@@ -948,7 +948,35 @@
       )
     )
 
-    ;; E_ALL (26): dependent function type
+    ;; E_LAM (17): type-level lambda (e.g. Sigma<..., y => ...>)
+    (if (i32.eq (local.get $tag) (i32.const 17))
+      (then
+        (local.set $saved_sp (global.get $chk_env_sp))
+        (local.set $param (call $chk_a (local.get $node)))
+        (block $done_tl
+          (loop $lp_tl
+            (br_if $done_tl (i32.eqz (local.get $param)))
+            (local.set $pty (call $chk_eval_ty (call $chk_b (local.get $param))))
+            (if (i32.lt_s (local.get $pty) (i32.const 0))
+              (then
+                (global.set $chk_env_sp (local.get $saved_sp))
+                (return (i32.const -1))))
+            (if (i32.eqz (call $chk_env_push (call $chk_a (local.get $param)) (local.get $pty) (call $chk_c (local.get $param))))
+              (then
+                (global.set $chk_env_sp (local.get $saved_sp))
+                (return (i32.const -1))))
+            (local.set $param (call $chk_next (local.get $param)))
+            (br $lp_tl)
+          )
+        )
+        (local.set $hty (call $chk_eval_ty (call $chk_b (local.get $node))))
+        (global.set $chk_env_sp (local.get $saved_sp))
+        (if (i32.lt_s (local.get $hty) (i32.const 0)) (then (return (i32.const -1))))
+        (return (i32.const 13)) ;; TY_FUNC
+      )
+    )
+
+    ;; E_ALL (26): dependent function type (or existential when c == 1)
     (if (i32.eq (local.get $tag) (i32.const 26))
       (then
         (local.set $saved_sp (global.get $chk_env_sp))
@@ -969,6 +997,8 @@
         (local.set $hty (call $chk_eval_ty (call $chk_b (local.get $node))))
         (global.set $chk_env_sp (local.get $saved_sp))
         (if (i32.lt_s (local.get $hty) (i32.const 0)) (then (return (i32.const -1))))
+        (if (i32.eq (call $chk_c (local.get $node)) (i32.const 1))
+          (then (return (i32.const 0)))) ;; exs -> Sigma / pair (TY_ANY)
         (return (i32.const 13)) ;; TY_FUNC
       )
     )
@@ -1000,6 +1030,35 @@
       )
     )
 
+    (i32.const 0)
+  )
+
+  ;; Extract head type tag only (no scope-sensitive re-check of dependent sub-expressions)
+  (func $chk_head_ty (param $node i32) (result i32)
+    (local $tag i32)
+    (local $sym i32)
+    (local $bt i32)
+    (local $sidx i32)
+    (if (i32.eqz (local.get $node)) (then (return (i32.const 0))))
+    (local.set $tag (call $chk_tag (local.get $node)))
+    (if (i32.eq (local.get $tag) (i32.const 10)) ;; E_VAR
+      (then
+        (local.set $sym (call $chk_a (local.get $node)))
+        (local.set $bt (call $chk_builtin_ty (local.get $sym)))
+        (if (i32.ne (local.get $bt) (i32.const 0)) (then (return (local.get $bt))))
+        (local.set $sidx (call $chk_sym_find_kind (local.get $sym) (i32.const 2)))
+        (if (i32.ge_s (local.get $sidx) (i32.const 0))
+          (then (return (i32.add (i32.const 100) (local.get $sym)))))
+        (return (i32.const 0))))
+    (if (i32.eq (local.get $tag) (i32.const 16)) ;; E_APP
+      (then (return (call $chk_head_ty (call $chk_a (local.get $node))))))
+    (if (i32.eq (local.get $tag) (i32.const 26)) ;; E_ALL
+      (then
+        (if (i32.eq (call $chk_c (local.get $node)) (i32.const 1)) (then (return (i32.const 0))))
+        (return (i32.const 13))))
+    (if (i32.eq (local.get $tag) (i32.const 27)) (then (return (i32.const 14)))) ;; E_EQ
+    (if (i32.eq (local.get $tag) (i32.const 29)) (then (return (i32.const 10)))) ;; E_PAIR
+    (if (i32.eq (local.get $tag) (i32.const 37)) (then (return (call $chk_head_ty (call $chk_a (local.get $node)))))) ;; E_UNSAFE
     (i32.const 0)
   )
 
@@ -1146,7 +1205,7 @@
                 (memory.init $chk_e_pat_ty (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 44))
                 (call $chk_err_finish (i32.const 44) (i32.const -1))
                 (return (i32.const 0))))
-            ;; Bind field patterns using D_CTOR's declared field types
+            ;; Bind field patterns using D_CTOR's declared field head types
             (local.set $fdecl (call $chk_c (i32.load offset=12 (local.get $soff))))
             (block $done_uf
               (loop $lp_uf
@@ -1154,8 +1213,7 @@
                 (local.set $fty (i32.const 0))
                 (if (i32.ne (local.get $fdecl) (i32.const 0))
                   (then
-                    (local.set $fty (call $chk_eval_ty (call $chk_b (local.get $fdecl))))
-                    (if (i32.lt_s (local.get $fty) (i32.const 0)) (then (local.set $fty (i32.const 0))))
+                    (local.set $fty (call $chk_head_ty (call $chk_b (local.get $fdecl))))
                     (local.set $fdecl (call $chk_next (local.get $fdecl)))
                   )
                 )
@@ -1174,7 +1232,7 @@
           (then
             (local.set $arity (i32.shr_u (local.get $bc) (i32.const 16)))
             (local.set $owner_ty (i32.and (local.get $bc) (i32.const 0xFFFF)))
-            (if (i32.ne (local.get $fcnt) (local.get $arity))
+            (if (i32.gt_u (local.get $fcnt) (local.get $arity))
               (then
                 (memory.init $chk_e_pat_arity (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 43))
                 (call $chk_err_finish (i32.const 43) (local.get $sym))
@@ -1263,8 +1321,7 @@
             (local.set $fty (i32.const 0))
             (if (i32.ne (local.get $fdecl) (i32.const 0))
               (then
-                (local.set $fty (call $chk_eval_ty (call $chk_b (local.get $fdecl))))
-                (if (i32.lt_s (local.get $fty) (i32.const 0)) (then (return (i32.const -1))))
+                (local.set $fty (call $chk_head_ty (call $chk_b (local.get $fdecl))))
                 (local.set $fdecl (call $chk_next (local.get $fdecl)))
               )
             )
@@ -1473,8 +1530,7 @@
                         (local.set $flags (local.get $in_ty)) ;; arg in_ty
                         (if (i32.ne (local.get $cur2) (i32.const 0))
                           (then
-                            (local.set $t2 (call $chk_eval_ty (call $chk_b (local.get $cur2))))
-                            (if (i32.lt_s (local.get $t2) (i32.const 0)) (then (return (i32.const -1))))
+                            (local.set $t2 (call $chk_head_ty (call $chk_b (local.get $cur2))))
                             ;; Erased param -> check arg in type/erased position!
                             (if (i32.and (call $chk_c (local.get $cur2)) (i32.const 1))
                               (then (local.set $flags (i32.const 1))))
@@ -2282,16 +2338,20 @@
             (block $tc_done
               (loop $tc_lp
                 (br_if $tc_done (i32.eqz (local.get $ctor)))
+                (local.set $bty (global.get $chk_env_sp))
                 (local.set $param (call $chk_c (local.get $ctor)))
                 (block $tf_done
                   (loop $tf_lp
                     (br_if $tf_done (i32.eqz (local.get $param)))
-                    (if (i32.lt_s (call $chk_eval_ty (call $chk_b (local.get $param))) (i32.const 0))
+                    (local.set $pty (call $chk_eval_ty (call $chk_b (local.get $param))))
+                    (if (i32.lt_s (local.get $pty) (i32.const 0)) (then (return (i32.const 0))))
+                    (if (i32.eqz (call $chk_env_push (call $chk_a (local.get $param)) (local.get $pty) (call $chk_c (local.get $param))))
                       (then (return (i32.const 0))))
                     (local.set $param (call $chk_next (local.get $param)))
                     (br $tf_lp)
                   )
                 )
+                (global.set $chk_env_sp (local.get $bty))
                 (local.set $ctor (call $chk_next (local.get $ctor)))
                 (br $tc_lp)
               )

@@ -7,6 +7,7 @@
   (global $p_pos     (mut i32) (i32.const 0))
   (global $p_err     (mut i32) (i32.const 0))
   (global $p_in_lmat (mut i32) (i32.const 0))
+  (global $p_fork_sp (mut i32) (i32.const 0))
   (global $PAR_ERR_BUF i32 (i32.const 0x00006500)) ;; 256 B error buffer
   (global $PAR_IMP_BUF i32 (i32.const 0x00006600)) ;; 512 B import path scratch
   (global $PAR_FORK_P  i32 (i32.const 0x00006800)) ;; 64 i32 slots for fork pats
@@ -359,9 +360,14 @@
     ;; Check <> immediately (empty type args like IO<> or list cons a <> b)
     (if (i32.eq (call $tk_k_at (i32.add (global.get $p_pos) (i32.const 1))) (i32.const 67))
       (then
-        ;; If followed by ':' or '(' or '{' or ',' or ')' or '->' or NL -> empty type args (e.g. do IO<>:)
+        ;; If followed by '[' (44), '(' (40), or '{' (42) -> list cons a <> [b] / a <> (b) / a <> {b}!
+        (local.set $k (call $tk_k_at (i32.add (global.get $p_pos) (i32.const 2))))
+        (if (i32.or (i32.eq (local.get $k) (i32.const 44))
+              (i32.or (i32.eq (local.get $k) (i32.const 40)) (i32.eq (local.get $k) (i32.const 42))))
+          (then (return (i32.const 0))))
+        ;; If followed by ':' or ',' or ')' or '->' or NL -> empty type args (e.g. do IO<>:)
         ;; If followed by an expression starter (ident/num/lit) -> list cons a <> b!
-        (return (call $is_targ_follower (call $tk_k_at (i32.add (global.get $p_pos) (i32.const 2)))))
+        (return (call $is_targ_follower (local.get $k)))
       )
     )
     ;; Check <&> (meet operator) -> NOT type args
@@ -375,7 +381,13 @@
     (block $done
       (loop $lp
         (local.set $k (call $tk_k_at (local.get $i)))
-        (br_if $done (i32.le_u (local.get $k) (i32.const 3))) ;; EOF/NL/IND/DED
+        (br_if $done (i32.eqz (local.get $k))) ;; EOF only; allow multiline <...>
+        (if (i32.le_u (local.get $k) (i32.const 3))
+          (then
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (br $lp)
+          )
+        )
         (if (i32.eqz (local.get $pd))
           (then
             (if (i32.eq (local.get $k) (i32.const 75)) (then (return (i32.const 0)))) ;; ;
@@ -503,6 +515,13 @@
           )
         )
         (return (call $ast_new (i32.const 53) (local.get $v) (i32.const 0) (i32.const 0) (i32.const 0)))
+      )
+    )
+    ;; F32 literal -> P_U32 (52) storing IEEE-754 bits
+    (if (i32.eq (local.get $k) (i32.const 7))
+      (then
+        (call $tk_adv)
+        (return (call $ast_new (i32.const 52) (local.get $v) (i32.const 0) (i32.const 0) (i32.const 0)))
       )
     )
     ;; Char literal -> P_CHAR (57)
@@ -1139,7 +1158,9 @@
         )
 
         ;; Constructor literal: Name{f1, f2, ...} (only when $e is E_VAR or E_APP)
-        (if (i32.eq (local.get $k) (i32.const 42)) ;; '{'
+        (if (i32.and (i32.eq (local.get $k) (i32.const 42)) ;; '{'
+              (i32.or (i32.eq (i32.load (call $ast_off (local.get $e))) (i32.const 10))
+                      (i32.eq (i32.load (call $ast_off (local.get $e))) (i32.const 16))))
           (then
             (call $tk_adv)
             (local.set $head (call $p_expr_list (i32.const 43))) ;; '}'
@@ -1216,6 +1237,17 @@
     (local.set $tail (i32.const 0))
     (block $done
       (loop $lp
+        (if (local.get $no_gt)
+          (then
+            (block $sl_done
+              (loop $sl_lp
+                (br_if $sl_done (i32.or (i32.eqz (call $tk_k)) (i32.gt_u (call $tk_k) (i32.const 3))))
+                (call $tk_adv)
+                (br $sl_lp)
+              )
+            )
+          )
+        )
         (br_if $done (global.get $p_err))
         (br_if $done (i32.eqz (call $tk_k)))
         (br_if $done (i32.eq (call $tk_k) (local.get $close_tok)))
@@ -1231,7 +1263,16 @@
       )
     )
     (if (local.get $no_gt)
-      (then (call $eat_gt))
+      (then
+        (block $sl_done2
+          (loop $sl_lp2
+            (br_if $sl_done2 (i32.or (i32.eqz (call $tk_k)) (i32.gt_u (call $tk_k) (i32.const 3))))
+            (call $tk_adv)
+            (br $sl_lp2)
+          )
+        )
+        (call $eat_gt)
+      )
       (else (call $tk_expect (local.get $close_tok))))
     (local.get $head)
   )
@@ -1309,12 +1350,20 @@
             (if (i32.ne (call $tk_k) (i32.const 41))
               (then
                 (local.set $e2 (call $p_expr (i32.const 0)))
+                (if (call $tk_eat (i32.const 46)) ;; ':'
+                  (then
+                    (local.set $ty (call $p_expr (i32.const 0)))
+                    (local.set $e2 (call $ast_new (i32.const 25) (local.get $e2) (local.get $ty) (i32.const 0) (i32.const 0)))))
                 (local.set $e (call $ast_new (i32.const 29) (local.get $e) (local.get $e2) (i32.const 0) (i32.const 0)))
                 (block $tdone
                   (loop $tlp
                     (br_if $tdone (i32.eqz (call $tk_eat (i32.const 47))))
                     (br_if $tdone (i32.eq (call $tk_k) (i32.const 41)))
                     (local.set $e2 (call $p_expr (i32.const 0)))
+                    (if (call $tk_eat (i32.const 46)) ;; ':'
+                      (then
+                        (local.set $ty (call $p_expr (i32.const 0)))
+                        (local.set $e2 (call $ast_new (i32.const 25) (local.get $e2) (local.get $ty) (i32.const 0) (i32.const 0)))))
                     (local.set $e (call $ast_new (i32.const 29) (local.get $e) (local.get $e2) (i32.const 0) (i32.const 0)))
                     (br $tlp)
                   )
@@ -1432,6 +1481,7 @@
     (local $pat i32)
     (local $body i32)
     (local $cs i32)
+    (local $extra_ind i32)
     (local $prev_lm i32)
     (local.set $prev_lm (global.get $p_in_lmat))
     (global.set $p_in_lmat (i32.const 1))
@@ -1453,12 +1503,21 @@
             (local.set $cs (call $ast_new (i32.const 20) (local.get $pat) (local.get $body) (i32.const 0) (i32.const 0)))
           )
           (else
-            ;; Fallback term in lambda-match (e.g. `n => body` or nested `\{...}`) is applied to the scrutinee!
+            ;; Fallback term in lambda-match: apply to scrutinee unless it's a constant literal/ctor value
             (local.set $body (call $p_expr (i32.const 0)))
-            (local.set $cname (call $sym_intern (i32.const 0x0000A3C8) (i32.const 1)))
-            (local.set $body (call $ast_new (i32.const 16) (local.get $body)
-              (call $ast_new (i32.const 10) (local.get $cname) (i32.const 0) (i32.const 0) (i32.const 0))
-              (i32.const 0) (i32.const 0)))
+            (if (i32.and
+                  (i32.or (i32.lt_u (i32.load (call $ast_off (local.get $body))) (i32.const 11))
+                          (i32.gt_u (i32.load (call $ast_off (local.get $body))) (i32.const 15)))
+                  (i32.and (i32.ne (i32.load (call $ast_off (local.get $body))) (i32.const 21))
+                    (i32.and (i32.ne (i32.load (call $ast_off (local.get $body))) (i32.const 28))
+                             (i32.ne (i32.load (call $ast_off (local.get $body))) (i32.const 29)))))
+              (then
+                (local.set $cname (call $sym_intern (i32.const 0x0000A3C8) (i32.const 1)))
+                (local.set $body (call $ast_new (i32.const 16) (local.get $body)
+                  (call $ast_new (i32.const 10) (local.get $cname) (i32.const 0) (i32.const 0) (i32.const 0))
+                  (i32.const 0) (i32.const 0)))
+              )
+            )
             (local.set $pat (call $ast_new (i32.const 51) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)))
             (local.set $cs (call $ast_new (i32.const 20) (local.get $pat) (local.get $body) (i32.const 0) (i32.const 0)))
           )
@@ -1516,6 +1575,7 @@
     (local $i i32)
     (local $arr_node i32)
     (local $arr_sym i32)
+    (local $fbase i32)
 
     (if (local.get $indented) (then (call $skip_nl)))
     (if (global.get $p_err) (then (return (i32.const 0))))
@@ -1532,6 +1592,7 @@
     ;; Local let / parallel fork binding: p1 [p2 ...] [: T] = e1 [e2 ...] (; | NL) body
     (if (call $has_top_tok (i32.const 49)) ;; '='
       (then
+        (local.set $fbase (global.get $p_fork_sp))
         (local.set $cnt (i32.const 0))
         (block $pdone
           (loop $plp
@@ -1540,15 +1601,16 @@
             (br_if $pdone (i32.eq (call $tk_k) (i32.const 46))) ;; ':'
             (br_if $pdone (i32.le_u (call $tk_k) (i32.const 3)))
             (local.set $pat (call $p_pat))
-            (if (i32.lt_u (local.get $cnt) (i32.const 64))
+            (if (i32.lt_u (i32.add (local.get $fbase) (local.get $cnt)) (i32.const 64))
               (then
-                (i32.store (i32.add (global.get $PAR_FORK_P) (i32.shl (local.get $cnt) (i32.const 2))) (local.get $pat))
+                (i32.store (i32.add (global.get $PAR_FORK_P) (i32.shl (i32.add (local.get $fbase) (local.get $cnt)) (i32.const 2))) (local.get $pat))
                 (local.set $cnt (i32.add (local.get $cnt) (i32.const 1)))
               )
             )
             (br $plp)
           )
         )
+        (global.set $p_fork_sp (i32.add (local.get $fbase) (local.get $cnt)))
         (local.set $ty (i32.const 0))
         (if (call $tk_eat (i32.const 46)) ;; ':'
           (then (local.set $ty (call $p_expr (i32.const 0)))))
@@ -1556,7 +1618,8 @@
         (if (i32.le_u (local.get $cnt) (i32.const 1))
           (then
             ;; Single let binding: pat [: ty] = val
-            (local.set $pat (i32.load (global.get $PAR_FORK_P)))
+            (local.set $pat (i32.load (i32.add (global.get $PAR_FORK_P) (i32.shl (local.get $fbase) (i32.const 2)))))
+            (global.set $p_fork_sp (local.get $fbase))
             (local.set $val (call $p_expr (i32.const 0)))
             ;; Continuation?
             (if (call $tk_eat (i32.const 75)) ;; ';'
@@ -1572,6 +1635,23 @@
                 (if (i32.and (i32.ne (call $tk_k) (i32.const 3)) (i32.ne (call $tk_k) (i32.const 0)))
                   (then
                     (local.set $body (call $p_block (i32.const 1)))
+                    (return (call $ast_new (i32.const 18) (local.get $pat) (local.get $val) (local.get $body) (local.get $ty)))
+                  )
+                )
+              )
+            )
+            ;; Inside (...) where NL/INDENT are suppressed: parse continuation expr if not closing delimiter
+            (if (i32.eqz (local.get $indented))
+              (then
+                (local.set $k (call $tk_k))
+                (if (i32.and (i32.gt_u (local.get $k) (i32.const 3))
+                      (i32.and (i32.ne (local.get $k) (i32.const 41))
+                        (i32.and (i32.ne (local.get $k) (i32.const 43))
+                          (i32.and (i32.ne (local.get $k) (i32.const 45))
+                            (i32.and (i32.ne (local.get $k) (i32.const 46))
+                              (i32.ne (local.get $k) (i32.const 47)))))))
+                  (then
+                    (local.set $body (call $p_block (i32.const 0)))
                     (return (call $ast_new (i32.const 18) (local.get $pat) (local.get $val) (local.get $body) (local.get $ty)))
                   )
                 )
@@ -1595,7 +1675,7 @@
                   )
                 )
                 (i32.store
-                  (i32.add (global.get $PAR_FORK_E) (i32.shl (local.get $i) (i32.const 2)))
+                  (i32.add (global.get $PAR_FORK_E) (i32.shl (i32.add (local.get $fbase) (local.get $i)) (i32.const 2)))
                   (call $p_bin (i32.const 1) (i32.const 0)))
                 (local.set $i (i32.add (local.get $i) (i32.const 1)))
                 (br $elp)
@@ -1611,11 +1691,27 @@
                 (br $fd_lp)
               )
             )
+            ;; Build nested E_LET chain BEFORE recursing into $p_block, and release fork stack slots!
             (local.set $body (i32.const 0))
+            (local.set $e (i32.const 0)) ;; innermost E_LET node to patch body onto
+            (local.set $i (local.get $cnt))
+            (block $fdone
+              (loop $flp
+                (br_if $fdone (i32.eqz (local.get $i)))
+                (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+                (local.set $pat (i32.load (i32.add (global.get $PAR_FORK_P) (i32.shl (i32.add (local.get $fbase) (local.get $i)) (i32.const 2)))))
+                (local.set $val (i32.load (i32.add (global.get $PAR_FORK_E) (i32.shl (i32.add (local.get $fbase) (local.get $i)) (i32.const 2)))))
+                (local.set $body (call $ast_new (i32.const 18) (local.get $pat) (local.get $val) (local.get $body) (i32.const 0)))
+                (if (i32.eqz (local.get $e)) (then (local.set $e (local.get $body))))
+                (br $flp)
+              )
+            )
+            (global.set $p_fork_sp (local.get $fbase))
+            (local.set $val (i32.const 0)) ;; continuation body
             (if (call $tk_eat (i32.const 75)) ;; ';'
               (then
                 (if (local.get $indented) (then (call $skip_nl)))
-                (local.set $body (call $p_block (local.get $indented)))
+                (local.set $val (call $p_block (local.get $indented)))
               )
               (else
                 (if (i32.and (local.get $indented)
@@ -1623,23 +1719,13 @@
                   (then
                     (call $skip_nl)
                     (if (i32.and (i32.ne (call $tk_k) (i32.const 3)) (i32.ne (call $tk_k) (i32.const 0)))
-                      (then (local.set $body (call $p_block (i32.const 1)))))
+                      (then (local.set $val (call $p_block (i32.const 1)))))
                   )
                 )
               )
             )
-            ;; Fold right into nested E_LET
-            (local.set $i (local.get $cnt))
-            (block $fdone
-              (loop $flp
-                (br_if $fdone (i32.eqz (local.get $i)))
-                (local.set $i (i32.sub (local.get $i) (i32.const 1)))
-                (local.set $pat (i32.load (i32.add (global.get $PAR_FORK_P) (i32.shl (local.get $i) (i32.const 2)))))
-                (local.set $val (i32.load (i32.add (global.get $PAR_FORK_E) (i32.shl (local.get $i) (i32.const 2)))))
-                (local.set $body (call $ast_new (i32.const 18) (local.get $pat) (local.get $val) (local.get $body) (i32.const 0)))
-                (br $flp)
-              )
-            )
+            (if (local.get $e)
+              (then (i32.store offset=12 (call $ast_off (local.get $e)) (local.get $val))))
             (return (local.get $body))
           )
         )
@@ -1736,6 +1822,7 @@
     (local $node i32)
     (local $body i32)
     (local $cs i32)
+    (local $extra_ind i32)
 
     (call $tk_adv) ;; 'match'
     (local.set $s_head (i32.const 0))
@@ -1763,11 +1850,23 @@
         (call $skip_nl)
         (if (call $tk_eat (i32.const 2)) ;; TK_INDENT
           (then
+            (local.set $extra_ind (i32.const 0))
             (block $cdone
               (loop $clp
                 (call $skip_nl)
                 (br_if $cdone (global.get $p_err))
-                (br_if $cdone (i32.eq (call $tk_k) (i32.const 3))) ;; TK_DEDENT
+                (if (call $tk_eat (i32.const 2)) ;; extra INDENT for misaligned case
+                  (then
+                    (local.set $extra_ind (i32.add (local.get $extra_ind) (i32.const 1)))
+                    (br $clp)))
+                (if (i32.eq (call $tk_k) (i32.const 3)) ;; TK_DEDENT
+                  (then
+                    (if (local.get $extra_ind)
+                      (then
+                        (call $tk_adv)
+                        (local.set $extra_ind (i32.sub (local.get $extra_ind) (i32.const 1)))
+                        (br $clp)))
+                    (br $cdone)))
                 (br_if $cdone (i32.eqz (call $tk_k))) ;; TK_EOF
                 (call $tk_expect (i32.const 13)) ;; 'case'
                 (local.set $p_head (i32.const 0))
@@ -1787,7 +1886,27 @@
                   )
                 )
                 (call $tk_expect (i32.const 46)) ;; ':'
-                (local.set $body (call $p_suite))
+                ;; Handle body dedented relative to over-indented case (e.g. parse/elif_alignment)
+                (if (i32.and (local.get $extra_ind) (i32.eq (call $tk_k) (i32.const 1)))
+                  (then
+                    (call $skip_nl)
+                    (if (call $tk_eat (i32.const 3))
+                      (then
+                        (local.set $extra_ind (i32.sub (local.get $extra_ind) (i32.const 1)))
+                        (local.set $body (call $p_block (i32.const 0))))
+                      (else
+                        (if (call $tk_eat (i32.const 2))
+                          (then
+                            (local.set $body (call $p_block (i32.const 1)))
+                            (call $skip_nl)
+                            (drop (call $tk_eat (i32.const 3))))
+                          (else
+                            (local.set $body (call $p_block (i32.const 0)))))))
+                  )
+                  (else
+                    (local.set $body (call $p_suite))
+                  )
+                )
                 (local.set $cs (call $ast_new (i32.const 20) (local.get $p_head) (local.get $body) (i32.const 0) (i32.const 0)))
                 (if (i32.eqz (local.get $c_head))
                   (then (local.set $c_head (local.get $cs)))
@@ -1864,6 +1983,9 @@
     (local $head i32)
     (local $tail i32)
     (local $stmt i32)
+    (local $had_ind i32)
+    (local $extra_ind i32)
+    (local $k i32)
     (call $tk_adv) ;; 'do'
     (local.set $monad (i32.const 0))
     (if (i32.ne (call $tk_k) (i32.const 46)) ;; optional monad type before ':'
@@ -1874,29 +1996,39 @@
     (if (i32.eq (call $tk_k) (i32.const 1)) ;; TK_NL
       (then
         (call $skip_nl)
-        (if (call $tk_eat (i32.const 2)) ;; TK_INDENT
-          (then
-            (block $ddone
-              (loop $dlp
-                (call $skip_nl)
-                (br_if $ddone (global.get $p_err))
-                (br_if $ddone (i32.eq (call $tk_k) (i32.const 3))) ;; TK_DEDENT
-                (br_if $ddone (i32.eqz (call $tk_k)))
-                (local.set $stmt (call $p_do_stmt))
-                (if (i32.eqz (local.get $head))
-                  (then (local.set $head (local.get $stmt)))
-                  (else (call $ast_set_next (local.get $tail) (local.get $stmt))))
-                (local.set $tail (local.get $stmt))
-                (drop (call $tk_eat (i32.const 75))) ;; optional ';'
-                (br $dlp)
-              )
-            )
-            (drop (call $tk_eat (i32.const 3))) ;; TK_DEDENT
+        (local.set $had_ind (call $tk_eat (i32.const 2))) ;; TK_INDENT (optional for same-indent do)
+        (local.set $extra_ind (i32.const 0))
+        (block $ddone
+          (loop $dlp
+            (call $skip_nl)
+            (br_if $ddone (global.get $p_err))
+            (if (call $tk_eat (i32.const 2)) ;; nested INDENT inside same-indent do
+              (then
+                (local.set $extra_ind (i32.add (local.get $extra_ind) (i32.const 1)))
+                (br $dlp)))
+            (if (i32.eq (call $tk_k) (i32.const 3)) ;; TK_DEDENT
+              (then
+                (if (local.get $extra_ind)
+                  (then
+                    (call $tk_adv)
+                    (local.set $extra_ind (i32.sub (local.get $extra_ind) (i32.const 1)))
+                    (br $dlp)))
+                (br $ddone)))
+            (br_if $ddone (i32.eqz (call $tk_k)))
+            (local.set $stmt (call $p_do_stmt))
+            (if (i32.eqz (local.get $head))
+              (then (local.set $head (local.get $stmt)))
+              (else (call $ast_set_next (local.get $tail) (local.get $stmt))))
+            (local.set $tail (local.get $stmt))
+            (drop (call $tk_eat (i32.const 75))) ;; optional ';'
+            (br $dlp)
           )
         )
+        (if (local.get $had_ind)
+          (then (drop (call $tk_eat (i32.const 3))))) ;; TK_DEDENT
       )
       (else
-        ;; Inline do statements separated by ';'
+        ;; Inline do statements separated by ';' or newline-suppressed inside (...)
         (block $idone
           (loop $ilp
             (br_if $idone (global.get $p_err))
@@ -1906,7 +2038,18 @@
               (then (local.set $head (local.get $stmt)))
               (else (call $ast_set_next (local.get $tail) (local.get $stmt))))
             (local.set $tail (local.get $stmt))
-            (br_if $idone (i32.eqz (call $tk_eat (i32.const 75))))
+            (if (call $tk_eat (i32.const 75)) ;; ';'
+              (then (br $ilp)))
+            ;; If last statement was 'return' (kind 3), end inline do
+            (br_if $idone (i32.eq (i32.load offset=4 (call $ast_off (local.get $stmt))) (i32.const 3)))
+            ;; Otherwise, if inside (...) and next token can start another do statement, continue
+            (local.set $k (call $tk_k))
+            (br_if $idone (i32.le_u (local.get $k) (i32.const 3)))
+            (br_if $idone (i32.or (i32.eq (local.get $k) (i32.const 41))
+              (i32.or (i32.eq (local.get $k) (i32.const 43))
+                (i32.or (i32.eq (local.get $k) (i32.const 45))
+                  (i32.or (i32.eq (local.get $k) (i32.const 46))
+                    (i32.eq (local.get $k) (i32.const 47)))))))
             (br $ilp)
           )
         )
@@ -2138,7 +2281,11 @@
     (if (i32.eq (call $tk_k) (i32.const 1)) ;; TK_NL
       (then
         (call $skip_nl)
-        (if (call $tk_eat (i32.const 2)) ;; TK_INDENT
+        ;; Also allow ctors when INDENT was already consumed inside multiline type params <...>
+        (if (i32.or (call $tk_eat (i32.const 2)) ;; TK_INDENT
+              (i32.and (call $is_any_name (call $tk_k))
+                (i32.or (i32.eq (call $tk_k_at (i32.add (global.get $p_pos) (i32.const 1))) (i32.const 42))
+                        (i32.eq (call $tk_k_at (i32.add (global.get $p_pos) (i32.const 1))) (i32.const 40)))))
           (then
             (block $cdone
               (loop $clp
@@ -2271,6 +2418,9 @@
       )
       (else
         (local.set $body (call $p_suite))
+        ;; Clean up trailing DEDENT if multiline return type <...> consumed the INDENT
+        (call $skip_nl)
+        (drop (call $tk_eat (i32.const 3)))
       )
     )
     (if (local.get $is_unsafe)
@@ -2285,6 +2435,7 @@
     (local $p_tail i32)
     (local $pm i32)
     (local $body i32)
+    (local $exs_cnt i32)
 
     (call $tk_adv) ;; 'law'
     (if (call $is_any_name (call $tk_k))
@@ -2294,6 +2445,7 @@
     (local.set $p_head (i32.const 0))
     (local.set $p_tail (i32.const 0))
     (local.set $body (i32.const 0))
+    (local.set $exs_cnt (i32.const 0))
 
     (if (i32.eq (call $tk_k) (i32.const 1)) ;; TK_NL
       (then
@@ -2325,18 +2477,30 @@
                 )
                 (if (call $cur_is_kw_exs)
                   (then
-                    ;; exs y: T wraps the remaining return type in E_ALL(pm, rest)
+                    ;; Collect `exs y: T` clauses to wrap around the final claim as nested E_ALL
                     (call $tk_adv)
                     (local.set $pm (call $p_param (i32.const 0)))
                     (if (call $cur_is_kw_where)
                       (then
                         (call $tk_adv)
                         (drop (call $p_expr (i32.const 0)))))
-                    (call $skip_nl)
-                    (local.set $body (call $ast_new (i32.const 26) (local.get $pm) (call $p_block (i32.const 1)) (i32.const 0) (i32.const 0)))
-                    (br $ldone)))
+                    (if (i32.lt_u (local.get $exs_cnt) (i32.const 64))
+                      (then
+                        (i32.store (i32.add (global.get $PAR_FORK_P) (i32.shl (local.get $exs_cnt) (i32.const 2))) (local.get $pm))
+                        (local.set $exs_cnt (i32.add (local.get $exs_cnt) (i32.const 1)))))
+                    (br $llp)))
                 (local.set $body (call $p_block (i32.const 1)))
                 (br $ldone)
+              )
+            )
+            ;; Wrap collected `exs` params around $body from innermost to outermost
+            (block $ex_done
+              (loop $ex_lp
+                (br_if $ex_done (i32.eqz (local.get $exs_cnt)))
+                (local.set $exs_cnt (i32.sub (local.get $exs_cnt) (i32.const 1)))
+                (local.set $pm (i32.load (i32.add (global.get $PAR_FORK_P) (i32.shl (local.get $exs_cnt) (i32.const 2)))))
+                (local.set $body (call $ast_new (i32.const 26) (local.get $pm) (local.get $body) (i32.const 1) (i32.const 0)))
+                (br $ex_lp)
               )
             )
             (call $skip_nl)
@@ -2362,6 +2526,7 @@
     (global.set $p_pos (i32.const 0))
     (global.set $p_err (i32.const 0))
     (global.set $p_in_lmat (i32.const 0))
+    (global.set $p_fork_sp (i32.const 0))
     (local.set $head (i32.const 0))
     (local.set $tail (i32.const 0))
 

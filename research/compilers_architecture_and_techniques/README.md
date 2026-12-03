@@ -2,6 +2,8 @@
 
 The [ExecBench research note](execbench.md) proposes a small assembly workbench for checking, proving, and benchmarking replaceable routines inside real callers.
 
+The [next compiler experiments](next-compiler-experiments.md) compare a Zig-to-x86 transfer test with native Arm64 and GPU PTX targets for Bend.
+
 The [Phase83 investigation](phase83/README.md) refreshes Go/LLVM, Zig/Cranelift,
 V8/Lean/Flambda2 source research against current compilation profiles. It finds
 expensive rejected native workers and distinguishes B1 control overhead from

@@ -222,7 +222,7 @@ if (!valid) {{
 const uncachedHello = await compileAndRunBend(compMod, BEND5_EXAMPLES["Hello World"], "-O2", {{ useBaseCache: false }});
 console.log(`[verify] Hello World uncached: compile=${{uncachedHello.compileMs.toFixed(1)}}ms  size=${{uncachedHello.wasmBytes.length}}B`);
 
-// 2. All 6 presets (including Mandelbrot Canvas): Cold vs Warm with Base Cache enabled
+// 2. All 7 presets (including Mandelbrot Canvas & Raytrace Canvas): Cold vs Warm with Base Cache enabled
 const checks = [
   ["Hello World", "Hello from Bend5 WebAssembly! (len=29)", false, false],
   ["Fibonacci", "fib(35) = 9227465", false, false],
@@ -230,6 +230,7 @@ const checks = [
   ["N-Body", "N-Body (16 systems x 300 steps, SIMD128) =", true, false],
   ["Mandelbrot", "#", false, false],
   ["Mandelbrot Canvas", "BEND_CANVAS 320 200", false, true],
+  ["Raytrace Canvas", "BEND_CANVAS_RGB 240 160", false, true],
 ];
 
 let pass = 0;
@@ -244,7 +245,7 @@ for (const [name, expectSub, needSimd, needCanvas] of checks) {{
   const bitMatch = shaCold.length === 64 && shaCold === shaWarm;
   const outMatch = cold.stdout === warm.stdout && (name !== "Hello World" || warm.stdout === uncachedHello.stdout);
   const cv = needCanvas ? parseBendCanvasOutput(warm.stdout) : null;
-  const canvasOk = !needCanvas || (cv && cv.width === 320 && cv.height === 200 && cv.rgba.length === 256000 && cv.nonBlack > 10000);
+  const canvasOk = !needCanvas || (cv && cv.width > 0 && cv.height > 0 && cv.rgba.length === cv.width * cv.height * 4 && cv.nonBlack > 10000);
   const ok = cold.ok && warm.ok && warm.valid && warm.stdout.includes(expectSub)
     && (!needSimd || warm.simd128) && canvasOk && bitMatch && outMatch;
   const cvTag = needCanvas ? `  canvas=${{cv ? `${{cv.width}}x${{cv.height}}(${{cv.nonBlack}}px)` : "NONE"}}` : "";

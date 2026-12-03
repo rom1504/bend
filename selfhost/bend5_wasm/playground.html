@@ -119,7 +119,7 @@
   <section>
     <div class="pane-hdr"><span>Output</span><span id="exitBadge"></span></div>
     <div id="canvasWrap" class="canvas-wrap"><canvas id="outputCanvas"></canvas></div>
-    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser (with Base Cache enabled for &lt;0.5s warm compiles), try "Mandelbrot Canvas" for live HTML5 &lt;canvas&gt; graphics, or click "Self-Host Compiler" to compile bend5_wasm itself off the main thread in a Web Worker!</pre>
+    <pre id="output">Click "Compile &amp; Run in WebAssembly" to compile your Bend program to .wasm in-browser (with Base Cache enabled for &lt;0.5s warm compiles), try "Mandelbrot Canvas" or "Raytrace Canvas" for live HTML5 &lt;canvas&gt; graphics, or click "Self-Host Compiler" to compile bend5_wasm itself off the main thread in a Web Worker!</pre>
     <div class="stats">
       <span>Compile: <strong id="statCompile">—</strong></span>
       <span>Run: <strong id="statRun">—</strong></span>
@@ -322,6 +322,130 @@ def mand_rows(ny: Nat, +y: U32) -> IO(Unit):
 
 def main() -> IO(Unit):
   IO.bind(Unit, Unit, IO.print("BEND_CANVAS 320 200"), _ => mand_rows(200n, 0))
+`,
+  "Raytrace Canvas": `import Base
+type Hit is Data:
+  Sky{}
+  S1{}
+  S2{}
+  S3{}
+  Flr{}
+
+def ch64(+v: U32) -> Char:
+  Char.from_u32(U32.add(48, U32.min(v, 63)))
+
+def fclamp(+x: F32) -> F32:
+  F32.min(1.0, F32.max(0.0, x))
+
+def to63(+x: F32) -> U32:
+  F32.to_u32(F32.mul(fclamp(x), 63.0))
+
+def sph_t(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
+          +cx: F32, +cy: F32, +cz: F32, +r: F32) -> F32:
+  +lx = F32.sub(ox, cx)
+  +ly = F32.sub(oy, cy)
+  +lz = F32.sub(oz, cz)
+  +b = F32.add(F32.add(F32.mul(lx, dx), F32.mul(ly, dy)), F32.mul(lz, dz))
+  +c = F32.sub(F32.add(F32.add(F32.mul(lx, lx), F32.mul(ly, ly)), F32.mul(lz, lz)), F32.mul(r, r))
+  +disc = F32.sub(F32.mul(b, b), c)
+  +t = F32.sub(F32.neg(b), F32.sqrt(F32.max(0.0, disc)))
+  Bool.pick(F32, Bool.and(F32.is_ge(disc, 0.0), F32.is_gt(t, 0.001)), t, 1000.0)
+
+def in_shadow(+px: F32, +py: F32, +pz: F32) -> Bool:
+  +lx = 0.57735
+  +ly = 0.57735
+  +lz = 0.57735
+  +t1 = sph_t(px, py, pz, lx, ly, lz, F32.neg(0.85), 0.0, F32.neg(3.2), 0.75)
+  +t2 = sph_t(px, py, pz, lx, ly, lz, 0.85, F32.neg(0.1), F32.neg(2.8), 0.65)
+  +t3 = sph_t(px, py, pz, lx, ly, lz, 0.0, 0.75, F32.neg(3.8), 0.6)
+  Bool.or(F32.is_lt(t1, 900.0), Bool.or(F32.is_lt(t2, 900.0), F32.is_lt(t3, 900.0)))
+
+def shade(+nx: F32, +ny: F32, +nz: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32,
+          +ar: F32, +ag: F32, +ab: F32, acc: String) -> String:
+  +lx = 0.57735
+  +ly = 0.57735
+  +lz = 0.57735
+  +sh = in_shadow(px, py, pz)
+  +ndotl = F32.max(0.0, F32.add(F32.add(F32.mul(nx, lx), F32.mul(ny, ly)), F32.mul(nz, lz)))
+  +diff = Bool.pick(F32, sh, 0.14, F32.add(0.16, F32.mul(0.84, ndotl)))
+  +hx = F32.sub(lx, dx)
+  +hy = F32.sub(ly, dy)
+  +hz = F32.sub(lz, dz)
+  +hlen = F32.sqrt(F32.add(F32.add(F32.mul(hx, hx), F32.mul(hy, hy)), F32.mul(hz, hz)))
+  +ndoth = F32.max(0.0, F32.div(F32.add(F32.add(F32.mul(nx, hx), F32.mul(ny, hy)), F32.mul(nz, hz)), hlen))
+  +s2 = F32.mul(ndoth, ndoth)
+  +s4 = F32.mul(s2, s2)
+  +s16 = F32.mul(F32.mul(s4, s4), F32.mul(s4, s4))
+  +spec = Bool.pick(F32, sh, 0.0, F32.mul(0.65, s16))
+  SCon{ch64(to63(F32.add(F32.mul(ab, diff), spec))),
+    SCon{ch64(to63(F32.add(F32.mul(ag, diff), spec))),
+      SCon{ch64(to63(F32.add(F32.mul(ar, diff), spec))), acc}}}
+
+def trace_hit(hit: Hit, +tm: F32, +dx: F32, +dy: F32, +dz: F32, acc: String) -> String:
+  match hit:
+    case Sky{}:
+      +u = fclamp(F32.add(F32.mul(dy, 1.3), 0.35))
+      SCon{ch64(to63(F32.add(0.22, F32.mul(0.62, u)))),
+        SCon{ch64(to63(F32.add(0.10, F32.mul(0.32, u)))),
+          SCon{ch64(to63(F32.add(0.06, F32.mul(0.14, u)))), acc}}}
+    case S1{}:
+      +px = F32.mul(dx, tm)
+      +py = F32.add(0.25, F32.mul(dy, tm))
+      +pz = F32.mul(dz, tm)
+      shade(F32.div(F32.add(px, 0.85), 0.75), F32.div(py, 0.75), F32.div(F32.add(pz, 3.2), 0.75),
+        px, py, pz, dx, dy, dz, 0.95, 0.24, 0.28, acc)
+    case S2{}:
+      +px = F32.mul(dx, tm)
+      +py = F32.add(0.25, F32.mul(dy, tm))
+      +pz = F32.mul(dz, tm)
+      shade(F32.div(F32.sub(px, 0.85), 0.65), F32.div(F32.add(py, 0.1), 0.65), F32.div(F32.add(pz, 2.8), 0.65),
+        px, py, pz, dx, dy, dz, 0.22, 0.86, 0.52, acc)
+    case S3{}:
+      +px = F32.mul(dx, tm)
+      +py = F32.add(0.25, F32.mul(dy, tm))
+      +pz = F32.mul(dz, tm)
+      shade(F32.div(px, 0.6), F32.div(F32.sub(py, 0.75), 0.6), F32.div(F32.add(pz, 3.8), 0.6),
+        px, py, pz, dx, dy, dz, 0.32, 0.56, 0.98, acc)
+    case Flr{}:
+      +px = F32.mul(dx, tm)
+      +py = F32.add(0.25, F32.mul(dy, tm))
+      +pz = F32.mul(dz, tm)
+      +cx = F32.to_u32(F32.floor(F32.add(F32.mul(px, 1.5), 100.0)))
+      +cz = F32.to_u32(F32.floor(F32.add(F32.mul(pz, 1.5), 100.0)))
+      +chk = U32.is_zero(U32.and(U32.add(cx, cz), 1))
+      +fade = fclamp(F32.div(8.0, F32.add(tm, 4.0)))
+      +c = F32.mul(Bool.pick(F32, chk, 0.85, 0.20), fade)
+      shade(0.0, 1.0, 0.0, px, py, pz, dx, dy, dz, c, c, F32.mul(c, 1.05), acc)
+
+def trace(+dx: F32, +dy: F32, +dz: F32, acc: String) -> String:
+  +t1 = sph_t(0.0, 0.25, 0.0, dx, dy, dz, F32.neg(0.85), 0.0, F32.neg(3.2), 0.75)
+  +t2 = sph_t(0.0, 0.25, 0.0, dx, dy, dz, 0.85, F32.neg(0.1), F32.neg(2.8), 0.65)
+  +t3 = sph_t(0.0, 0.25, 0.0, dx, dy, dz, 0.0, 0.75, F32.neg(3.8), 0.6)
+  +tf = Bool.pick(F32, F32.is_lt(dy, F32.neg(0.001)), F32.div(F32.neg(1.0), dy), 1000.0)
+  +tm = F32.min(F32.min(t1, t2), F32.min(t3, tf))
+  hit = Bool.pick(Hit, F32.is_gt(tm, 900.0), Sky{},
+    Bool.pick(Hit, F32.is_eq(tm, t1), S1{},
+      Bool.pick(Hit, F32.is_eq(tm, t2), S2{},
+        Bool.pick(Hit, F32.is_eq(tm, t3), S3{}, Flr{}))))
+  trace_hit(hit, tm, dx, dy, dz, acc)
+
+def rt_row(nx: Nat, +x: U32, +vy: F32, acc: String) -> String:
+  match nx:
+    case 0n: String.reverse(acc)
+    case 1n+p:
+      +vx = F32.sub(F32.div(F32.mul(U32.to_f32(x), 2.4), 240.0), 1.2)
+      +inv = F32.div(1.0, F32.sqrt(F32.add(F32.add(F32.mul(vx, vx), F32.mul(vy, vy)), 2.25)))
+      rt_row(p, U32.add(x, 1), vy, trace(F32.mul(vx, inv), F32.mul(vy, inv), F32.mul(F32.neg(1.5), inv), acc))
+
+def rt_rows(ny: Nat, +y: U32) -> IO(Unit):
+  match ny:
+    case 0n: IO.pure(Unit, Unit{})
+    case 1n+p:
+      vy = F32.sub(0.8, F32.div(F32.mul(U32.to_f32(y), 1.6), 160.0))
+      IO.bind(Unit, Unit, IO.print(rt_row(240n, 0, vy, "")), _ => rt_rows(p, U32.add(y, 1)))
+
+def main() -> IO(Unit):
+  IO.bind(Unit, Unit, IO.print("BEND_CANVAS_RGB 240 160"), _ => rt_rows(160n, 0))
 `,
 };
 
@@ -876,6 +1000,30 @@ async function runSelfHostInVfs(compilerInput, compilerRawBytes, sourceFiles, op
 function parseBendCanvasOutput(stdout) {
   if (typeof stdout !== "string" || stdout.length === 0) return null;
   const trimmed = stdout.trimStart();
+  if (trimmed.startsWith("BEND_CANVAS_RGB ")) {
+    const lines = trimmed.split(/\r?\n/);
+    const hdr = lines[0].trim().split(/\s+/);
+    const width = Number(hdr[1]);
+    const height = Number(hdr[2]);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 || width * height > 4_000_000) {
+      return null;
+    }
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    let nonBlack = 0;
+    for (let y = 0; y < height; y++) {
+      const row = lines[y + 1] || "";
+      for (let x = 0; x < width; x++) {
+        const j = x * 3;
+        const r = Math.min(63, Math.max(0, (row.charCodeAt(j) || 48) - 48)) * 255 / 63;
+        const g = Math.min(63, Math.max(0, (row.charCodeAt(j + 1) || 48) - 48)) * 255 / 63;
+        const b = Math.min(63, Math.max(0, (row.charCodeAt(j + 2) || 48) - 48)) * 255 / 63;
+        const off = (y * width + x) * 4;
+        rgba[off] = Math.round(r); rgba[off + 1] = Math.round(g); rgba[off + 2] = Math.round(b); rgba[off + 3] = 255;
+        if (r > 0 || g > 0 || b > 0) nonBlack++;
+      }
+    }
+    return { format: "BEND_CANVAS_RGB", width, height, rgba, nonBlack };
+  }
   if (trimmed.startsWith("BEND_CANVAS ")) {
     const lines = trimmed.split(/\r?\n/);
     const hdr = lines[0].trim().split(/\s+/);

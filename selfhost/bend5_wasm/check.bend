@@ -2859,10 +2859,13 @@ def chk_seq_err(err: String, next: U32 -> String) -> String:
   match err:
     case SNil{}: next(0)
     case SCon{c, t}: SCon{c, t}
+def chk_first_err_go(~A: Data, ~C: Data, ~f: C -> A -> String, +c: C, xs: List<&2, A>, prev: String) -> String:
+  match xs prev:
+    case Nil{} SNil{}: ""
+    case Con{h, t} SNil{}: chk_first_err_go(~A, ~C, ~f, c, t, f(c, h))
+    case _ err: err
 def chk_first_err(~A: Data, ~C: Data, ~f: C -> A -> String, +c: C, xs: List<&2, A>) -> String:
-  match xs:
-    case Nil{}: ""
-    case Con{h, t}: chk_seq_err(f(c, h), _ => chk_first_err(~A, ~C, ~f, c, t))
+  chk_first_err_go(~A, ~C, ~f, c, xs, "")
 def b5k_chk_expr_err(r: ExprRes) -> String:
   match r:
     case ExprOk{_}: ""
@@ -3105,12 +3108,13 @@ def b5k_chk_dup_types(+syms: SymTab, ts: List<&2, TypeDef>, +seen_t: List<&2, U3
       sc2 = chk_fold(~CtorDef, ~List<&2, U32>, ~Unit, ~(_ => c => a => Con{chk_cd_sym(c), a}), Unit{}, cs, seen_c)
       chk_seq_err(e1, _ => b5k_chk_dup_types(syms, t, Con{s, seen_t}, sc2))
 def b5k_chk_defs_go(
-  ds: List<&2, Def>, +ctx: CheckCtx, +tdefs_nd: List<&2, U32>, +lit_bad: U32, +idx: U32
+  ds: List<&2, Def>, prev: String, +ctx: CheckCtx, +tdefs_nd: List<&2, U32>, +lit_bad: U32, +idx: U32
 ) -> String:
-  match ds:
-    case Nil{}: ""
-    case Con{h, t}: chk_seq_err(b5k_chk_def(ctx, tdefs_nd, lit_bad, idx, h),
-      _ => b5k_chk_defs_go(t, ctx, tdefs_nd, lit_bad, U32.add(idx, 1)))
+  match ds prev:
+    case Nil{} SNil{}: ""
+    case Con{h, t} SNil{}:
+      b5k_chk_defs_go(t, b5k_chk_def(ctx, tdefs_nd, lit_bad, idx, h), ctx, tdefs_nd, lit_bad, U32.add(idx, 1))
+    case _ err: err
 def b5k_chk_tdef_nd_fold(_u: Unit, td: TypeDef, a: List<&2, U32>) -> List<&2, U32>:
   match td:
     case TypeDef{s, Nil{}, False{}, _}: Con{s, a}
@@ -3127,7 +3131,7 @@ def b5k_chk_defs(+ctx: CheckCtx, ds: List<&2, Def>, idx: U32) -> String:
     )
   )
   nd_ts = chk_fold(~TypeDef, ~List<&2, U32>, ~Unit, ~b5k_chk_tdef_nd_fold, Unit{}, tdefs, Nil{})
-  b5k_chk_defs_go(ds, ctx, nd_ts, lb, idx)
+  b5k_chk_defs_go(ds, "", ctx, nd_ts, lb, idx)
 
 # Data-Kind Field Discipline, No-Base & Proof-Unsafe Checks
 def b5k_chk_data_fields_bad(+is_data: Bool, +nd: List<&2, U32>, fs: List<&2, Param>) -> Bool:

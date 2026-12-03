@@ -139,6 +139,10 @@ def wi_v128_shuf_unp_lo(b: ByteBuf) -> ByteBuf:
 def wi_v128_shuf_unp_hi(b: ByteBuf) -> ByteBuf:
   b1 = wi_v128_shuf4(wi_v128_shuf4(wi_vop(b, 13), 8, 9, 10, 11), 16, 17, 18, 19)
   wi_v128_shuf4(wi_v128_shuf4(b1, 12, 13, 14, 15), 16, 17, 18, 19)
+def wi_v128_shuf_swap64(b: ByteBuf) -> ByteBuf:
+  b1 = wi_v128_shuf4(wi_v128_shuf4(wi_vop(b, 13), 8, 9, 10, 11), 12, 13, 14, 15)
+  wi_v128_shuf4(wi_v128_shuf4(b1, 0, 1, 2, 3), 4, 5, 6, 7)
+def wi_i32x4_extract(b: ByteBuf, lane: U32) -> ByteBuf: bb_emit_u8(wi_vop(b, 27), lane)
 def wi_block(b: ByteBuf) -> ByteBuf: bb_emit_u8(bb_emit_u8(b, 2), 64)
 def wi_loop(b: ByteBuf) -> ByteBuf: bb_emit_u8(bb_emit_u8(b, 3), 64)
 def wi_if(b: ByteBuf) -> ByteBuf: bb_emit_u8(bb_emit_u8(b, 4), 64)
@@ -169,15 +173,18 @@ def wasm_body_rt_alloc() -> ByteBuf:
   b2 = wi_end(wi_end(wi_end(wi_end(wi_end(wi_end(wi_end(wi_end(wi_lset(wi_lget(b1, 0), 2)))))))))
   b3 = wi_lset(wi_u8(wi_i32c(wi_gget(b2, 0), 1), 106), 1)
   b4 = wi_lset(wi_u8(wi_lget(wi_lget(b3, 1), 2), 106), 3)
-  b5 = wi_lset(wi_u8(wi_i32c(wi_u8(wi_i32c(wi_lget(b4, 3), 8191), 106), 13), 118), 4)
-  b6 = wi_lset(bb_emit_u8(wi_u8(b5, 63), 0), 5)
-  b7 = wi_if(wi_u8(wi_lget(wi_lget(b6, 4), 5), 75))
-  b8 = wi_lset(wi_u8(wi_lget(wi_lget(b7, 4), 5), 107), 4)
-  b9 = wi_end(wi_lset(wi_i32c(wi_if(wi_u8(wi_i32c(wi_lget(b8, 4), 64), 73)), 64), 4))
-  b10 = wi_end(wi_gset(wi_lget(wi_end(wi_u8(bb_emit_u8(wi_u8(wi_lget(b9, 4), 64), 0), 26)), 3), 0))
-  b11 = wi_lset(wi_u8(wi_i32c(wi_u8(wi_i32c(wi_lget(b10, 1), 3), 116), 8), 107), 3)
-  b12 = wi_i32_store(wi_i32c(wi_lget(b11, 3), 1), 0)
-  wi_end(wi_lget(wi_i32_store(wi_lget(wi_lget(b12, 3), 0), 4), 1))
+  b5 = wi_if(wi_u8(wi_gget(wi_lget(b4, 3), 9), 75))
+  b6 = wi_lset(wi_u8(wi_i32c(wi_u8(wi_i32c(wi_lget(b5, 3), 8191), 106), 13), 118), 4)
+  b7 = wi_lset(bb_emit_u8(wi_u8(b6, 63), 0), 5)
+  b8 = wi_if(wi_u8(wi_lget(wi_lget(b7, 4), 5), 75))
+  b9 = wi_lset(wi_u8(wi_lget(wi_lget(b8, 4), 5), 107), 4)
+  b10 = wi_end(wi_lset(wi_i32c(wi_if(wi_u8(wi_i32c(wi_lget(b9, 4), 64), 73)), 64), 4))
+  b11 = wi_end(wi_u8(bb_emit_u8(wi_u8(wi_lget(b10, 4), 64), 0), 26))
+  b12 = wi_end(wi_gset(wi_u8(wi_i32c(bb_emit_u8(wi_u8(b11, 63), 0), 13), 116), 9))
+  b13 = wi_end(wi_gset(wi_lget(b12, 3), 0))
+  b14 = wi_lset(wi_u8(wi_i32c(wi_u8(wi_i32c(wi_lget(b13, 1), 3), 116), 8), 107), 3)
+  b15 = wi_i32_store(wi_i32c(wi_lget(b14, 3), 1), 0)
+  wi_end(wi_lget(wi_i32_store(wi_lget(wi_lget(b15, 3), 0), 4), 1))
 
 def wasm_fl_push(b: ByteBuf, max_w: U32, +gidx: U32) -> ByteBuf:
   b1 = wi_if(wi_u8(wi_i32c(wi_lget(b, 1), max_w), 77))
@@ -448,7 +455,8 @@ def wasm_body_main_io(main_wfn: U32) -> ByteBuf:
 type WasmFnCtx is Data:
   WasmFnCtx{cur_fid: U32, arity: U32, tmp0: U32, tmp1: U32, pc: U32, it0: U32, it1: U32,
     fn_map: RaVec<U32>, blk_map: RaVec<U32>, n_blks: U32, entry_idx: U32,
-    vkind: RaVec<U32>, vloc: RaVec<U32>, arr_org: RaVec<U32>, arr_base: RaVec<U32>, heap_byte: U32}
+    vkind: RaVec<U32>, vloc: RaVec<U32>, arr_org: RaVec<U32>, arr_base: RaVec<U32>, heap_byte: U32,
+    cmap: RaVec<U32>}
 
 def wasm_fn_idx(fn_map: RaVec<U32>, +fid: U32) -> U32:
   ra_vec_get(U32, 9n, U32.add(26, fid), fid, fn_map)
@@ -457,12 +465,16 @@ def wasm_blk_idx(blk_map: RaVec<U32>, +bid: U32) -> U32:
   ra_vec_get(U32, 8n, 0, bid, blk_map)
 
 def w_vkind(ctx: WasmFnCtx, +v: U32) -> U32:
-  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, vk, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, vk, _, _, _, _, _} = ctx
   ra_vec_get(U32, 8n, 0, v, vk)
 
 def w_vloc(ctx: WasmFnCtx, +v: U32) -> U32:
-  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, _, vl, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, _, vl, _, _, _, _} = ctx
   ra_vec_get(U32, 8n, v, v, vl)
+
+def w_cval(ctx: WasmFnCtx, +v: U32) -> U32:
+  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, cm} = ctx
+  ra_vec_get(U32, 8n, 0, v, cm)
 
 def w_get_i64_k(k: U32, l: U32, b: ByteBuf) -> ByteBuf:
   match k:
@@ -556,7 +568,7 @@ def wasm_emit_load_fields(+ctx: WasmFnCtx, +base_it: U32, ds: List<&2, U32>, +of
 
 # Compute byte address of arr[idx] onto Wasm stack (hoisted base+mask fast path when invariant)
 def wasm_emit_arr_addr_stk(+ctx: WasmFnCtx, +a: U32, +idx: U32, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, _, _, arr_org, arr_base, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, _, _, _, _, _, arr_org, arr_base, _, _} = ctx
   +org = ra_vec_get(U32, 8n, 0, a, arr_org)
   +bl = Bool.pick(U32, U32.is_zero(org), 0, ra_vec_get(U32, 8n, 0, U32.sub(org, 1), arr_base))
   w_if(U32.is_gt(bl, 0), b,
@@ -568,29 +580,46 @@ def wasm_emit_arr_addr_stk(+ctx: WasmFnCtx, +a: U32, +idx: U32, b: ByteBuf) -> B
       wi_u8(wi_i32c(wi_u8(wi_u8(b2, 113), 106), 3), 116))
 
 def wasm_emit_arr_addr(+ctx: WasmFnCtx, +a: U32, +idx: U32, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, +it0, _, _, _, _, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, +it0, _, _, _, _, _, _, _, _, _, _, _} = ctx
   wi_lset(wasm_emit_arr_addr_stk(ctx, a, idx, b), it0)
 
 # --- IrOp Emission ---
 
-def wasm_emit_ibin_u32(+ctx: WasmFnCtx, +op: U32, +lhs: U32, +rhs: U32, b: ByteBuf) -> ByteBuf:
+def w_get_i32_c(+ctx: WasmFnCtx, +v: U32, b: ByteBuf) -> ByteBuf:
+  +c = w_cval(ctx, v)
+  w_if(Bool.and(U32.is_ge(c, 1), U32.is_le(c, 65536)), b,
+    x => wi_i32c(x, U32.sub(c, 1)), x => w_get_i32(ctx, v, x))
+
+def wasm_emit_ibin_u32_k(+ctx: WasmFnCtx, +op: U32, +lhs: U32, +rhs: U32, +rc: U32, b: ByteBuf) -> ByteBuf:
   match op:
     case 3:
-      b1 = wi_if_i32(wi_u8(w_get_i32(ctx, rhs, b), 69))
-      b2 = wi_else(wi_i32c(b1, 0))
-      wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 110))
+      w_if(Bool.and(U32.is_ge(rc, 2), U32.is_le(rc, 65536)), b,
+        x => wi_u8(wi_i32c(w_get_i32(ctx, lhs, x), U32.sub(rc, 1)), 110),
+        x => b1 = wi_if_i32(wi_u8(w_get_i32(ctx, rhs, x), 69));
+          b2 = wi_else(wi_i32c(b1, 0));
+          wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 110)))
     case 4:
-      b1 = wi_if_i32(wi_u8(w_get_i32(ctx, rhs, b), 69))
-      b2 = wi_else(w_get_i32(ctx, lhs, b1))
-      wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 112))
+      w_if(Bool.and(U32.is_ge(rc, 2), U32.is_le(rc, 65536)), b,
+        x => wi_u8(wi_i32c(w_get_i32(ctx, lhs, x), U32.sub(rc, 1)), 112),
+        x => b1 = wi_if_i32(wi_u8(w_get_i32(ctx, rhs, x), 69));
+          b2 = wi_else(w_get_i32(ctx, lhs, b1));
+          wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 112)))
     case 8:
-      b1 = wi_if_i32(wi_u8(wi_i64c(w_get_i64(ctx, rhs, b), 32), 90))
-      b2 = wi_else(wi_i32c(b1, 0))
-      wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 116))
+      w_if(Bool.and(U32.is_ge(rc, 1), U32.is_le(rc, 32)), b,
+        x => wi_u8(wi_i32c(w_get_i32(ctx, lhs, x), U32.sub(rc, 1)), 116),
+        x => w_if(Bool.and(U32.is_ge(rc, 33), U32.is_le(rc, 65536)), x,
+          y => wi_i32c(y, 0),
+          y => b1 = wi_if_i32(wi_u8(wi_i64c(w_get_i64(ctx, rhs, y), 32), 90));
+            b2 = wi_else(wi_i32c(b1, 0));
+            wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 116))))
     case 9:
-      b1 = wi_if_i32(wi_u8(wi_i64c(w_get_i64(ctx, rhs, b), 32), 90))
-      b2 = wi_else(wi_i32c(b1, 0))
-      wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 118))
+      w_if(Bool.and(U32.is_ge(rc, 1), U32.is_le(rc, 32)), b,
+        x => wi_u8(wi_i32c(w_get_i32(ctx, lhs, x), U32.sub(rc, 1)), 118),
+        x => w_if(Bool.and(U32.is_ge(rc, 33), U32.is_le(rc, 65536)), x,
+          y => wi_i32c(y, 0),
+          y => b1 = wi_if_i32(wi_u8(wi_i64c(w_get_i64(ctx, rhs, y), 32), 90));
+            b2 = wi_else(wi_i32c(b1, 0));
+            wi_end(wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b2)), 118))))
     case _:
       +wop = Bool.pick(U32, U32.is_zero(op), 106,
         Bool.pick(U32, U32.is_eq(op, 1), 107,
@@ -598,7 +627,10 @@ def wasm_emit_ibin_u32(+ctx: WasmFnCtx, +op: U32, +lhs: U32, +rhs: U32, b: ByteB
         Bool.pick(U32, U32.is_eq(op, 5), 113,
         Bool.pick(U32, U32.is_eq(op, 6), 114,
         Bool.pick(U32, U32.is_eq(op, 7), 115, 119))))))
-      wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, b)), wop)
+      wi_u8(w_get_i32_c(ctx, rhs, w_get_i32(ctx, lhs, b)), wop)
+
+def wasm_emit_ibin_u32(+ctx: WasmFnCtx, +op: U32, +lhs: U32, +rhs: U32, b: ByteBuf) -> ByteBuf:
+  wasm_emit_ibin_u32_k(ctx, op, lhs, rhs, w_cval(ctx, rhs), b)
 
 def wasm_emit_ibin(+ctx: WasmFnCtx, dst: U32, +op: U32, +lhs: U32, +rhs: U32, b: ByteBuf) -> ByteBuf:
   match op:
@@ -626,7 +658,13 @@ def wasm_emit_iun(+ctx: WasmFnCtx, dst: U32, uop: U32, src: U32, b: ByteBuf) -> 
     case 4: w_set_f32(ctx, dst, wi_u8(w_get_i32(ctx, src, b), 179))
     case _: w_set_i32(ctx, dst, wasm_emit_f2u(ctx, src, b))
 
+def w_get_i64_c(+ctx: WasmFnCtx, +v: U32, b: ByteBuf) -> ByteBuf:
+  +c = w_cval(ctx, v)
+  w_if(Bool.and(U32.is_ge(c, 1), U32.is_le(c, 65536)), b,
+    x => wi_i64c(x, U32.sub(c, 1)), x => w_get_i64(ctx, v, x))
+
 def wasm_emit_icmp(+ctx: WasmFnCtx, +dst: U32, +cop: U32, +lhs: U32, +rhs: U32, b: ByteBuf) -> ByteBuf:
+  +rc = w_cval(ctx, rhs)
   w_if(U32.is_ge(cop, 6), b,
     x => w_set_i32(ctx, dst, wi_u8(w_get_f32(ctx, rhs, w_get_f32(ctx, lhs, x)),
       Bool.pick(U32, U32.is_eq(cop, 6), 91,
@@ -635,41 +673,52 @@ def wasm_emit_icmp(+ctx: WasmFnCtx, +dst: U32, +cop: U32, +lhs: U32, +rhs: U32, 
         Bool.pick(U32, U32.is_eq(cop, 9), 95,
         Bool.pick(U32, U32.is_eq(cop, 10), 94, 96))))))),
     x => w_if(Bool.and(U32.is_eq(w_vkind(ctx, lhs), 1), U32.is_eq(w_vkind(ctx, rhs), 1)), x,
-      y => w_set_i32(ctx, dst, wi_u8(w_get_i32(ctx, rhs, w_get_i32(ctx, lhs, y)),
-        Bool.pick(U32, U32.is_zero(cop), 70,
-          Bool.pick(U32, U32.is_eq(cop, 1), 71,
-          Bool.pick(U32, U32.is_eq(cop, 2), 73,
-          Bool.pick(U32, U32.is_eq(cop, 3), 77,
-          Bool.pick(U32, U32.is_eq(cop, 4), 75, 79))))))),
-      y => w_set_i32(ctx, dst, wi_u8(w_get_i64(ctx, rhs, w_get_i64(ctx, lhs, y)),
-        Bool.pick(U32, U32.is_zero(cop), 81,
-          Bool.pick(U32, U32.is_eq(cop, 1), 82,
-          Bool.pick(U32, U32.is_eq(cop, 2), 84,
-          Bool.pick(U32, U32.is_eq(cop, 3), 88,
-          Bool.pick(U32, U32.is_eq(cop, 4), 86, 90)))))))))
+      y => w_if(Bool.and(U32.is_zero(cop), U32.is_eq(rc, 1)), y,
+        z => w_set_i32(ctx, dst, wi_u8(w_get_i32(ctx, lhs, z), 69)),
+        z => w_set_i32(ctx, dst, wi_u8(w_get_i32_c(ctx, rhs, w_get_i32(ctx, lhs, z)),
+          Bool.pick(U32, U32.is_zero(cop), 70,
+            Bool.pick(U32, U32.is_eq(cop, 1), 71,
+            Bool.pick(U32, U32.is_eq(cop, 2), 73,
+            Bool.pick(U32, U32.is_eq(cop, 3), 77,
+            Bool.pick(U32, U32.is_eq(cop, 4), 75, 79)))))))),
+      y => w_if(Bool.and(U32.is_zero(cop), U32.is_eq(rc, 1)), y,
+        z => w_set_i32(ctx, dst, wi_u8(w_get_i64(ctx, lhs, z), 80)),
+        z => w_set_i32(ctx, dst, wi_u8(w_get_i64_c(ctx, rhs, w_get_i64(ctx, lhs, z)),
+          Bool.pick(U32, U32.is_zero(cop), 81,
+            Bool.pick(U32, U32.is_eq(cop, 1), 82,
+            Bool.pick(U32, U32.is_eq(cop, 2), 84,
+            Bool.pick(U32, U32.is_eq(cop, 3), 88,
+            Bool.pick(U32, U32.is_eq(cop, 4), 86, 90))))))))))
 
 def wasm_fl_gidx(+cnt: U32) -> U32:
   Bool.pick(U32, U32.is_le(cnt, 1), 1, Bool.pick(U32, U32.is_eq(cnt, 2), 2, Bool.pick(U32, U32.is_le(cnt, 4), 3, 0)))
 
-def wasm_emit_alloc_fast(+it0: U32, +it1: U32, +cnt: U32, b: ByteBuf) -> ByteBuf:
+def wasm_emit_alloc_fast(+it0: U32, +it1: U32, +cnt: U32, +in_bump: Bool, b: ByteBuf) -> ByteBuf:
   +gidx = wasm_fl_gidx(cnt)
+  +bw = Bool.pick(U32, U32.is_eq(cnt, 3), 4, cnt)
   w_if(U32.is_gt(gidx, 0), b,
-    x => b1 = wi_if(wi_gget(x, gidx));
-      b2 = wi_lset(wi_u8(wi_i32c(wi_ltee(wi_gget(b1, gidx), it0), 3), 116), it1);
+    x => b1 = wi_if(wi_ltee(wi_gget(x, gidx), it0));
+      b2 = wi_lset(wi_u8(wi_i32c(wi_lget(b1, it0), 3), 116), it1);
       b3 = wi_gset(wi_i32_load(wi_lget(b2, it1), 0), gidx);
-      b4 = wi_i32_store(wi_i32c(wi_u8(wi_i32c(wi_lget(b3, it1), 8), 107), 1), 0);
-      b5 = wi_else(wi_i32_store(wi_i32c(wi_u8(wi_i32c(wi_lget(b4, it1), 4), 107), cnt), 0));
-      wi_end(wi_lset(wi_u8(wi_i32c(wi_ltee(wi_call(wi_i32c(b5, cnt), 16), it0), 3), 116), it1)),
+      b4 = wi_else(wi_i64_store(wi_i64c2(wi_u8(wi_i32c(wi_lget(b3, it1), 8), 107), 1, cnt), 0));
+      w_if(in_bump, b4,
+        y => b5 = wi_lset(wi_u8(wi_i32c(wi_gget(y, 0), 1), 106), it0);
+          b6 = wi_if(wi_u8(wi_gget(wi_ltee(wi_u8(wi_i32c(wi_lget(b5, it0), bw), 106), it1), 9), 77));
+          b7 = wi_lset(wi_u8(wi_i32c(wi_lget(wi_gset(wi_lget(b6, it1), 0), it0), 3), 116), it1);
+          b8 = wi_else(wi_i64_store(wi_i64c2(wi_u8(wi_i32c(wi_lget(b7, it1), 8), 107), 1, cnt), 0));
+          wi_end(wi_end(wi_lset(wi_u8(wi_i32c(wi_ltee(wi_call(wi_i32c(b8, cnt), 16), it0), 3), 116), it1))),
+        y => wi_end(wi_lset(wi_u8(wi_i32c(wi_ltee(wi_call(wi_i32c(y, cnt), 16), it0), 3), 116), it1))),
     x => wi_lset(wi_u8(wi_i32c(wi_ltee(wi_call(wi_i32c(x, cnt), 16), it0), 3), 116), it1))
 
 def wasm_emit_ctor(+ctx: WasmFnCtx, +it0: U32, +it1: U32, dst: U32, +cid: U32, fields: List<&2, U32>,
   b: ByteBuf) -> ByteBuf:
+  WasmFnCtx{_, _, _, _, _, _, _, _, _, +n_blks, _, _, _, _, _, _, _} = ctx
   match fields:
     case Nil{}:
       w_set_i64(ctx, dst, wi_i64c2(b, 0, U32.or(16777216, U32.shln(cid, 8n))))
     case +fs:
       +cnt = b5k_u32_list_len(fs)
-      b1 = wasm_emit_alloc_fast(it0, it1, cnt, b)
+      b1 = wasm_emit_alloc_fast(it0, it1, cnt, U32.is_le(n_blks, 24), b)
       b2 = wasm_emit_store_fields(ctx, it1, fs, 0, b1)
       w_set_i64(ctx, dst, wi_u8(wi_u8(wi_lget(wi_i64c2(b2, 0, U32.or(33554432, U32.shln(cid, 8n))), it0), 173), 132))
 
@@ -721,7 +770,7 @@ def wasm_emit_arr_atomic(+ctx: WasmFnCtx, +aop: U32, dst: U32, args: List<&2, U3
 
 def wasm_emit_arrop(+ctx: WasmFnCtx, +tmp0: U32, +it0: U32, +aop: U32, dsts: List<&2, U32>, args: List<&2, U32>,
   b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, +tmp1, _, _, _, _, _, _, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, +tmp1, _, _, _, _, _, _, _, _, _, _, _, _, _} = ctx
   match aop dsts args:
     case 8 Con{dst, _} Con{v, _}:
       w_set_i64(ctx, dst, wi_call(w_get_i64(ctx, v, wi_i64c(b, 0)), 21))
@@ -830,14 +879,13 @@ def wasm_emit_take_fast(+it0: U32, +heap_byte: U32, +cnt: U32, b: ByteBuf) -> By
   w_if(U32.is_gt(gidx, 0), b,
     x => b1 = wi_if(wi_u8(wi_i32c(wi_lget(x, it0), heap_byte), 79));
       b2 = wi_if(wi_u8(wi_i32c(wi_i32_load(wi_u8(wi_i32c(wi_lget(b1, it0), 8), 107), 0), 1), 70));
-      b3 = wi_i32_store(wi_i32c(wi_u8(wi_i32c(wi_lget(b2, it0), 8), 107), 0), 0);
-      b4 = wi_i32_store(wi_gget(wi_lget(b3, it0), gidx), 0);
+      b4 = wi_i32_store(wi_gget(wi_lget(b2, it0), gidx), 0);
       b5 = wi_else(wi_gset(wi_u8(wi_i32c(wi_lget(b4, it0), 3), 118), gidx));
       wi_end(wi_end(wi_call(wi_lget(b5, it0), 20))),
     x => wi_call(wi_lget(x, it0), 20))
 
 def wasm_emit_op(+ctx: WasmFnCtx, op: IrOp, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, +tmp0, _, _, +it0, +it1, fn_map, _, _, _, _, _, _, _, +heap_byte} = ctx
+  WasmFnCtx{_, _, +tmp0, _, _, +it0, +it1, fn_map, _, _, _, _, _, _, _, +heap_byte, _} = ctx
   match op:
     case IConst{dst, val}: w_set_i32(ctx, dst, wi_i32c(b, val))
     case IFlt{dst, bits}: w_set_f32(ctx, dst, wi_f32c(b, bits))
@@ -898,7 +946,7 @@ def wasm_emit_ops(+ctx: WasmFnCtx, ops: List<&2, IrOp>, b: ByteBuf) -> ByteBuf:
     case Con{op, t}: wasm_emit_ops(ctx, t, wasm_emit_op(ctx, op, b))
 
 def wasm_emit_last_ret(+ctx: WasmFnCtx, op: IrOp, +rv: U32, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, fn_map, _, _, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, fn_map, _, _, _, _, _, _, _, _, _} = ctx
   match op:
     case ICallDirect{+dst, +fid, +args}:
       w_if(U32.is_eq(dst, rv), b,
@@ -928,7 +976,7 @@ def wasm_emit_sw_arms(+ctx: WasmFnCtx, arms: List<&2, IrSwitchArm>, +blk_map: Ra
       wasm_emit_sw_arms(ctx, t, blk_map, pc, scrut, br_if_d, b2)
 
 def wasm_emit_term(+ctx: WasmFnCtx, +br_d: U32, term: IrTerm, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{+cur_fid, +arity, _, _, +pc, _, _, fn_map, blk_map, _, +entry_idx, _, _, _, _, _} = ctx
+  WasmFnCtx{+cur_fid, +arity, _, _, +pc, _, _, fn_map, blk_map, _, +entry_idx, _, _, _, _, _, _} = ctx
   match term:
     case TJmp{tgt}: wi_br(wi_lset(wi_i32c(b, wasm_blk_idx(blk_map, tgt)), pc), br_d)
     case TBr{+cond, thn, els}:
@@ -1021,7 +1069,7 @@ def wasm_sf_cond_z(+ctx: WasmFnCtx, +cond: U32, b: ByteBuf) -> ByteBuf:
 
 def wasm_sf_sw_arms(+ctx: WasmFnCtx, arms: List<&2, IrSwitchArm>, +scrut: U32, +k: U32, +n_blks: U32, +lh: U32,
   +in_loop: Bool, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, _, blk_map, _, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, blk_map, _, _, _, _, _, _, _, _} = ctx
   match arms:
     case Nil{}: b
     case Con{IrArm{+tag, tgt}, t}:
@@ -1035,27 +1083,36 @@ def wasm_sf_jmp(+k: U32, +t: U32, +n_blks: U32, +lh: U32, +in_loop: Bool, b: Byt
   w_if(U32.is_eq(t, U32.add(k, 1)), b, x => x, x => wi_br(x, wasm_sf_depth(k, t, n_blks, lh, in_loop)))
 
 type WasmSelArm is Data:
-  WasmSelArm{dst: U32, src: U32, join: U32}
+  WasmSelArm{dst: U32, is_c: Bool, src: U32, join: U32}
 
 def wasm_build_sel_map(blks: List<&2, IrBlock>, m: RaVec<Maybe<&2, WasmSelArm>>) -> RaVec<Maybe<&2, WasmSelArm>>:
   match blks:
     case Nil{}: m
     case Con{IrBlock{bid, Con{ICopy{d, s}, Nil{}}, TJmp{j}}, t}:
-      wasm_build_sel_map(t, ra_vec_set(Maybe<&2, WasmSelArm>, 8n, bid, Some{WasmSelArm{d, s, j}}, m))
+      wasm_build_sel_map(t, ra_vec_set(Maybe<&2, WasmSelArm>, 8n, bid, Some{WasmSelArm{d, False{}, s, j}}, m))
+    case Con{IrBlock{bid, Con{IConst{d, v}, Nil{}}, TJmp{j}}, t}:
+      wasm_build_sel_map(t, ra_vec_set(Maybe<&2, WasmSelArm>, 8n, bid, Some{WasmSelArm{d, True{}, v, j}}, m))
     case Con{_, t}: wasm_build_sel_map(t, m)
 
-def wasm_emit_select(+ctx: WasmFnCtx, +dst: U32, +vt: U32, +ve: U32, +cond: U32, b: ByteBuf) -> ByteBuf:
+def w_sel_i32(+ctx: WasmFnCtx, is_c: Bool, +v: U32, b: ByteBuf) -> ByteBuf:
+  w_if(is_c, b, x => wi_i32c(x, v), x => w_get_i32(ctx, v, x))
+
+def w_sel_i64(+ctx: WasmFnCtx, is_c: Bool, +v: U32, b: ByteBuf) -> ByteBuf:
+  w_if(is_c, b, x => wi_i64c(x, v), x => w_get_i64(ctx, v, x))
+
+def wasm_emit_select(+ctx: WasmFnCtx, +dst: U32, +ct: Bool, +vt: U32, +ce: Bool, +ve: U32, +cond: U32,
+  b: ByteBuf) -> ByteBuf:
   +k = w_vkind(ctx, dst)
   +l = w_vloc(ctx, dst)
   w_if(U32.is_eq(k, 1), b,
-    x => wi_lset(wi_u8(wasm_sf_cond_nz(ctx, cond, w_get_i32(ctx, ve, w_get_i32(ctx, vt, x))), 27), l),
+    x => wi_lset(wi_u8(wasm_sf_cond_nz(ctx, cond, w_sel_i32(ctx, ce, ve, w_sel_i32(ctx, ct, vt, x))), 27), l),
     x => w_if(U32.is_eq(k, 2), x,
       y => wi_lset(wi_u8(wasm_sf_cond_nz(ctx, cond, w_get_f32(ctx, ve, w_get_f32(ctx, vt, y))), 27), l),
-      y => wi_lset(wi_u8(wasm_sf_cond_nz(ctx, cond, w_get_i64(ctx, ve, w_get_i64(ctx, vt, y))), 27), l)))
+      y => wi_lset(wi_u8(wasm_sf_cond_nz(ctx, cond, w_sel_i64(ctx, ce, ve, w_sel_i64(ctx, ct, vt, y))), 27), l)))
 
 def wasm_emit_sf_br_fb(+ctx: WasmFnCtx, +k: U32, +lh: U32, +in_loop: Bool, +cond: U32, +ti: U32, +ei: U32,
   b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, _, _, +n_blks, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, _, +n_blks, _, _, _, _, _, _, _} = ctx
   +nxt = U32.add(k, 1)
   w_if(U32.is_eq(ti, nxt), b,
     x => wi_br_if(wasm_sf_cond_z(ctx, cond, x), wasm_sf_depth(k, ei, n_blks, lh, in_loop)),
@@ -1066,28 +1123,29 @@ def wasm_emit_sf_br_fb(+ctx: WasmFnCtx, +k: U32, +lh: U32, +in_loop: Bool, +cond
 
 def wasm_emit_sf_br_m(+ctx: WasmFnCtx, +k: U32, +lh: U32, +in_loop: Bool, +cond: U32, +ti: U32, +ei: U32,
   mt: Maybe<&2, WasmSelArm>, me: Maybe<&2, WasmSelArm>, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, _, blk_map, +n_blks, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, blk_map, +n_blks, _, _, _, _, _, _, _} = ctx
   match mt me:
-    case Some{WasmSelArm{+dt, +vt, +jt}} Some{WasmSelArm{+de, +ve, +je}}:
+    case Some{WasmSelArm{+dt, +ct, +vt, +jt}} Some{WasmSelArm{+de, +ce, +ve, +je}}:
       +ji = wasm_blk_idx(blk_map, jt)
-      +ok = Bool.and(Bool.and(U32.is_eq(dt, de), U32.is_eq(jt, je)),
+      +c_ok = Bool.or(U32.is_ne(w_vkind(ctx, dt), 2), Bool.not(Bool.or(ct, ce)))
+      +ok = Bool.and(Bool.and(c_ok, Bool.and(U32.is_eq(dt, de), U32.is_eq(jt, je))),
         Bool.and(Bool.and(U32.is_gt(ti, k), U32.is_gt(ei, k)),
           Bool.or(U32.is_gt(ji, k), Bool.and(in_loop, U32.is_eq(ji, lh)))))
       w_if(ok, b,
-        x => wasm_sf_jmp(k, ji, n_blks, lh, in_loop, wasm_emit_select(ctx, dt, vt, ve, cond, x)),
+        x => wasm_sf_jmp(k, ji, n_blks, lh, in_loop, wasm_emit_select(ctx, dt, ct, vt, ce, ve, cond, x)),
         x => wasm_emit_sf_br_fb(ctx, k, lh, in_loop, cond, ti, ei, x))
     case _ _: wasm_emit_sf_br_fb(ctx, k, lh, in_loop, cond, ti, ei, b)
 
 def wasm_emit_sf_br(+ctx: WasmFnCtx, +sel_map: RaVec<Maybe<&2, WasmSelArm>>, +k: U32, +lh: U32, +in_loop: Bool,
   +cond: U32, +thn: U32, +els: U32, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, _, blk_map, _, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, _, blk_map, _, _, _, _, _, _, _, _} = ctx
   wasm_emit_sf_br_m(ctx, k, lh, in_loop, cond, wasm_blk_idx(blk_map, thn), wasm_blk_idx(blk_map, els),
     ra_vec_get(Maybe<&2, WasmSelArm>, 8n, None{}, thn, sel_map),
     ra_vec_get(Maybe<&2, WasmSelArm>, 8n, None{}, els, sel_map), b)
 
 def wasm_emit_sf_term(+ctx: WasmFnCtx, +sel_map: RaVec<Maybe<&2, WasmSelArm>>, +k: U32, +lh: U32, +in_loop: Bool,
   term: IrTerm, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{+cur_fid, +arity, _, _, _, _, _, fn_map, blk_map, +n_blks, +entry_idx, _, _, _, _, _} = ctx
+  WasmFnCtx{+cur_fid, +arity, _, _, _, _, _, fn_map, blk_map, +n_blks, +entry_idx, _, _, _, _, _, _} = ctx
   match term:
     case TJmp{tgt}: wasm_sf_jmp(k, wasm_blk_idx(blk_map, tgt), n_blks, lh, in_loop, b)
     case TBr{cond, thn, els}: wasm_emit_sf_br(ctx, sel_map, k, lh, in_loop, cond, thn, els, b)
@@ -1320,6 +1378,7 @@ def wa_scan_arr_k(is_ho: Bool, aop: U32, ds: List<&2, U32>, +arity: U32, ao: U32
 def wa_scan_op(+arity: U32, op: IrOp, +st: WasmArrSt) -> WasmArrSt:
   match op st:
     case ICopy{d, s} WasmArrSt{org, _, _}: wa_prop(arity, d, ra_vec_get(U32, 8n, 0, s, org), st)
+    case IKeep{d, s} WasmArrSt{org, _, _}: wa_prop(arity, d, ra_vec_get(U32, 8n, 0, s, org), st)
     case IArrOp{ds, +aop, Con{a, _}} WasmArrSt{+org, used, bad}:
       +is_ho = Bool.or(Bool.and(U32.is_ge(aop, 72), U32.is_le(aop, 75)),
         Bool.and(U32.is_ge(aop, 78), U32.is_le(aop, 81)))
@@ -1652,17 +1711,18 @@ def wasm_rpo_sw_succs_rev(arms: List<&2, IrSwitchArm>, acc: List<&2, U32>) -> Li
 def wasm_rpo_sw_succs(arms: List<&2, IrSwitchArm>, acc: List<&2, U32>) -> List<&2, U32>:
   wasm_rev_u32_app(wasm_rpo_sw_succs_rev(arms, Nil{}), acc)
 
-def wasm_rpo_succs(term: IrTerm) -> List<&2, U32>:
+def wasm_rpo_succs(flip_br: Bool, term: IrTerm) -> List<&2, U32>:
   match term:
     case TJmp{tgt}: Con{tgt, Nil{}}
-    case TBr{_, thn, els}: Con{thn, Con{els, Nil{}}}
+    case TBr{_, +thn, +els}:
+      Bool.pick(List<&2, U32>, flip_br, Con{els, Con{thn, Nil{}}}, Con{thn, Con{els, Nil{}}})
     case TSwitch{_, arms, db}: wasm_rpo_sw_succs(arms, Con{db, Nil{}})
     case _: Nil{}
 
 type WasmRpoStep is Data:
   WasmRpoStep{work: List<&2, U32>, st: WasmRpoSt}
 
-def wasm_rpo_step(is_fin: Bool, mb: Maybe<&2, IrBlock>, +rbid: U32, +rest: List<&2, U32>,
+def wasm_rpo_step(is_fin: Bool, flip_br: Bool, mb: Maybe<&2, IrBlock>, +rbid: U32, +rest: List<&2, U32>,
   +st: WasmRpoSt) -> WasmRpoStep:
   match is_fin mb st:
     case True{} Some{blk} WasmRpoSt{seen, order}: WasmRpoStep{rest, WasmRpoSt{seen, Con{blk, order}}}
@@ -1670,19 +1730,19 @@ def wasm_rpo_step(is_fin: Bool, mb: Maybe<&2, IrBlock>, +rbid: U32, +rest: List<
       +alr = ra_vec_get(Bool, 8n, False{}, rbid, seen)
       WasmRpoStep{
         Bool.pick(List<&2, U32>, alr, rest,
-          b5k_list_app(U32, wasm_rpo_succs(term), Con{U32.add(rbid, 2147483648), rest})),
+          b5k_list_app(U32, wasm_rpo_succs(flip_br, term), Con{U32.add(rbid, 2147483648), rest})),
         Bool.pick(WasmRpoSt, alr, st, WasmRpoSt{ra_vec_set(Bool, 8n, rbid, True{}, seen), order})}
     case _ None{} _: WasmRpoStep{rest, st}
 
-def wasm_rpo_go(fuel: Nat, +bmap: RaVec<Maybe<&2, IrBlock>>, rs: WasmRpoStep) -> WasmRpoSt:
+def wasm_rpo_go(fuel: Nat, +flip_br: Bool, +bmap: RaVec<Maybe<&2, IrBlock>>, rs: WasmRpoStep) -> WasmRpoSt:
   match fuel rs:
     case 0n WasmRpoStep{_, st}: st
     case _ WasmRpoStep{Nil{}, st}: st
     case 1n+p WasmRpoStep{Con{+bid, rest}, st}:
       +is_fin = U32.is_ge(bid, 2147483648)
       +rbid = Bool.pick(U32, is_fin, U32.sub(bid, 2147483648), bid)
-      wasm_rpo_go(p, bmap,
-        wasm_rpo_step(is_fin, ra_vec_get(Maybe<&2, IrBlock>, 8n, None{}, rbid, bmap), rbid, rest, st))
+      wasm_rpo_go(p, flip_br, bmap,
+        wasm_rpo_step(is_fin, flip_br, ra_vec_get(Maybe<&2, IrBlock>, 8n, None{}, rbid, bmap), rbid, rest, st))
 
 def wasm_rpo_fin(+blks: List<&2, IrBlock>, st: WasmRpoSt) -> List<&2, IrBlock>:
   WasmRpoSt{_, +ord} = st
@@ -1692,7 +1752,8 @@ def wasm_rpo_blks(+blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
   +n = b5k_list_len(IrBlock, blks)
   +bm = wasm_rpo_index(blks, RVEmpty{})
   +fuel = U32.to_nat(U32.add(U32.mul(n, 4), 8))
-  wasm_rpo_fin(blks, wasm_rpo_go(fuel, bm, WasmRpoStep{Con{0, Nil{}}, WasmRpoSt{RVEmpty{}, Nil{}}}))
+  wasm_rpo_fin(blks, wasm_rpo_go(fuel, U32.is_gt(n, 16), bm,
+    WasmRpoStep{Con{0, Nil{}}, WasmRpoSt{RVEmpty{}, Nil{}}}))
 
 def wasm_build_bmap(blks: List<&2, IrBlock>, +idx: U32, m: RaVec<U32>) -> RaVec<U32>:
   match blks:
@@ -2105,7 +2166,7 @@ def v4_emit_load_fargs(+lane_l: U32, n: Nat, +off: U32, b: ByteBuf) -> ByteBuf:
 
 def v4_emit_caller_blk1(+ctx: WasmFnCtx, ci: V4CallerInfo, +rem_l: U32, +idx_l: U32, +lane_l: U32, +sav_l: U32,
   b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, _, _, fn_map, _, _, _, _, _, _, _, _} = ctx
+  WasmFnCtx{_, _, _, _, _, _, _, fn_map, _, _, _, _, _, _, _, _, _} = ctx
   match ci:
     case V4No{}: b
     case V4Yes{+tfid, +v4_wfn, +w_reg, +st_p, +fargs, +pre_ops, live_pre, post_ops}:
@@ -2167,118 +2228,204 @@ def wasm_emit_sf_v4(+ctx: WasmFnCtx, +blks: List<&2, IrBlock>, +n_blks: U32, +ci
   b2 = wasm_emit_sf_blks_v4(ctx, blks, 0, n_blks, 0, True{}, False{}, ci, rem_l, idx_l, lane_l, sav_l, b1)
   wi_end(wi_u8(wi_end(b2), 0))
 
-# --- Contiguous Stride-8 Array<F32> SIMD128 Auto-Vectorizer ---
+# --- Contiguous Stride-8 Array<F32> & Array<U32> SIMD128 Auto-Vectorizer (f32x4 + i32x4) ---
 
 type V4ArrInfo is Data:
   V4ArrNo{}
-  V4ArrYes{arr_p: U32, idx_p: U32, ld_reg: U32, st_reg: U32, body_ops: List<&2, IrOp>}
+  V4ArrYes{is_i32: Bool, arr_p: U32, idx_p: U32, ld_reg: U32, st_reg: U32, dec_r: U32, inc_r: U32,
+    body_ops: List<&2, IrOp>}
+  V4ArrRed{arr_p: U32, idx_p: U32, acc_p: U32, acc_op: U32, ld_reg: U32, val_reg: U32, dec_r: U32, inc_r: U32,
+    acc_r: U32, body_ops: List<&2, IrOp>}
 
 type V4ArrScan is Data:
-  V4ArrScan{ok: Bool, hc: RaVec<Bool>, cv: RaVec<U32>, corg: RaVec<U32>, dec_r: U32, inc_p: U32, inc_r: U32,
-    arr_p: U32, ld_r: U32, st_r: U32, n_ld: U32, n_st: U32, fops: U32}
+  V4ArrScan{ok: Bool, ek: U32, hc: RaVec<Bool>, cv: RaVec<U32>, corg: RaVec<U32>, dec_r: U32, inc_p: U32,
+    inc_r: U32, arr_p: U32, ld_r: U32, st_r: U32, n_ld: U32, n_st: U32, fops: U32,
+    acc_p: U32, acc_op: U32, acc_r: U32, val_r: U32}
+
+def v4a_is_assoc_i32(+bop: U32) -> Bool:
+  Bool.or(U32.is_zero(bop), Bool.or(U32.is_eq(bop, 2),
+    Bool.or(U32.is_eq(bop, 5), Bool.or(U32.is_eq(bop, 6), U32.is_eq(bop, 7)))))
+
+def v4a_is_i32_bop(+bop: U32, +r: U32, +hc: RaVec<Bool>, +cv: RaVec<U32>) -> Bool:
+  +is_sh = Bool.or(U32.is_eq(bop, 8), U32.is_eq(bop, 9))
+  +sh_ok = Bool.and(is_sh, Bool.and(ra_vec_get(Bool, 8n, False{}, r, hc),
+    U32.is_lt(ra_vec_get(U32, 8n, 0, r, cv), 32)))
+  Bool.or(Bool.or(U32.is_le(bop, 2), Bool.and(U32.is_ge(bop, 5), U32.is_le(bop, 7))), sh_ok)
 
 def v4a_scan_arr_k(+aop: U32, ds: List<&2, U32>, args: List<&2, U32>, +aorg: RaVec<U32>, +vk: RaVec<U32>,
-  +hc: RaVec<Bool>, +cv: RaVec<U32>, +corg: RaVec<U32>, +dr: U32, +ip: U32, +ir: U32, +ap: U32, +lr: U32, +sr: U32,
-  +nl: U32, +ns: U32, +fo: U32) -> V4ArrScan:
+  +ek: U32, +hc: RaVec<Bool>, +cv: RaVec<U32>, +corg: RaVec<U32>, +dr: U32, +ip: U32, +ir: U32, +ap: U32,
+  +lr: U32, +sr: U32, +nl: U32, +ns: U32, +fo: U32, +acp: U32, +aco: U32, +acr: U32, +vr: U32) -> V4ArrScan:
   match aop ds args:
     case 72 Con{_, Con{+dv, _}} Con{a, Con{i, _}}:
       +ao = ra_vec_get(U32, 8n, 0, a, aorg)
       +io = ra_vec_get(U32, 8n, 0, i, corg)
+      +dk = ra_vec_get(U32, 8n, 0, dv, vk)
+      +ek_ok = Bool.and(Bool.or(U32.is_eq(dk, 1), U32.is_eq(dk, 2)),
+        Bool.or(U32.is_zero(ek), U32.is_eq(ek, dk)))
       +ok = Bool.and(Bool.and(U32.is_gt(ao, 0), U32.is_gt(io, 0)),
-        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, dv, vk), 2),
-          Bool.and(U32.is_zero(nl), Bool.or(U32.is_zero(ap), U32.is_eq(ap, ao)))))
-      V4ArrScan{ok, hc, cv, corg, dr, Bool.pick(U32, U32.is_zero(ip), io, ip), ir, ao, dv, sr, 1, ns, fo}
+        Bool.and(ek_ok, Bool.and(U32.is_zero(nl), Bool.or(U32.is_zero(ap), U32.is_eq(ap, ao)))))
+      V4ArrScan{ok, dk, hc, cv, corg, dr, Bool.pick(U32, U32.is_zero(ip), io, ip), ir, ao, dv, sr, 1, ns, fo,
+        acp, aco, acr, vr}
     case 78 Con{+dv, _} Con{a, Con{i, _}}:
       +ao = ra_vec_get(U32, 8n, 0, a, aorg)
       +io = ra_vec_get(U32, 8n, 0, i, corg)
+      +dk = ra_vec_get(U32, 8n, 0, dv, vk)
+      +ek_ok = Bool.and(Bool.or(U32.is_eq(dk, 1), U32.is_eq(dk, 2)),
+        Bool.or(U32.is_zero(ek), U32.is_eq(ek, dk)))
       +ok = Bool.and(Bool.and(U32.is_gt(ao, 0), U32.is_gt(io, 0)),
-        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, dv, vk), 2),
-          Bool.and(U32.is_zero(nl), Bool.or(U32.is_zero(ap), U32.is_eq(ap, ao)))))
-      V4ArrScan{ok, hc, cv, corg, dr, Bool.pick(U32, U32.is_zero(ip), io, ip), ir, ao, dv, sr, 1, ns, fo}
+        Bool.and(ek_ok, Bool.and(U32.is_zero(nl), Bool.or(U32.is_zero(ap), U32.is_eq(ap, ao)))))
+      V4ArrScan{ok, dk, hc, cv, corg, dr, Bool.pick(U32, U32.is_zero(ip), io, ip), ir, ao, dv, sr, 1, ns, fo,
+        acp, aco, acr, vr}
     case 73 Con{_, _} Con{a, Con{i, Con{+v, _}}}:
       +ao = ra_vec_get(U32, 8n, 0, a, aorg)
       +io = ra_vec_get(U32, 8n, 0, i, corg)
       +ok = Bool.and(Bool.and(U32.is_eq(ao, ap), U32.is_eq(io, ip)),
-        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, v, vk), 2), Bool.and(U32.is_eq(nl, 1), U32.is_zero(ns))))
-      V4ArrScan{ok, hc, cv, corg, dr, ip, ir, ap, lr, v, nl, 1, fo}
+        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, v, vk), ek), Bool.and(U32.is_eq(nl, 1), U32.is_zero(ns))))
+      V4ArrScan{ok, ek, hc, cv, corg, dr, ip, ir, ap, lr, v, nl, 1, fo, acp, aco, acr, vr}
     case 79 Con{_, _} Con{a, Con{i, Con{+v, _}}}:
       +ao = ra_vec_get(U32, 8n, 0, a, aorg)
       +io = ra_vec_get(U32, 8n, 0, i, corg)
       +ok = Bool.and(Bool.and(U32.is_eq(ao, ap), U32.is_eq(io, ip)),
-        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, v, vk), 2), Bool.and(U32.is_eq(nl, 1), U32.is_zero(ns))))
-      V4ArrScan{ok, hc, cv, corg, dr, ip, ir, ap, lr, v, nl, 1, fo}
+        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, v, vk), ek), Bool.and(U32.is_eq(nl, 1), U32.is_zero(ns))))
+      V4ArrScan{ok, ek, hc, cv, corg, dr, ip, ir, ap, lr, v, nl, 1, fo, acp, aco, acr, vr}
     case _ _ _:
-      V4ArrScan{Bool.and(U32.is_ge(aop, 150), U32.is_le(aop, 153)), hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns,
-        U32.add(fo, 1)}
+      +fok = Bool.and(Bool.or(U32.is_zero(ek), U32.is_eq(ek, 2)),
+        Bool.and(U32.is_ge(aop, 150), U32.is_le(aop, 153)))
+      V4ArrScan{fok, 2, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, U32.add(fo, 1), acp, aco, acr, vr}
 
 def v4a_scan_arr(+aop: U32, ds: List<&2, U32>, args: List<&2, U32>, +aorg: RaVec<U32>, +vk: RaVec<U32>,
   st: V4ArrScan) -> V4ArrScan:
-  V4ArrScan{_, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo} = st
-  v4a_scan_arr_k(aop, ds, args, aorg, vk, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo)
+  V4ArrScan{_, ek, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo, acp, aco, acr, vr} = st
+  v4a_scan_arr_k(aop, ds, args, aorg, vk, ek, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo, acp, aco, acr, vr)
 
-def v4a_scan_ops(ops: List<&2, IrOp>, +aorg: RaVec<U32>, +vk: RaVec<U32>, +st: V4ArrScan) -> V4ArrScan:
+def v4a_mark_inv(args: List<&2, U32>, +p: U32, m: RaVec<Bool>) -> RaVec<Bool>:
+  match args:
+    case Nil{}: m
+    case Con{a, t}:
+      v4a_mark_inv(t, U32.add(p, 1), ra_vec_set(Bool, 8n, p, U32.is_eq(a, p), m))
+
+def v4a_upd_ok(+o: U32, +ip: U32, +ap: U32, +invp: RaVec<Bool>) -> Bool:
+  +u = Bool.and(U32.is_gt(o, 1), Bool.not(ra_vec_get(Bool, 8n, True{}, U32.sub(o, 1), invp)))
+  Bool.and(u, Bool.and(U32.is_ne(o, ip), U32.is_ne(o, ap)))
+
+def v4a_inv_ok(+o: U32, +invp: RaVec<Bool>) -> Bool:
+  Bool.or(U32.is_zero(o), Bool.and(U32.is_gt(o, 1), ra_vec_get(Bool, 8n, False{}, U32.sub(o, 1), invp)))
+
+def v4a_scan_ibin_k(+d: U32, +bop: U32, +l: U32, +r: U32, +lo: U32, +ro: U32, +is_f: Bool, +is_dec: Bool,
+  +is_inc: Bool, +invp: RaVec<Bool>, +ek: U32, +hc: RaVec<Bool>, +cv: RaVec<U32>, +corg: RaVec<U32>,
+  +dr: U32, +ip: U32, +ir: U32, +ap: U32, +lr: U32, +sr: U32, +nl: U32, +ns: U32, +fo: U32,
+  +acp: U32, +aco: U32, +acr: U32, +vr: U32) -> V4ArrScan:
+  +red_pre = Bool.and(U32.is_zero(acp), v4a_is_assoc_i32(bop))
+  +is_red_l = Bool.and(red_pre, Bool.and(v4a_upd_ok(lo, ip, ap, invp), U32.is_zero(ro)))
+  +is_red_r = Bool.and(Bool.not(is_red_l), Bool.and(red_pre, Bool.and(v4a_upd_ok(ro, ip, ap, invp), U32.is_zero(lo))))
+  +ek1 = Bool.or(U32.is_zero(ek), U32.is_eq(ek, 1))
+  +is_red = Bool.and(Bool.not(Bool.or(is_dec, is_inc)), Bool.and(ek1, Bool.or(is_red_l, is_red_r)))
+  +i_ok = Bool.and(Bool.and(v4a_inv_ok(lo, invp), v4a_inv_ok(ro, invp)), v4a_is_i32_bop(bop, r, hc, cv))
+  +is_i = Bool.and(Bool.not(Bool.or(is_dec, Bool.or(is_inc, is_red))), Bool.and(ek1, i_ok))
+  V4ArrScan{Bool.or(is_f, Bool.or(is_i, Bool.or(is_red, Bool.or(is_dec, is_inc)))),
+    Bool.pick(U32, is_f, 2, Bool.pick(U32, Bool.or(is_i, is_red), 1, ek)), hc, cv, corg,
+    Bool.pick(U32, is_dec, U32.add(d, 1), dr), Bool.pick(U32, is_inc, lo, ip),
+    Bool.pick(U32, is_inc, U32.add(d, 1), ir), ap, lr, sr, nl, ns,
+    Bool.pick(U32, Bool.or(is_f, is_i), U32.add(fo, 1), fo),
+    Bool.pick(U32, is_red, Bool.pick(U32, is_red_l, lo, ro), acp),
+    Bool.pick(U32, is_red, bop, aco), Bool.pick(U32, is_red, U32.add(d, 1), acr),
+    Bool.pick(U32, is_red, Bool.pick(U32, is_red_l, r, l), vr)}
+
+def v4a_scan_ibin(+d: U32, +bop: U32, +l: U32, +r: U32, +invp: RaVec<Bool>, +ek: U32, +hc: RaVec<Bool>,
+  +cv: RaVec<U32>, +corg: RaVec<U32>, +dr: U32, +ip: U32, +ir: U32, +ap: U32, +lr: U32, +sr: U32,
+  +nl: U32, +ns: U32, +fo: U32, +acp: U32, +aco: U32, +acr: U32, +vr: U32) -> V4ArrScan:
+  +is_f = Bool.and(Bool.or(U32.is_zero(ek), U32.is_eq(ek, 2)), Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13)))
+  +r_is1 = Bool.and(ra_vec_get(Bool, 8n, False{}, r, hc), U32.is_eq(ra_vec_get(U32, 8n, 0, r, cv), 1))
+  +is_dec = Bool.and(Bool.or(U32.is_eq(bop, 15), U32.is_eq(bop, 1)), Bool.and(U32.is_zero(l), r_is1))
+  +lo = ra_vec_get(U32, 8n, 0, l, corg)
+  +ro = ra_vec_get(U32, 8n, 0, r, corg)
+  +is_inc = Bool.and(U32.is_zero(ir), Bool.and(U32.is_zero(bop), Bool.and(U32.is_gt(lo, 1), r_is1)))
+  v4a_scan_ibin_k(d, bop, l, r, lo, ro, is_f, is_dec, is_inc, invp, ek, hc, cv, corg,
+    dr, ip, ir, ap, lr, sr, nl, ns, fo, acp, aco, acr, vr)
+
+def v4a_scan_ops(ops: List<&2, IrOp>, +aorg: RaVec<U32>, +vk: RaVec<U32>, +invp: RaVec<Bool>,
+  +st: V4ArrScan) -> V4ArrScan:
   match ops st:
     case Nil{} _: st
-    case _ V4ArrScan{False{}, _, _, _, _, _, _, _, _, _, _, _, _}: st
-    case Con{IConst{+d, +v}, t} V4ArrScan{True{}, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo}:
-      v4a_scan_ops(t, aorg, vk, V4ArrScan{True{}, ra_vec_set(Bool, 8n, d, True{}, hc),
-        ra_vec_set(U32, 8n, d, v, cv), corg, dr, ip, ir, ap, lr, sr, nl, ns, fo})
-    case Con{IFlt{_, _}, t} V4ArrScan{True{}, _, _, _, _, _, _, _, _, _, _, _, _}: v4a_scan_ops(t, aorg, vk, st)
-    case Con{ICopy{+d, +s}, t} V4ArrScan{True{}, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo}:
-      v4a_scan_ops(t, aorg, vk, V4ArrScan{True{}, hc, cv,
-        ra_vec_set(U32, 8n, d, ra_vec_get(U32, 8n, 0, s, corg), corg), dr, ip, ir, ap, lr, sr, nl, ns, fo})
-    case Con{IKeep{+d, +s}, t} V4ArrScan{True{}, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo}:
-      v4a_scan_ops(t, aorg, vk, V4ArrScan{True{}, hc, cv,
-        ra_vec_set(U32, 8n, d, ra_vec_get(U32, 8n, 0, s, corg), corg), dr, ip, ir, ap, lr, sr, nl, ns, fo})
-    case Con{ISink{_}, t} V4ArrScan{True{}, _, _, _, _, _, _, _, _, _, _, _, _}: v4a_scan_ops(t, aorg, vk, st)
-    case Con{IBin{+d, +bop, +l, +r}, t} V4ArrScan{True{}, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo}:
-      +is_f = Bool.and(U32.is_ge(bop, 10), U32.is_le(bop, 13))
-      +r_is1 = Bool.and(ra_vec_get(Bool, 8n, False{}, r, hc), U32.is_eq(ra_vec_get(U32, 8n, 0, r, cv), 1))
-      +is_dec = Bool.and(Bool.or(U32.is_eq(bop, 15), U32.is_eq(bop, 1)), Bool.and(U32.is_zero(l), r_is1))
-      +lo = ra_vec_get(U32, 8n, 0, l, corg)
-      +is_inc = Bool.and(U32.is_zero(bop), Bool.and(U32.is_gt(lo, 1), r_is1))
-      v4a_scan_ops(t, aorg, vk, V4ArrScan{Bool.or(is_f, Bool.or(is_dec, is_inc)), hc, cv, corg,
-        Bool.pick(U32, is_dec, U32.add(d, 1), dr), Bool.pick(U32, is_inc, lo, ip),
-        Bool.pick(U32, is_inc, U32.add(d, 1), ir), ap, lr, sr, nl, ns, Bool.pick(U32, is_f, U32.add(fo, 1), fo)})
-    case Con{IUn{_, +uop, +s}, t} V4ArrScan{True{}, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo}:
-      +uok = Bool.or(Bool.or(U32.is_eq(uop, 2), U32.is_eq(uop, 3)),
-        Bool.and(U32.is_eq(uop, 4), ra_vec_get(Bool, 8n, False{}, s, hc)))
-      v4a_scan_ops(t, aorg, vk, V4ArrScan{uok, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, U32.add(fo, 1)})
-    case Con{IArrOp{ds, aop, args}, t} V4ArrScan{True{}, _, _, _, _, _, _, _, _, _, _, _, _}:
-      v4a_scan_ops(t, aorg, vk, v4a_scan_arr(aop, ds, args, aorg, vk, st))
-    case Con{_, _} V4ArrScan{True{}, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo}:
-      V4ArrScan{False{}, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo}
+    case _ V4ArrScan{False{}, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _}: st
+    case Con{IConst{+d, +v}, t} V4ArrScan{True{}, +ek, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns,
+      +fo, +acp, +aco, +acr, +vr}:
+      v4a_scan_ops(t, aorg, vk, invp, V4ArrScan{True{}, ek, ra_vec_set(Bool, 8n, d, True{}, hc),
+        ra_vec_set(U32, 8n, d, v, cv), corg, dr, ip, ir, ap, lr, sr, nl, ns, fo, acp, aco, acr, vr})
+    case Con{IFlt{_, _}, t} V4ArrScan{True{}, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _}:
+      v4a_scan_ops(t, aorg, vk, invp, st)
+    case Con{ICopy{+d, +s}, t} V4ArrScan{True{}, +ek, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns,
+      +fo, +acp, +aco, +acr, +vr}:
+      v4a_scan_ops(t, aorg, vk, invp, V4ArrScan{True{}, ek, hc, cv,
+        ra_vec_set(U32, 8n, d, ra_vec_get(U32, 8n, 0, s, corg), corg), dr, ip, ir, ap, lr, sr, nl, ns, fo,
+        acp, aco, acr, vr})
+    case Con{IKeep{+d, +s}, t} V4ArrScan{True{}, +ek, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns,
+      +fo, +acp, +aco, +acr, +vr}:
+      v4a_scan_ops(t, aorg, vk, invp, V4ArrScan{True{}, ek, hc, cv,
+        ra_vec_set(U32, 8n, d, ra_vec_get(U32, 8n, 0, s, corg), corg), dr, ip, ir, ap, lr, sr, nl, ns, fo,
+        acp, aco, acr, vr})
+    case Con{ISink{_}, t} V4ArrScan{True{}, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _}:
+      v4a_scan_ops(t, aorg, vk, invp, st)
+    case Con{IBin{d, bop, l, r}, t} V4ArrScan{True{}, ek, hc, cv, corg, dr, ip, ir, ap, lr, sr,
+      nl, ns, fo, acp, aco, acr, vr}:
+      v4a_scan_ops(t, aorg, vk, invp,
+        v4a_scan_ibin(d, bop, l, r, invp, ek, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo, acp, aco, acr, vr))
+    case Con{IUn{_, +uop, +s}, t} V4ArrScan{True{}, +ek, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns,
+      +fo, +acp, +aco, +acr, +vr}:
+      +so = ra_vec_get(U32, 8n, 0, s, corg)
+      +fok = Bool.and(Bool.or(U32.is_zero(ek), U32.is_eq(ek, 2)),
+        Bool.or(Bool.or(U32.is_eq(uop, 2), U32.is_eq(uop, 3)),
+          Bool.and(U32.is_eq(uop, 4), ra_vec_get(Bool, 8n, False{}, s, hc))))
+      +s_ok = Bool.or(U32.is_zero(so), Bool.and(U32.is_gt(so, 1), ra_vec_get(Bool, 8n, False{}, U32.sub(so, 1), invp)))
+      +iok = Bool.and(Bool.or(U32.is_zero(ek), U32.is_eq(ek, 1)), Bool.and(U32.is_le(uop, 1), s_ok))
+      v4a_scan_ops(t, aorg, vk, invp, V4ArrScan{Bool.or(fok, iok), Bool.pick(U32, fok, 2, Bool.pick(U32, iok, 1, ek)),
+        hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, U32.add(fo, 1), acp, aco, acr, vr})
+    case Con{IArrOp{ds, aop, args}, t} V4ArrScan{True{}, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _}:
+      v4a_scan_ops(t, aorg, vk, invp, v4a_scan_arr(aop, ds, args, aorg, vk, st))
+    case Con{_, _} V4ArrScan{True{}, +ek, +hc, +cv, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo,
+      +acp, +aco, +acr, +vr}:
+      V4ArrScan{False{}, ek, hc, cv, corg, dr, ip, ir, ap, lr, sr, nl, ns, fo, acp, aco, acr, vr}
 
-def v4a_check_tc(args: List<&2, U32>, +p: U32, +dr: U32, +ip: U32, +ir: U32, +ap: U32, +aorg: RaVec<U32>,
-  +corg: RaVec<U32>) -> Bool:
+def v4a_check_tc(args: List<&2, U32>, +p: U32, +dr: U32, +ip: U32, +ir: U32, +ap: U32, +acp: U32, +acr: U32,
+  +aorg: RaVec<U32>, +corg: RaVec<U32>) -> Bool:
   match args:
     case Nil{}: True{}
     case Con{+a, t}:
+      +p1 = U32.add(p, 1)
       +ok = Bool.pick(Bool, U32.is_zero(p), U32.is_eq(U32.add(a, 1), dr),
-        Bool.pick(Bool, U32.is_eq(U32.add(p, 1), ip), U32.is_eq(U32.add(a, 1), ir),
-          Bool.pick(Bool, U32.is_eq(U32.add(p, 1), ap), U32.is_eq(ra_vec_get(U32, 8n, 0, a, aorg), ap),
-            U32.is_eq(ra_vec_get(U32, 8n, 0, a, corg), U32.add(p, 1)))))
-      Bool.and(ok, v4a_check_tc(t, U32.add(p, 1), dr, ip, ir, ap, aorg, corg))
+        Bool.pick(Bool, U32.is_eq(p1, ip), U32.is_eq(U32.add(a, 1), ir),
+          Bool.pick(Bool, U32.is_eq(p1, ap), U32.is_eq(ra_vec_get(U32, 8n, 0, a, aorg), ap),
+            Bool.pick(Bool, Bool.and(U32.is_gt(acp, 0), U32.is_eq(p1, acp)), U32.is_eq(U32.add(a, 1), acr),
+              U32.is_eq(ra_vec_get(U32, 8n, 0, a, corg), p1)))))
+      Bool.and(ok, v4a_check_tc(t, p1, dr, ip, ir, ap, acp, acr, aorg, corg))
 
-def v4a_check_b1_k(+fid: U32, +aorg: RaVec<U32>, +abase: RaVec<U32>, +vk: RaVec<U32>, ops: List<&2, IrOp>,
+def v4a_check_b1_k(+fid: U32, +aorg: RaVec<U32>, +abase: RaVec<U32>, +vk: RaVec<U32>, +ops: List<&2, IrOp>,
   +tfid: U32, args: List<&2, U32>, sc: V4ArrScan) -> V4ArrInfo:
-  V4ArrScan{+ok, _, _, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo} = sc
+  V4ArrScan{+ok, +ek, _, _, +corg, +dr, +ip, +ir, +ap, +lr, +sr, +nl, +ns, +fo, +acp, +aco, +acr, +vr} = sc
   +ab = Bool.pick(U32, U32.is_gt(ap, 0), ra_vec_get(U32, 8n, 0, U32.sub(ap, 1), abase), 0)
-  +all_ok = Bool.and(Bool.and(ok, U32.is_eq(tfid, fid)),
+  +base_ok = Bool.and(Bool.and(ok, U32.is_eq(tfid, fid)),
     Bool.and(Bool.and(U32.is_gt(ab, 0), Bool.and(U32.is_gt(ip, 1), U32.is_gt(ir, 0))),
-      Bool.and(Bool.and(U32.is_eq(nl, 1), U32.is_eq(ns, 1)),
-        Bool.and(U32.is_ge(fo, 1),
-          Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, U32.sub(ip, 1), vk), 1),
-            v4a_check_tc(args, 0, dr, ip, ir, ap, aorg, corg))))))
-  Bool.pick(V4ArrInfo, all_ok, V4ArrYes{U32.sub(ap, 1), U32.sub(ip, 1), lr, sr, ops}, V4ArrNo{})
+      Bool.and(U32.is_eq(nl, 1),
+        Bool.and(U32.is_eq(ra_vec_get(U32, 8n, 0, U32.sub(ip, 1), vk), 1),
+          v4a_check_tc(args, 0, dr, ip, ir, ap, acp, acr, aorg, corg)))))
+  +map_ok = Bool.and(base_ok, Bool.and(U32.is_eq(ns, 1), Bool.and(U32.is_zero(acp), U32.is_ge(fo, 1))))
+  +red_ok = Bool.and(base_ok, Bool.and(U32.is_eq(ek, 1),
+    Bool.and(U32.is_zero(ns), Bool.and(U32.is_gt(acp, 1), U32.is_gt(acr, 0)))))
+  Bool.pick(V4ArrInfo, map_ok,
+    V4ArrYes{U32.is_eq(ek, 1), U32.sub(ap, 1), U32.sub(ip, 1), lr, sr, dr, ir, ops},
+    Bool.pick(V4ArrInfo, red_ok,
+      V4ArrRed{U32.sub(ap, 1), U32.sub(ip, 1), U32.sub(acp, 1), aco, lr, vr, dr, ir, acr, ops},
+      V4ArrNo{}))
 
 def v4a_check_b1(+fid: U32, +arity: U32, +aorg: RaVec<U32>, +abase: RaVec<U32>, +vk: RaVec<U32>,
   blks: List<&2, IrBlock>) -> V4ArrInfo:
   match blks:
-    case Con{_, Con{IrBlock{_, +ops, TTailCall{tfid, args}}, _}}:
+    case Con{_, Con{IrBlock{_, +ops, TTailCall{tfid, +args}}, _}}:
       +corg0 = wa_init_org(U32.to_nat(arity), 0, RVEmpty{})
+      +invp = v4a_mark_inv(args, 0, RVEmpty{})
       v4a_check_b1_k(fid, aorg, abase, vk, ops, tfid, args,
-        v4a_scan_ops(ops, aorg, vk, V4ArrScan{True{}, RVEmpty{}, RVEmpty{}, corg0, 0, 0, 0, 0, 0, 0, 0, 0, 0}))
+        v4a_scan_ops(ops, aorg, vk, invp, V4ArrScan{True{}, 0, RVEmpty{}, RVEmpty{}, corg0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+          0, 0, 0, 0}))
     case _: V4ArrNo{}
 
 def v4a_check(+fid: U32, +arity: U32, +sf_ok: Bool, +has_loop: Bool, +lh: U32, +n_blks: U32, +bmap: RaVec<U32>,
@@ -2289,49 +2436,114 @@ def v4a_check(+fid: U32, +arity: U32, +sf_ok: Bool, +has_loop: Bool, +lh: U32, +
 
 def v4a_is_yes(ai: V4ArrInfo) -> Bool:
   match ai:
-    case V4ArrYes{_, _, _, _, _}: True{}
+    case V4ArrYes{_, _, _, _, _, _, _, _}: True{}
+    case V4ArrRed{_, _, _, _, _, _, _, _, _, _}: True{}
     case V4ArrNo{}: False{}
 
-def v4a_splat_params(+ctx: WasmFnCtx, n: Nat, +p: U32, +vb: U32, b: ByteBuf) -> ByteBuf:
+def v4a_is_i32(ai: V4ArrInfo) -> Bool:
+  match ai:
+    case V4ArrYes{is_i, _, _, _, _, _, _, _}: is_i
+    case V4ArrRed{_, _, _, _, _, _, _, _, _, _}: True{}
+    case V4ArrNo{}: False{}
+
+def v4a_splat_params(+ctx: WasmFnCtx, +is_i32: Bool, n: Nat, +p: U32, +vb: U32, b: ByteBuf) -> ByteBuf:
   match n:
     case 0n: b
     case 1n+r:
-      b1 = w_if(U32.is_eq(w_vkind(ctx, p), 2), b,
-        x => wi_lset(wi_vop(w_get_f32(ctx, p, x), 19), U32.add(vb, p)), x => x)
-      v4a_splat_params(ctx, r, U32.add(p, 1), vb, b1)
+      +k = w_vkind(ctx, p)
+      b1 = w_if(Bool.and(is_i32, U32.is_eq(k, 1)), b,
+        x => wi_lset(wi_vop(w_get_i32(ctx, p, x), 17), U32.add(vb, p)),
+        x => w_if(Bool.and(Bool.not(is_i32), U32.is_eq(k, 2)), x,
+          y => wi_lset(wi_vop(w_get_f32(ctx, p, y), 19), U32.add(vb, p)), y => y))
+      v4a_splat_params(ctx, is_i32, r, U32.add(p, 1), vb, b1)
+
+def v4_i32_vop(+bop: U32) -> U32:
+  Bool.pick(U32, U32.is_zero(bop), 174,
+    Bool.pick(U32, U32.is_eq(bop, 1), 177,
+    Bool.pick(U32, U32.is_eq(bop, 2), 181,
+    Bool.pick(U32, U32.is_eq(bop, 5), 78,
+    Bool.pick(U32, U32.is_eq(bop, 6), 80, 81)))))
+
+def v4_i32_sop(+bop: U32) -> U32:
+  Bool.pick(U32, U32.is_zero(bop), 106,
+    Bool.pick(U32, U32.is_eq(bop, 2), 108,
+    Bool.pick(U32, U32.is_eq(bop, 5), 113,
+    Bool.pick(U32, U32.is_eq(bop, 6), 114, 115))))
+
+def v4_emit_i32_ops(ops: List<&2, IrOp>, +cv: RaVec<U32>, +vb: U32, +dr: U32, +ir: U32, +sr: U32,
+  b: ByteBuf) -> ByteBuf:
+  match ops:
+    case Nil{}: b
+    case Con{IConst{+d, +v}, t}:
+      v4_emit_i32_ops(t, ra_vec_set(U32, 8n, d, v, cv), vb, dr, ir, sr,
+        wi_lset(wi_vop(wi_i32c(b, v), 17), U32.add(vb, d)))
+    case Con{ICopy{+d, +s}, t}:
+      v4_emit_i32_ops(t, cv, vb, dr, ir, sr, wi_lset(wi_lget(b, U32.add(vb, s)), U32.add(vb, d)))
+    case Con{IBin{+d, +bop, +l, +r}, t}:
+      +d1 = U32.add(d, 1)
+      +skip = Bool.or(U32.is_eq(d1, dr), Bool.or(U32.is_eq(d1, ir), U32.is_eq(d1, sr)))
+      b1 = w_if(skip, b, x => x,
+        x => w_if(Bool.or(U32.is_eq(bop, 8), U32.is_eq(bop, 9)), x,
+          y => wi_lset(wi_vop(wi_i32c(wi_lget(y, U32.add(vb, l)), ra_vec_get(U32, 8n, 0, r, cv)),
+            Bool.pick(U32, U32.is_eq(bop, 8), 171, 173)), U32.add(vb, d)),
+          y => wi_lset(wi_vop(wi_lget(wi_lget(y, U32.add(vb, l)), U32.add(vb, r)),
+            v4_i32_vop(bop)), U32.add(vb, d))))
+      v4_emit_i32_ops(t, cv, vb, dr, ir, sr, b1)
+    case Con{IUn{+d, +uop, +s}, t}:
+      b1 = wi_lset(wi_vop(wi_lget(b, U32.add(vb, s)), Bool.pick(U32, U32.is_zero(uop), 161, 77)), U32.add(vb, d))
+      v4_emit_i32_ops(t, cv, vb, dr, ir, sr, b1)
+    case Con{_, t}: v4_emit_i32_ops(t, cv, vb, dr, ir, sr, b)
+
+def v4a_emit_guard(+ctx: WasmFnCtx, +arr_p: U32, +idx_p: U32, b: ByteBuf) -> ByteBuf:
+  WasmFnCtx{_, _, _, _, _, +it0, +it1, _, _, _, _, _, _, _, abase, _, _} = ctx
+  +p0_is32 = U32.is_eq(w_vkind(ctx, 0), 1)
+  +p0_loc = w_vloc(ctx, 0)
+  +idx_loc = w_vloc(ctx, idx_p)
+  +bl = ra_vec_get(U32, 8n, 0, arr_p, abase)
+  +ml = U32.add(bl, 1)
+  c0 = w_if(p0_is32, b,
+    x => wi_u8(wi_i32c(wi_lget(x, p0_loc), 4), 79),
+    x => wi_u8(wi_i64c(wi_lget(x, p0_loc), 4), 90))
+  c1 = wi_u8(wi_u8(wi_i32c(wi_lget(c0, ml), 3), 79), 113)
+  c2 = wi_u8(wi_u8(wi_i32c(wi_lget(wi_ltee(wi_u8(wi_lget(wi_lget(c1, idx_loc), ml), 113), it1), ml), 3), 107), 77)
+  b0 = wi_if(wi_u8(c2, 113))
+  wi_lset(wi_u8(wi_u8(wi_i32c(wi_lget(wi_lget(b0, bl), it1), 3), 116), 106), it0)
+
+def v4a_emit_step_end(+ctx: WasmFnCtx, +idx_p: U32, +n_blks: U32, b: ByteBuf) -> ByteBuf:
+  +p0_is32 = U32.is_eq(w_vkind(ctx, 0), 1)
+  +p0_loc = w_vloc(ctx, 0)
+  +idx_loc = w_vloc(ctx, idx_p)
+  b1 = w_if(p0_is32, b,
+    x => wi_lset(wi_u8(wi_i32c(wi_lget(x, p0_loc), 4), 107), p0_loc),
+    x => wi_lset(wi_u8(wi_i64c(wi_lget(x, p0_loc), 4), 125), p0_loc))
+  b2 = wi_lset(wi_u8(wi_i32c(wi_lget(b1, idx_loc), 4), 106), idx_loc)
+  wi_end(wi_br(b2, U32.sub(n_blks, 1)))
 
 def v4a_emit_fast(+ctx: WasmFnCtx, ai: V4ArrInfo, +vb: U32, +vz: U32, +n_blks: U32, b: ByteBuf) -> ByteBuf:
-  WasmFnCtx{_, _, _, _, _, +it0, +it1, _, _, _, _, _, _, _, abase, _} = ctx
+  WasmFnCtx{_, _, _, _, _, +it0, _, _, _, _, _, _, _, _, _, _, _} = ctx
   match ai:
     case V4ArrNo{}: b
-    case V4ArrYes{+arr_p, +idx_p, +ld_r, +st_r, bops}:
-      +p0_is32 = U32.is_eq(w_vkind(ctx, 0), 1)
-      +p0_loc = w_vloc(ctx, 0)
-      +idx_loc = w_vloc(ctx, idx_p)
-      +bl = ra_vec_get(U32, 8n, 0, arr_p, abase)
-      +ml = U32.add(bl, 1)
-      # cond: (p0 >= 4) && (mask >= 3) && ((idx & mask) <= (mask - 3))
-      c0 = w_if(p0_is32, b,
-        x => wi_u8(wi_i32c(wi_lget(x, p0_loc), 4), 79),
-        x => wi_u8(wi_i64c(wi_lget(x, p0_loc), 4), 90))
-      c1 = wi_u8(wi_u8(wi_i32c(wi_lget(c0, ml), 3), 79), 113)
-      c2 = wi_u8(wi_u8(wi_i32c(wi_lget(wi_ltee(wi_u8(wi_lget(wi_lget(c1, idx_loc), ml), 113), it1), ml), 3), 107), 77)
-      b0 = wi_if(wi_u8(c2, 113))
-      # $it0 = base + ($it1 << 3)
-      b1 = wi_lset(wi_u8(wi_u8(wi_i32c(wi_lget(wi_lget(b0, bl), it1), 3), 116), 106), it0)
-      # load 4 stride-8 F32 words & pack via i8x16.shuffle
+    case V4ArrYes{+is_i32, +arr_p, +idx_p, +ld_r, +st_r, +dr, +ir, +bops}:
+      b1 = v4a_emit_guard(ctx, arr_p, idx_p, b)
       b2 = wi_lset(wi_v128_shuf_pack(wi_v128_load(wi_lget(wi_v128_load(wi_lget(b1, it0), 0), it0), 16)),
         U32.add(vb, ld_r))
-      b3 = v4_emit_body_ops(bops, RVEmpty{}, vb, b2)
-      # unpack & store 4 stride-8 F32 words via i8x16.shuffle + v128.store
+      b3 = w_if(is_i32, b2,
+        x => v4_emit_i32_ops(bops, RVEmpty{}, vb, dr, ir, 0, x),
+        x => v4_emit_body_ops(bops, RVEmpty{}, vb, x))
       b4 = wi_v128_store(wi_v128_shuf_unp_lo(wi_lget(wi_lget(wi_lget(b3, it0), U32.add(vb, st_r)), vz)), 0)
       b5 = wi_v128_store(wi_v128_shuf_unp_hi(wi_lget(wi_lget(wi_lget(b4, it0), U32.add(vb, st_r)), vz)), 16)
-      # p0 -= 4; idx += 4; br (n_blks - 1) -> loop header
-      b6 = w_if(p0_is32, b5,
-        x => wi_lset(wi_u8(wi_i32c(wi_lget(x, p0_loc), 4), 107), p0_loc),
-        x => wi_lset(wi_u8(wi_i64c(wi_lget(x, p0_loc), 4), 125), p0_loc))
-      b7 = wi_lset(wi_u8(wi_i32c(wi_lget(b6, idx_loc), 4), 106), idx_loc)
-      wi_end(wi_br(b7, U32.sub(n_blks, 1)))
+      v4a_emit_step_end(ctx, idx_p, n_blks, b5)
+    case V4ArrRed{+arr_p, +idx_p, +acc_p, +acc_op, +ld_r, +val_r, +dr, +ir, +acr, bops}:
+      +vv = U32.add(vb, val_r)
+      +sop = v4_i32_sop(acc_op)
+      b1 = v4a_emit_guard(ctx, arr_p, idx_p, b)
+      b2 = wi_lset(wi_v128_shuf_pack(wi_v128_load(wi_lget(wi_v128_load(wi_lget(b1, it0), 0), it0), 16)),
+        U32.add(vb, ld_r))
+      b3 = v4_emit_i32_ops(bops, RVEmpty{}, vb, dr, ir, acr, b2)
+      b4 = wi_lset(wi_vop(wi_v128_shuf_swap64(wi_lget(wi_lget(wi_lget(b3, vv), vv), vv)), v4_i32_vop(acc_op)), vz)
+      b5 = w_set_i32(ctx, acc_p, wi_u8(wi_u8(wi_i32x4_extract(wi_lget(
+        wi_i32x4_extract(wi_lget(w_get_i32(ctx, acc_p, b4), vz), 0), vz), 1), sop), sop))
+      v4a_emit_step_end(ctx, idx_p, n_blks, b5)
 
 def wasm_emit_sf_blks_v4a(+ctx: WasmFnCtx, blks: List<&2, IrBlock>, +k: U32, +stop: U32, +ai: V4ArrInfo, +vb: U32,
   +vz: U32, b: ByteBuf) -> ByteBuf:
@@ -2346,7 +2558,7 @@ def wasm_emit_sf_blks_v4a(+ctx: WasmFnCtx, blks: List<&2, IrBlock>, +k: U32, +st
 
 def wasm_emit_sf_v4a(+ctx: WasmFnCtx, +blks: List<&2, IrBlock>, +arity: U32, +n_blks: U32, +ai: V4ArrInfo, +vb: U32,
   +vz: U32, b: ByteBuf) -> ByteBuf:
-  b0 = wi_lset(wi_vop(wi_i32c(v4a_splat_params(ctx, U32.to_nat(arity), 0, vb, b), 0), 17), vz)
+  b0 = wi_lset(wi_vop(wi_i32c(v4a_splat_params(ctx, v4a_is_i32(ai), U32.to_nat(arity), 0, vb, b), 0), 17), vz)
   b1 = wasm_emit_open_blks(U32.to_nat(U32.sub(n_blks, 1)), wi_loop(b0))
   b2 = wasm_emit_sf_blks_v4a(ctx, blks, 0, n_blks, ai, vb, vz, b1)
   wi_end(wi_u8(wi_end(b2), 0))
@@ -2372,9 +2584,9 @@ def wasm_emit_fn_body(mode: U32, +ctx: WasmFnCtx, +blks: List<&2, IrBlock>, +ari
 
 def wasm_compile_fn_k2(+fn_map: RaVec<U32>, +heap_byte: U32, +fid: U32, +arity: U32, +nr: U32,
   +blks: List<&2, IrBlock>, +n_blks: U32, +bmap: RaVec<U32>, +entry_idx: U32, +vk: RaVec<U32>, +sidx: RaVec<U32>,
-  +arr_org: RaVec<U32>, +sf_ok: Bool, +has_loop: Bool, +lh: U32, +v4_ci: V4CallerInfo, +is_v4c: Bool, +c64: U32,
-  +tmp0: U32, +tmp1: U32, +sav_l: U32, +i32_base: U32, +pc: U32, +it0: U32, +it1: U32, +p32_start: U32,
-  +v32_start: U32, +pf32: U32, +vf32: U32, ala: WasmLocAcc) -> ByteBuf:
+  +arr_org: RaVec<U32>, +cmap: RaVec<U32>, +sf_ok: Bool, +has_loop: Bool, +lh: U32, +v4_ci: V4CallerInfo,
+  +is_v4c: Bool, +c64: U32, +tmp0: U32, +tmp1: U32, +sav_l: U32, +i32_base: U32, +pc: U32, +it0: U32, +it1: U32,
+  +p32_start: U32, +v32_start: U32, +pf32: U32, +vf32: U32, ala: WasmLocAcc) -> ByteBuf:
   WasmLocAcc{_, +arr_end, _, _, +arr_base} = ala
   +v4_ai = opt_if(V4ArrInfo, is_v4c, _ => V4ArrNo{},
     _ => v4a_check(fid, arity, sf_ok, has_loop, lh, n_blks, bmap, blks, arr_org, arr_base, vk))
@@ -2392,7 +2604,7 @@ def wasm_compile_fn_k2(+fn_map: RaVec<U32>, +heap_byte: U32, +fid: U32, +arity: 
   +vloc = wasm_apply_vlocs(U32.to_nat(U32.sub(nr, arity)), arity, vk, sidx, arity, v32_start,
     U32.add(i32_end, pf32), vl0)
   +ctx: WasmFnCtx = WasmFnCtx{fid, arity, tmp0, tmp1, pc, it0, it1, fn_map, bmap, n_blks, entry_idx,
-    vk, vloc, arr_org, arr_base, heap_byte}
+    vk, vloc, arr_org, arr_base, heap_byte, cmap}
   b0 = wasm_emit_locals_hdr(c64, c32, cf32, cv128)
   +mode = Bool.pick(U32, U32.is_zero(n_blks), 4,
     Bool.pick(U32, is_v4c, 1, Bool.pick(U32, is_v4a, 2, Bool.pick(U32, sf_ok, 3, 0))))
@@ -2403,8 +2615,8 @@ def wasm_compile_fn_k2(+fn_map: RaVec<U32>, +heap_byte: U32, +fid: U32, +arity: 
     rem_l, idx_l, lane_l, sav_l, v4_ai, v128_base, vz_l, b1)
 
 def wasm_compile_fn_k1(+fn_map: RaVec<U32>, +v4_map: RaVec<U32>, +heap_byte: U32, +fid: U32, +arity: U32, +nr: U32,
-  +blks: List<&2, IrBlock>, +n_blks: U32, +bmap: RaVec<U32>, +entry_idx: U32, +vk: RaVec<U32>, ast: WasmArrSt,
-  sfi: WasmSfInfo, pk: WasmLocAcc, lk: WasmLocAcc) -> ByteBuf:
+  +blks: List<&2, IrBlock>, +n_blks: U32, +bmap: RaVec<U32>, +entry_idx: U32, +vk: RaVec<U32>, +cmap: RaVec<U32>,
+  ast: WasmArrSt, sfi: WasmSfInfo, pk: WasmLocAcc, lk: WasmLocAcc) -> ByteBuf:
   WasmArrSt{+arr_org, arr_used, arr_bad} = ast
   WasmSfInfo{+sf_ok0, +has_loop, +lh} = sfi
   WasmLocAcc{_, +p32, +pf32, _, _} = pk
@@ -2423,28 +2635,34 @@ def wasm_compile_fn_k1(+fn_map: RaVec<U32>, +v4_map: RaVec<U32>, +heap_byte: U32
   +it1 = U32.add(i32_base, 2)
   +p32_start = U32.add(i32_base, 3)
   +v32_start = U32.add(p32_start, p32)
-  wasm_compile_fn_k2(fn_map, heap_byte, fid, arity, nr, blks, n_blks, bmap, entry_idx, vk, sidx, arr_org, sf_ok,
+  wasm_compile_fn_k2(fn_map, heap_byte, fid, arity, nr, blks, n_blks, bmap, entry_idx, vk, sidx, arr_org, cmap, sf_ok,
     has_loop, lh, v4_ci, is_v4c, c64, tmp0, tmp1, sav_l, i32_base, pc, it0, it1, p32_start, v32_start, pf32, vf32,
     wasm_assign_arr_locs(U32.to_nat(arity), 0, arr_used, arr_bad, U32.add(v32_start, v32), RVEmpty{}))
 
-def wasm_zmap_kill(ds: List<&2, U32>, m: RaVec<U32>) -> RaVec<U32>:
+def wasm_cmap_init(n: Nat, +p: U32, m: RaVec<U32>) -> RaVec<U32>:
+  match n:
+    case 0n: m
+    case 1n+r: wasm_cmap_init(r, U32.add(p, 1), ra_vec_set(U32, 8n, p, 65537, m))
+
+def wasm_cmap_kill(ds: List<&2, U32>, m: RaVec<U32>) -> RaVec<U32>:
   match ds:
     case Nil{}: m
-    case Con{d, t}: wasm_zmap_kill(t, ra_vec_set(U32, 8n, d, 2, m))
+    case Con{d, t}: wasm_cmap_kill(t, ra_vec_set(U32, 8n, d, 65537, m))
 
-def wasm_zmap_ops(ops: List<&2, IrOp>, +m: RaVec<U32>) -> RaVec<U32>:
+def wasm_cmap_ops(ops: List<&2, IrOp>, +m: RaVec<U32>) -> RaVec<U32>:
   match ops:
     case Nil{}: m
     case Con{IConst{+d, +v}, t}:
       +cur = ra_vec_get(U32, 8n, 0, d, m)
-      +nv = Bool.pick(U32, Bool.and(U32.is_zero(v), U32.is_le(cur, 1)), 1, 2)
-      wasm_zmap_ops(t, ra_vec_set(U32, 8n, d, nv, m))
-    case Con{op, t}: wasm_zmap_ops(t, wasm_zmap_kill(opt_op_dsts(op), m))
+      +tag = U32.add(v, 1)
+      +ok = Bool.and(U32.is_lt(v, 65536), Bool.or(U32.is_zero(cur), U32.is_eq(cur, tag)))
+      wasm_cmap_ops(t, ra_vec_set(U32, 8n, d, Bool.pick(U32, ok, tag, 65537), m))
+    case Con{op, t}: wasm_cmap_ops(t, wasm_cmap_kill(opt_op_dsts(op), m))
 
-def wasm_zmap_blks(blks: List<&2, IrBlock>, m: RaVec<U32>) -> RaVec<U32>:
+def wasm_cmap_blks(blks: List<&2, IrBlock>, m: RaVec<U32>) -> RaVec<U32>:
   match blks:
     case Nil{}: m
-    case Con{IrBlock{_, ops, _}, t}: wasm_zmap_blks(t, wasm_zmap_ops(ops, m))
+    case Con{IrBlock{_, ops, _}, t}: wasm_cmap_blks(t, wasm_cmap_ops(ops, m))
 
 def wasm_rotl0_ops(+zm: RaVec<U32>, ops: List<&2, IrOp>, acc: List<&2, IrOp>) -> List<&2, IrOp>:
   match ops:
@@ -2470,8 +2688,9 @@ def wasm_compile_fn(fn_map: RaVec<U32>, v4_map: RaVec<U32>, heap_byte: U32, f: I
   +uk = wk_scan_uses_blks(blks1, RVEmpty{})
   +vk0 = Bool.pick(RaVec<U32>, U32.is_zero(fid), RVEmpty{}, wk_seed_params(U32.to_nat(arity), 0, uk, RVEmpty{}))
   +vk = wk_scan_defs_blks(arity, uk, blks1, vk0)
-  +blks = wasm_rotl0_blks(wasm_zmap_blks(blks1, RVEmpty{}), blks1, Nil{})
-  wasm_compile_fn_k1(fn_map, v4_map, heap_byte, fid, arity, nr, blks, n_blks, bmap, entry_idx, vk,
+  +cm = wasm_cmap_blks(blks1, wasm_cmap_init(U32.to_nat(arity), 0, RVEmpty{}))
+  +blks = wasm_rotl0_blks(cm, blks1, Nil{})
+  wasm_compile_fn_k1(fn_map, v4_map, heap_byte, fid, arity, nr, blks, n_blks, bmap, entry_idx, vk, cm,
     wa_scan_blks(fid, arity, blks, WasmArrSt{wa_init_org(U32.to_nat(arity), 0, RVEmpty{}), RVEmpty{}, RVEmpty{}}),
     wasm_sf_scan(fid, entry_idx, bmap, blks, 0, WasmSfInfo{True{}, False{}, 0}),
     wasm_count_kinds(U32.to_nat(arity), 0, vk, 0, 0, 0),
@@ -2562,11 +2781,12 @@ def wasm_sec_memory(init_pages: U32) -> ByteBuf:
 def wasm_emit_mut_i32(b: ByteBuf, v: U32) -> ByteBuf:
   wi_end(wi_i32c(bb_emit_u8(bb_emit_u8(b, 127), 1), v))
 
-def wasm_sec_globals(heap_word: U32) -> ByteBuf:
-  # 9 mutable i32 globals: 0=$heap_ptr, 1..8=$fl0..$fl7 (1,2,4,8,16,64,256,512w)
-  b0 = wasm_emit_mut_i32(bb_emit_u8(bb_new(), 9), heap_word)
+def wasm_sec_globals(heap_word: U32, heap_lim: U32) -> ByteBuf:
+  # 10 mutable i32 globals: 0=$heap_ptr, 1..8=$fl0..$fl7, 9=$heap_lim
+  b0 = wasm_emit_mut_i32(bb_emit_u8(bb_new(), 10), heap_word)
   b1 = wasm_emit_mut_i32(wasm_emit_mut_i32(wasm_emit_mut_i32(wasm_emit_mut_i32(b0, 0), 0), 0), 0)
-  wasm_emit_mut_i32(wasm_emit_mut_i32(wasm_emit_mut_i32(wasm_emit_mut_i32(b1, 0), 0), 0), 0)
+  b2 = wasm_emit_mut_i32(wasm_emit_mut_i32(wasm_emit_mut_i32(wasm_emit_mut_i32(b1, 0), 0), 0), 0)
+  wasm_emit_mut_i32(b2, heap_lim)
 
 def wasm_sec_exports() -> ByteBuf:
   b0 = wasm_uleb(bb_new(), 3)
@@ -2663,7 +2883,7 @@ def wasm_emit_prog_k(+fns: List<&2, IrFn>, statics: List<&2, U32>, +main_fid: U3
   m3 = wasm_emit_sec(m2, 3, wasm_sec_funcs(fns, n_fns, n_v4))
   m4 = wasm_emit_sec(m3, 4, wasm_sec_table())
   m5 = wasm_emit_sec(m4, 5, wasm_sec_memory(init_pages))
-  m6 = wasm_emit_sec(m5, 6, wasm_sec_globals(heap_word))
+  m6 = wasm_emit_sec(m5, 6, wasm_sec_globals(heap_word, U32.shln(init_pages, 13n)))
   m7 = wasm_emit_sec(m6, 7, wasm_sec_exports())
   m8 = wasm_emit_sec(m7, 9, wasm_sec_elems(fn_map))
   m9 = wasm_emit_sec(m8, 10, wasm_sec_code(fn_map, v4_map, v4_hs, n_v4, fns, n_fns, main_wfn, main_pure, d_ptr, d_len,

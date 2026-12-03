@@ -1378,6 +1378,7 @@ def low_type_head_sym(e: Expr) -> Maybe<&2, U32>:
   match e:
     case EVar{s}: Some{s}
     case ERef{s}: Some{s}
+    case EAnn{v, _}: low_type_head_sym(v)
     case EApp{f, _}: low_type_head_sym(f)
     case _: None{}
 def low_type_head(+syms: SymTab, e: Expr) -> String:
@@ -1534,6 +1535,25 @@ def low_env_with_monad(+hd: String, env: LowEnv) -> LowEnv:
 def low_env_for_do(+env: LowEnv, ss: List<&2, Stmt>) -> LowEnv:
   +hd = low_do_head_from_stmts(env_syms(env), env_map(env, 9), ss)
   Bool.pick(LowEnv, String.is_empty(hd), env, low_env_with_monad(hd, env))
+def low_ann_env_k(v: Expr, +env: LowEnv, +th: String) -> LowEnv:
+  match v:
+    case EDo{+ss}:
+      Bool.pick(LowEnv, String.is_empty(th), low_env_for_do(env, ss), low_env_with_monad(th, env))
+    case _: env
+def low_ann_env(+env: LowEnv, v: Expr, typ: Expr) -> LowEnv:
+  low_ann_env_k(v, env, low_type_head(env_syms(env), typ))
+def low_ann_expr_k(v: Expr, +env: LowEnv, +syms: SymTab, +th: String) -> Expr:
+  match v:
+    case EDo{+ss}: low_desugar_do(env, ss)
+    case +v0:
+      +is_f = b5k_str_eq(th, "F32")
+      +is_n = b5k_str_eq(th, "Nat")
+      +is_num = Bool.or(is_f, Bool.or(b5k_str_eq(th, "U32"), is_n))
+      +v2 = Bool.pick(Expr, is_num, low_map_ops(32n, Bool.pick(U32, is_f, 1, Bool.pick(U32, is_n, 2, 0)), v0), v0)
+      Bool.pick(Expr, Bool.or(String.is_empty(th), is_num), v2, low_map_custom_ops(32n, syms, th, v2))
+def low_ann_expr(+env: LowEnv, v: Expr, typ: Expr) -> Expr:
+  +syms = env_syms(env)
+  low_ann_expr_k(v, env, syms, low_type_head(syms, typ))
 def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) -> CfgSt:
   match fuel task:
     case Zero{} _: st
@@ -1860,16 +1880,9 @@ def low_go(fuel: Nat, +env: LowEnv, st: CfgSt, task: LowTask, +is_tail: Bool) ->
       sc_scruts = low_exprs_sc_codes(env, base_vm, base_nvm, scruts)
       +st1 = low_go(p, env, st0, LTExprs{scruts, Nil{}}, False{})
       low_go(p, env, st1, LTMatStart{base_vm, base_nvm, cs, cfg_rlist(st1), sc_scruts}, is_tail)
-    case Succ{p} LTExpr{EAnn{+v, typ}}:
-      +syms = env_syms(env)
-      +th = low_type_head(syms, typ)
-      +is_f = b5k_str_eq(th, "F32")
-      +is_n = b5k_str_eq(th, "Nat")
-      +is_num = Bool.or(is_f, Bool.or(b5k_str_eq(th, "U32"), is_n))
-      +v2 = Bool.pick(Expr, is_num, low_map_ops(32n, Bool.pick(U32, is_f, 1, Bool.pick(U32, is_n, 2, 0)), v), v)
-      low_go(p, env, st,
-        LTExpr{Bool.pick(Expr, Bool.or(String.is_empty(th), is_num), v2, low_map_custom_ops(32n, syms, th, v2))},
-        is_tail)
+    case Succ{p} LTExpr{EAnn{+v, +typ}}:
+      +e1 = low_ann_env(env, v, typ)
+      low_go(p, e1, st, LTExpr{low_ann_expr(e1, v, typ)}, is_tail)
     case Succ{p} LTExpr{EList{es}}:
       +st1 = low_go(p, env, st, LTExprs{es, Nil{}}, False{})
       low_list_chain(cfg_rlist(st1), st1)
@@ -2018,6 +2031,7 @@ def low_eq_go(+fuel: Nat, w: EqWork) -> Bool:
     case 1n+_ EWOne{ERef{s1}, ERef{s2}}: U32.is_eq(s1, s2)
     case 1n+_ EWOne{ENum{v1}, ENum{v2}}: U32.is_eq(v1, v2)
     case 1n++p EWOne{EApp{f1, a1}, EApp{f2, a2}}: Bool.and(low_eq_go(p, EWOne{f1, f2}), low_eq_go(p, EWList{a1, a2}))
+    case 1n++p EWOne{ECtr{s1, a1}, ECtr{s2, a2}}: Bool.and(U32.is_eq(s1, s2), low_eq_go(p, EWList{a1, a2}))
     case 1n++p EWOne{EOp{o1, a1, b1}, EOp{o2, a2, b2}}:
       Bool.and(U32.is_eq(o1, o2), Bool.and(low_eq_go(p, EWOne{a1, a2}), low_eq_go(p, EWOne{b1, b2})))
     case 1n+p EWOne{EAnn{v1, _}, e2}: low_eq_go(p, EWOne{v1, e2})
@@ -2029,7 +2043,7 @@ def low_show_seen_get(xs: List<&2, ShowSeen>, +ty: Expr) -> Maybe<&2, U32>:
   match xs:
     case Nil{}: None{}
     case Con{ShowSeen{s, b}, t}:
-      Bool.pick(Maybe<&2, U32>, low_eq_go(32n, EWOne{s, ty}), Some{b}, low_show_seen_get(t, ty))
+      Bool.pick(Maybe<&2, U32>, low_eq_go(U32.to_nat(128), EWOne{s, ty}), Some{b}, low_show_seen_get(t, ty))
 def low_penult_expr(es: List<&2, Expr>, def_e: Expr) -> Expr:
   match es:
     case Con{a, Con{_, Nil{}}}: a
@@ -2166,6 +2180,7 @@ def low_unfold_go(fuel: Nat, +syms: SymTab, +ds: List<&2, Def>, task: UnfTask) -
       low_unfold_go(p, syms, ds,
         Bool.pick(UnfTask, U32.is_zero(low_show_code(symtab_name(syms, s))),
         UTAppDef{low_find_def(ds, s), Nil{}, EVar{s}}, UTExpr{EVar{s}}))
+    case 1n+p UTExpr{EApp{EAnn{f, _}, args}}: low_unfold_go(p, syms, ds, UTExpr{EApp{f, args}})
     case 1n+p UTExpr{EApp{EVar{+s}, +args}}:
       low_unfold_go(p, syms, ds,
         Bool.pick(UnfTask, U32.is_zero(low_show_code(symtab_name(syms, s))),
@@ -2714,7 +2729,114 @@ def pre_select_src(tab: PreTab, +syms: SymTab) -> String:
   vis = pre_bfs(U32.to_nat(1024), vec,
     pre_seed_roots(U32.to_nat(512), 0, cnt, vec, syms, h_arr, h_str, h_nat, h_res, h_mb, PreBfsSt{Nil{}, UM0{}}))
   pre_collect_src(U32.to_nat(512), 0, cnt, vec, vis, SNil{})
+def low_peel_all_pms(fuel: Nat, e: Expr, acc: List<&2, Param>) -> List<&2, Param>:
+  match fuel e:
+    case 0n _: b5k_list_rev(Param, acc)
+    case 1n+p EAll{pm, body}: low_peel_all_pms(p, body, Con{pm, acc})
+    case _ _: b5k_list_rev(Param, acc)
+def low_find_law_pms(laws: List<&2, LawDef>, +sym: U32) -> List<&2, Param>:
+  match laws:
+    case Nil{}: Nil{}
+    case Con{LawDef{s, lps, ret}, t}:
+      low_if(List<&2, Param>, U32.is_eq(s, sym),
+        _ => b5k_list_app(Param, lps, low_peel_all_pms(32n, ret, Nil{})),
+        _ => low_find_law_pms(t, sym))
+def low_collect_tpms(+syms: SymTab, ps: List<&2, Param>, +acc: U32Map) -> U32Map:
+  match ps:
+    case Nil{}: acc
+    case Con{Param{s, Some{ty}, _, _}, t}:
+      low_collect_tpms(syms, t, Bool.pick(U32Map, low_is_ty_univ(syms, ty), um_set(acc, s, 1), acc))
+    case Con{_, t}: low_collect_tpms(syms, t, acc)
+def low_um_empty(m: U32Map) -> Bool:
+  match m:
+    case UM0{}: True{}
+    case _: False{}
+def low_ty_is_open_arr(+fuel: Nat, +syms: SymTab, +tpms: U32Map, ty: Expr) -> Bool:
+  match fuel ty:
+    case 0n _: False{}
+    case 1n+p EAnn{v, _}: low_ty_is_open_arr(p, syms, tpms, v)
+    case 1n++p EOp{5, a, b}:
+      Bool.or(low_ty_is_open_arr(p, syms, tpms, a), low_ty_is_open_arr(p, syms, tpms, b))
+    case 1n+_ EApp{f, Con{elem, Nil{}}}:
+      Bool.and(b5k_str_eq(low_type_head(syms, f), "Array"),
+        chk_maybe(U32, Bool, low_type_head_sym(elem), False{}, h => U32.is_ne(um_get(tpms, h), 0)))
+    case _ _: False{}
+def low_pms_have_open_arr(+syms: SymTab, +tpms: U32Map, ps: List<&2, Param>, hit: Bool) -> Bool:
+  match ps hit:
+    case _ True{}: True{}
+    case Nil{} False{}: False{}
+    case Con{Param{_, Some{ty}, _, _}, t} False{}:
+      low_pms_have_open_arr(syms, tpms, t, low_ty_is_open_arr(16n, syms, tpms, ty))
+    case Con{_, t} False{}: low_pms_have_open_arr(syms, tpms, t, False{})
+type OaWork is Data:
+  OAHit{}
+  OAE{e: Expr}
+  OAEs{es: List<&2, Expr>}
+  OAPs{ps: List<&2, Pat>}
+  OACs{cs: List<&2, Case>}
+  OASs{ss: List<&2, Stmt>}
+def low_oa_loop(fuel: Nat, +syms: SymTab, +tpms: U32Map, +has_oa: Bool, ws: List<&2, OaWork>) -> Bool:
+  match fuel ws:
+    case 0n _: False{}
+    case _ Nil{}: False{}
+    case _ Con{OAHit{}, _}: True{}
+    case 1n+p Con{OAEs{Nil{}}, r}: low_oa_loop(p, syms, tpms, has_oa, r)
+    case 1n+p Con{OAEs{Con{h, t}}, r}: low_oa_loop(p, syms, tpms, has_oa, Con{OAE{h}, Con{OAEs{t}, r}})
+    case 1n+p Con{OAPs{Nil{}}, r}: low_oa_loop(p, syms, tpms, has_oa, r)
+    case 1n+p Con{OAPs{Con{PCtr{s, ps}, t}}, r}:
+      +nm = symtab_name(syms, s)
+      hit = Bool.and(has_oa, Bool.or(b5k_str_eq(nm, "ALeaf"), b5k_str_eq(nm, "ANode")))
+      low_oa_loop(p, syms, tpms, has_oa,
+        Bool.pick(List<&2, OaWork>, hit, [OAHit{}], Con{OAPs{ps}, Con{OAPs{t}, r}}))
+    case 1n+p Con{OAPs{Con{PPair{a, b}, t}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAPs{Con{a, Con{b, t}}}, r})
+    case 1n+p Con{OAPs{Con{_, t}}, r}: low_oa_loop(p, syms, tpms, has_oa, Con{OAPs{t}, r})
+    case 1n+p Con{OACs{Nil{}}, r}: low_oa_loop(p, syms, tpms, has_oa, r)
+    case 1n+p Con{OACs{Con{Case{ps, b}, t}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAPs{ps}, Con{OAE{b}, Con{OACs{t}, r}}})
+    case 1n+p Con{OASs{Nil{}}, r}: low_oa_loop(p, syms, tpms, has_oa, r)
+    case 1n+p Con{OASs{Con{StBind{pt, v}, t}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAPs{[pt]}, Con{OAE{v}, Con{OASs{t}, r}}})
+    case 1n+p Con{OASs{Con{StLet{pt, v}, t}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAPs{[pt]}, Con{OAE{v}, Con{OASs{t}, r}}})
+    case 1n+p Con{OASs{Con{StExpr{v}, t}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAE{v}, Con{OASs{t}, r}})
+    case 1n+p Con{OASs{Con{StRet{v}, t}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAE{v}, Con{OASs{t}, r}})
+    case 1n+p Con{OAE{EApp{EVar{s}, Con{+t0, rest}}}, r}:
+      +nm = symtab_name(syms, s)
+      is_arr_op = Bool.and(String.starts_with(nm, "Array."),
+        Bool.not(Bool.or(b5k_str_eq(nm, "Array.fork"), b5k_str_eq(nm, "Array.join"))))
+      hit = Bool.and(is_arr_op,
+        chk_maybe(U32, Bool, low_type_head_sym(t0), False{}, h => U32.is_ne(um_get(tpms, h), 0)))
+      low_oa_loop(p, syms, tpms, has_oa,
+        Bool.pick(List<&2, OaWork>, hit, [OAHit{}], Con{OAEs{Con{t0, rest}}, r}))
+    case 1n+p Con{OAE{EMat{scrs, cs}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAEs{scrs}, Con{OACs{cs}, r}})
+    case 1n+p Con{OAE{ELet{pt, v, b}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAPs{[pt]}, Con{OAE{v}, Con{OAE{b}, r}}})
+    case 1n+p Con{OAE{EIf{c, t, f}}, r}:
+      low_oa_loop(p, syms, tpms, has_oa, Con{OAEs{[c, t, f]}, r})
+    case 1n+p Con{OAE{ELam{_, b}}, r}: low_oa_loop(p, syms, tpms, has_oa, Con{OAE{b}, r})
+    case 1n+p Con{OAE{EDo{ss}}, r}: low_oa_loop(p, syms, tpms, has_oa, Con{OASs{ss}, r})
+    case 1n+p Con{OAE{other}, r}: low_oa_loop(p, syms, tpms, has_oa, Con{OAEs{low_expr_kids(other)}, r})
+def low_def_has_open_arr(+syms: SymTab, +laws: List<&2, LawDef>, d: Def) -> Bool:
+  Def{sym, dps, _, body, _, _} = d
+  +ps = b5k_list_app(Param, dps, low_find_law_pms(laws, sym))
+  +tpms = low_collect_tpms(syms, ps, UM0{})
+  low_if(Bool, low_um_empty(tpms),
+    _ => False{},
+    _ => low_oa_loop(U32.to_nat(4096), syms, tpms, low_pms_have_open_arr(syms, tpms, ps, False{}), [OAE{body}]))
+def low_defs_has_open_arr(+syms: SymTab, +laws: List<&2, LawDef>, ds: List<&2, Def>, hit: Bool) -> Bool:
+  match ds hit:
+    case _ True{}: True{}
+    case Nil{} False{}: False{}
+    case Con{d, t} False{}: low_defs_has_open_arr(syms, laws, t, low_def_has_open_arr(syms, laws, d))
 def b5k_lower_with_pre(book: Book, pre_src: String) -> LowerRes:
-  Book{types, udefs, laws, syms} = book; b5k_lower_pre(b5k_parse(pre_src, syms), types, udefs, laws)
+  Book{+types, +udefs, +laws, +syms} = book
+  low_if(LowerRes, low_defs_has_open_arr(syms, laws, udefs, False{}),
+    _ => LowerRes{False{}, "Error: an open Array element type",
+      IrProg{Nil{}, Nil{}, Nil{}, 0, False{}, Nil{}, Nil{}, Nil{}}},
+    _ => b5k_lower_pre(b5k_parse(pre_src, syms), types, udefs, laws))
 def b5k_lower(book: Book) -> LowerRes:
   b5k_lower_with_pre(book, b5k_prelude_src())

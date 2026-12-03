@@ -727,6 +727,7 @@ def aggregate_results(records: list[dict[str, Any]], elapsed_s: float, cpu: str)
 
 
 def main() -> int:
+    global COMPILER, SCRATCH_ROOT
     ap = argparse.ArgumentParser()
     ap.add_argument("--cpu", default="3")
     ap.add_argument("--workers", type=int, default=2, help="Compile workers (keep <= 2 per RAM discipline)")
@@ -734,9 +735,13 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--limit", type=int, default=0, help="Limit number of kernels (0 = all)")
     ap.add_argument("--resume", action="store_true", help="Resume from checkpoint jsonl")
+    ap.add_argument("--compiler", default=str(COMPILER), help="Path to bend5k compiler binary")
+    ap.add_argument("--scratch", default=str(SCRATCH_ROOT), help="Scratch directory")
     ap.add_argument("--out-json", default=str(HERE / "results_1k.json"))
     args = ap.parse_args()
 
+    COMPILER = Path(args.compiler)
+    SCRATCH_ROOT = Path(args.scratch)
     t_start = time.time()
     corpus_dir = SCRATCH_ROOT / "corpus"
     bin_dir = SCRATCH_ROOT / "bin"

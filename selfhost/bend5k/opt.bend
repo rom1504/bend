@@ -4120,6 +4120,56 @@ def omfs_fv(f: IrFn) -> IrFn:
       w6(ar,opt_index_blks(blks,RVEmpty{}),blks,U32.add(opt_blks_max_id(blks,0),1))),
     _ => IrFn{fid,nm,ar,nregs,esc,eff,is_m,blks})
   om(rq(rq(f_zc)))
+def opt_sink_split(rev_ops: List<&2,IrOp>,+tc: List<&2,IrOp>,+tu: U32Map) ->
+  CB<List<&2,IrOp>,List<&2,IrOp>,U32Map>:
+  match rev_ops:
+    case Con{ICopy{+d,+s},t}: opt_sink_split(t,Con{ICopy{d,s},tc},um_set(tu,s,1))
+    case rest: CB{rest,tc,tu}
+def opt_sink_can(+d: U32,+l: U32,+r: U32,+has_r: Bool,+tu: U32Map,+ua: U32Map,
+  +da: U32Map) -> Bool:
+  Bool.and(U32.is_ne(um_get(tu,d),0),Bool.and(U32.is_zero(um_get(ua,d)),
+    Bool.and(U32.is_zero(um_get(da,d)),Bool.and(U32.is_zero(um_get(da,l)),
+    Bool.or(Bool.not(has_r),U32.is_zero(um_get(da,r)))))))
+def opt_sink_ins(ok: Bool,op: IrOp,kept: List<&2,IrOp>,sunk: List<&2,IrOp>) ->
+  CA<List<&2,IrOp>,List<&2,IrOp>>:
+  match ok:
+    case True{}: CA{kept,Con{op,sunk}}
+    case False{}: CA{Con{op,kept},sunk}
+def opt_sink_go(rev_body: List<&2,IrOp>,+tu: U32Map,+ua: U32Map,+da: U32Map,
+  kept: List<&2,IrOp>,sunk: List<&2,IrOp>) -> List<&2,IrOp>:
+  match rev_body:
+    case Nil{}: b5k_list_app(IrOp,kept,sunk)
+    case Con{IBin{+d,+bop,+l,+r},t}:
+      ok = Bool.and(Bool.and(U32.is_ne(bop,3),U32.is_ne(bop,4)),
+        opt_sink_can(d,l,r,True{},tu,ua,da))
+      bj(List<&2,IrOp>,List<&2,IrOp>,List<&2,IrOp>,opt_sink_ins(ok,IBin{d,bop,l,r},kept,sunk),
+        k1 => s1 => opt_sink_go(t,tu,um_set(um_set(ua,l,1),r,1),um_set(da,d,1),k1,s1))
+    case Con{IUn{+d,+uop,+s},t}:
+      ok = opt_sink_can(d,s,0,False{},tu,ua,da)
+      bj(List<&2,IrOp>,List<&2,IrOp>,List<&2,IrOp>,opt_sink_ins(ok,IUn{d,uop,s},kept,sunk),
+        k1 => s1 => opt_sink_go(t,tu,um_set(ua,s,1),um_set(da,d,1),k1,s1))
+    case Con{+op,t}:
+      opt_sink_go(t,tu,du(opt_op_uses_list(op),ua),du(opt_op_dsts(op),da),Con{op,kept},sunk)
+def opt_sink_is_loop(t: IrTerm) -> Bool:
+  match t:
+    case TTailCall{_,_}: True{}
+    case TJmp{_}: True{}
+    case _: False{}
+def opt_sink_blk_go(is_l: Bool,id: U32,ops: List<&2,IrOp>,+term: IrTerm) -> IrBlock:
+  match is_l:
+    case False{}: IrBlock{id,ops,term}
+    case True{}:
+      cq(List<&2,IrOp>,List<&2,IrOp>,U32Map,IrBlock,
+        opt_sink_split(b5k_list_rev(IrOp,ops),Nil{},eo(term,UM0{})),
+        rb => tc => tu => IrBlock{id,opt_sink_go(rb,tu,UM0{},UM0{},Nil{},tc),term})
+def opt_sink_blk(b: IrBlock) -> IrBlock:
+  match b:
+    case IrBlock{id,ops,+term}: opt_sink_blk_go(opt_sink_is_loop(term),id,ops,term)
+def opt_sink_blks(blks: List<&2,IrBlock>) -> List<&2,IrBlock>:
+  opt_mapl0(~IrBlock,~IrBlock,~opt_sink_blk,blks)
+def opt_sink_fn(f: IrFn) -> IrFn:
+  IrFn{fi,nm,ar,nr,es,ef,im,blks} = f
+  IrFn{fi,nm,ar,nr,es,ef,im,opt_sink_blks(blks)}
 def omfs_gk3(f: IrFn) -> IrFn:
   IrFn{f4i,f4n,+f4a,+f4r,f4s,f4e,f4m,+f4b} = f
   +gcs = az(F1{ay(f4b,UM0{}),f4a},f4b,UM0{})

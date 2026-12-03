@@ -701,10 +701,11 @@ def xri(q:Bool,m:Bool,+b:XB,+o:U32,+k:U32,+e:U32,p:List<&2,X64Inst>,+i:List<&2,X
       +f=jn(b,k)
       +j=zv(f)
       +d=U32.add(e,1)
-      xbi(List<&2,X64Inst>,XA,Bool.and(j,xho(Bool,xdx(b,k),_=>_=>x=>x)),p,a=>XA{xko(b,f,e,d,U32.add(
-        e,2),a),U32.add(e,3),xqc(b,"p111_rt_sink",d,e,c=>em(XMovRR{6,f},c),c=>c,i)},a=>XA{xc7(False{
-        },b,Bool.pick(U32,j,f,6),e,d,vh(Bool.not(j),a,t=>gp(b,6,k,t))),U32.add(e,2),xqc(b,
-        "p111_rt_sink",d,e,c=>vx(j,XMovRR{6,f},xqz(b,Bool.pick(U32,j,f,6),e,c)),c=>c,i)})
+      xbi(List<&2,X64Inst>,XA,Bool.and(j,Bool.and(xbl(b),xho(Bool,xdx(b,k),_=>_=>x=>x))),p,
+        a=>XA{xko(b,f,e,d,U32.add(e,2),a),U32.add(e,3),xqc(b,"p111_rt_sink",d,e,c=>em(XMovRR{6,f},c),
+        c=>c,i)},a=>XA{xc7(False{},b,Bool.pick(U32,j,f,6),e,d,vh(Bool.not(j),a,t=>gp(b,6,k,t))),
+        U32.add(e,2),xqc(b,"p111_rt_sink",d,e,c=>vx(j,XMovRR{6,f},xqz(b,Bool.pick(U32,j,f,6),e,c)),
+        c=>c,i)})
 def xq0(+b:Bool,e:Bool,f:Bool,+c:XB,+g:U32,+h:U32,+i:U32,j:List<&2,X64Inst>,+d:List<&2,X64Inst>)->
   XA:
   match e f:
@@ -2726,6 +2727,18 @@ def xn0(a:XE,b:XE)->XE:
       i,k,g,U32.add(c,e),U32.add(d,f)},xar())
     case XE{1,_,_,_,_,+e,+f} XE{2,j,i,k,g,+c,+d}: Bool.pick(XE,U32.is_le(U32.add(c,e),65535),XE{2,j,
       i,k,g,U32.add(c,e),U32.add(d,f)},xar())
+    case XE{2,+j,+i,+k,+g,+c,_} XE{2,+p2,+h2,+s2,+r2,+e,_}:
+      +ok1=Bool.and(U32.is_zero(h2),Bool.and(U32.is_zero(s2),Bool.and(U32.is_zero(r2),U32.is_lt(p2,
+        256))))
+      +ok2=Bool.and(U32.is_zero(i),Bool.and(U32.is_zero(k),Bool.and(U32.is_zero(g),U32.is_lt(j,
+        256))))
+      +sum=U32.add(c,e)
+      Bool.pick(XE,Bool.and(ok1,U32.is_le(sum,65535)),XE{4,j,i,k,g,sum,p2},Bool.pick(XE,Bool.and(
+        ok2,U32.is_le(sum,65535)),XE{4,p2,h2,s2,r2,sum,j},xar()))
+    case XE{4,j,i,k,g,+c,p2} XE{1,_,_,_,_,+e,_}: Bool.pick(XE,U32.is_le(U32.add(c,e),65535),
+      XE{4,j,i,k,g,U32.add(c,e),p2},xar())
+    case XE{1,_,_,_,_,+e,_} XE{4,j,i,k,g,+c,p2}: Bool.pick(XE,U32.is_le(U32.add(c,e),65535),
+      XE{4,j,i,k,g,U32.add(c,e),p2},xar())
     case _ _: xar()
 def xn1(a:XE,b:XE)->XE:
   XE{+i,+k,+h,+l,+e,+f,+d}=a
@@ -2786,6 +2799,11 @@ def xlq(a:XE,b:XE)->XE:
       U32.is_eq(f,j)),XE{2,e,U32.max(h,m),f,U32.max(g,k),U32.max(c,d),0},xar())
     case XE{2,e,h,f,g,+c,_} XE{1,_,_,_,_,+d,_}: XE{2,e,h,f,g,U32.max(c,d),0}
     case XE{1,_,_,_,_,+d,_} XE{2,e,h,f,g,+c,_}: XE{2,e,h,f,g,U32.max(c,d),0}
+    case XE{4,+e,+h,+f,+g,+c,+p2} XE{4,i,+m,+j,+k,+d,q2}: Bool.pick(XE,Bool.and(U32.is_eq(e,i),
+      Bool.and(U32.is_eq(f,j),U32.is_eq(p2,q2))),XE{4,e,U32.max(h,m),f,U32.max(g,k),U32.max(c,d),
+      p2},xar())
+    case XE{4,e,h,f,g,+c,p2} XE{1,_,_,_,_,+d,_}: XE{4,e,h,f,g,U32.max(c,d),p2}
+    case XE{1,_,_,_,_,+d,_} XE{4,e,h,f,g,+c,p2}: XE{4,e,h,f,g,U32.max(c,d),p2}
     case _ _: xar()
 def xc4(+k:Nat,+f:RaVec<U32>,+o:RaVec<U32>,+c:RaVec<U32>,+g:RaVec<U32>,+p:U32,+h:U32,+q:U32,+j:Bool,
   +b:List<&2,IrBlock>,d:List<&2,IrBlock>,r:List<&2,IrOp>,+e:XE)->XE:
@@ -2801,6 +2819,9 @@ def xn3(+f:U32,c:XE)->XH:
     case XE{2,g,e,h,a,d,_}:
       +b=U32.or(g,U32.or(U32.shln(e,8n),U32.or(U32.shln(h,16n),U32.shln(a,24n))))
       XH{7,b,f,d}
+    case XE{4,g,e,h,a,d,p2}:
+      +b=U32.or(g,U32.or(U32.shln(e,8n),U32.or(U32.shln(h,16n),U32.shln(a,24n))))
+      XH{8,b,f,U32.or(p2,U32.shln(d,8n))}
     case _: XH{0,0,0,0}
 def xn4(+c:Nat,+b:RaVec<U32>,+d:U32,e:Maybe<&2,IrOp>)->Bool:
   match e:
@@ -2874,6 +2895,16 @@ def xeu(+c:XB,+h:U32,m:XH,+b:U32,d:List<&2,X64Inst>)->List<&2,X64Inst>:
             vh(U32.is_ge(U32.and(U32.shrn(f,8n),255),1),vh(U32.is_eq(U32.and(U32.shrn(f,8n),255),2),
             gp(c,0,U32.and(f,255),d),a=>em(XJcc{4,b},em(XTestRR{0,0},a))),a=>em(XAluRI{1,0,1},
             em(XAluRR{0,0,1},em(XJcc{4,b},em(XTestRR{1,1},gp(c,1,i,a))))))))))
+        case 8:
+          +l=U32.and(U32.shrn(f,16n),15)
+          +p2=U32.and(e,255)
+          +po=U32.shrn(e,8n)
+          xbn(h,b,False{},em(XAluRR{0,0,1},gp(c,1,p2,vx(U32.is_ne(po,0),XAluRI{0,0,po},
+            vx(U32.is_ne(l,0),XShift{8,0,l,False{}},vx(U32.is_ne(U32.and(U32.shrn(f,24n),15),0),
+            XAluRI{0,0,U32.and(U32.shrn(f,24n),15)},vh(U32.is_ge(U32.and(U32.shrn(f,8n),255),1),
+            vh(U32.is_eq(U32.and(U32.shrn(f,8n),255),2),gp(c,0,U32.and(f,255),d),a=>em(XJcc{4,b},
+            em(XTestRR{0,0},a))),a=>em(XAluRI{1,0,1},em(XAluRR{0,0,1},em(XJcc{4,b},em(XTestRR{1,1},
+            gp(c,1,i,a))))))))))))
         case 0: d
         case _: xbn(h,b,U32.is_eq(k,4),vx(U32.is_ne(e,0),XAluRI{0,0,e},em(XAluRR{0,0,1},gp(c,1,i,
           gp(c,0,f,d)))))
@@ -4324,9 +4355,10 @@ def xjp(e:RaVec<U32>,+f:U32,c:String,+k:U32,b:U32,g:Bool,i:Bool,d:Bool,h:Xq)->Ir
 def xoh(d:RaVec<U32>,+f:IrFn)->IrFn&Bool:
   match f:
     case IrFn{+e,+b,+j,+a,+g,+h,+c,i}: xjp(d,e,b,j,a,g,h,c,xkg(IrFn{e,b,j,a,g,h,c,i}))
-def x64_lower_one_o2(c:Bool,+b:RaVec<String>,+a:U32,+d:X64R2Scan,h:X64RotFn,e:List<&2,X64Fn>)->
+def x64_lower_one_o2(+c:Bool,+b:RaVec<String>,+a:U32,+d:X64R2Scan,h:X64RotFn,e:List<&2,X64Fn>)->
   List<&2,X64Fn>:
-  X64RotFn{+f,g}=h
+  X64RotFn{+f0,g}=h
+  +f=low_if(IrFn,c,_=>opt_sink_fn(f0),_=>f0)
   Con{x64_make_seg_wrapper(f),xjo(c,b,a,d,g,b5k_regalloc(f),f,e)}
 def xcf(+i:Bool,+d:Bool,+c:RaVec<U32>,+b:RaVec<String>,+a:U32,+e:X64R2Scan,j:List<&2,IrFn>,
   h:List<&2,X64Fn>)->List<&2,X64Fn>:

@@ -261,13 +261,15 @@ type RaParts is Data:
   RaParts{cross: List<&2,RaIv>,xmm_nc: List<&2,RaIv>,gpr_nc: List<&2,RaIv>}
 def ra8_k(+cd: Nat,+chk_rb: Bool,+is_f: Bool,+is_sc: Bool,+cb: RaVec<U32>,+rb: RaVec<U32>,
   +cr: List<&2,RaIv>,+xm: List<&2,RaIv>,+nc: List<&2,RaIv>,iv: RaIv) -> RaParts:
-  RaIv{v2,+s2,+e2,+u2,lu2,sn2} = iv
+  RaIv{+v2,+s2,+e2,+u2,+lu2,_} = iv
   +s1 = U32.add(s2,1)
-  +iv3: RaIv = RaIv{v2,s2,e2,u32_sel(is_sc,U32.max(U32.shrn(u2,1n),1),u2),lu2,sn2}
-  Bool.pick(RaParts,U32.is_gt(r6(cd,e2,cb),r6(cd,s1,cb)),RaParts{Con{iv3,cr},xm,nc},
+  +w2 = u32_sel(is_sc,U32.max(U32.shrn(u2,1n),1),u2)
+  Bool.pick(RaParts,U32.is_gt(r6(cd,e2,cb),r6(cd,s1,cb)),
+    RaParts{Con{RaIv{v2,s2,e2,w2,lu2,True{}},cr},xm,nc},
     Bool.pick(RaParts,Bool.and(is_f,Bool.or(Bool.not(chk_rb),
-    Bool.not(U32.is_gt(r6(cd,e2,rb),r6(cd,s1,rb))))),RaParts{cr,Con{iv3,xm},nc},
-    RaParts{cr,xm,Con{iv3,nc}}))
+    Bool.not(U32.is_gt(r6(cd,e2,rb),r6(cd,s1,rb))))),
+    RaParts{cr,Con{RaIv{v2,s2,e2,w2,lu2,False{}},xm},nc},
+    RaParts{cr,xm,Con{RaIv{v2,s2,e2,w2,lu2,False{}},nc}}))
 def ra8(+cd: Nat,+chk_rb: Bool,+arity: U32,iv: RaIv,+is_f: Bool,+cval: U32,+cb: RaVec<U32>,
   +rb: RaVec<U32>,+es: List<&2,RaEdge>,pts: RaParts) -> RaParts:
   match iv pts:
@@ -398,11 +400,6 @@ def rbl_k(+vd: Nat,+hints: RaVec<U32>,+v: U32,+s: U32,+e: U32,+w: U32,+rm: RaVec
   RaTry{ok,r,+ce2} = tr
   opt_if(RaAllocSt,ok,_=>RaAllocSt{raa(vd,v,r,rm),ce2,cr,lf,sp},_=>
     rbj(0,rbi(vd,rbg(ce2,RaMin{False{},0,0,0,0,0}),v,s,e,w,hints,rm,ce2,sp),Nil{},cr,lf))
-def rbl(+vd: Nat,+hints: RaVec<U32>,xs: List<&2,RaIv>,st: RaAllocSt) -> RaAllocSt:
-  match xs st:
-    case Nil{} _: st
-    case Con{RaIv{+v,+s,+e,+w,_,_},t} RaAllocSt{+rm,ce,+cr,+lf,+sp}:
-      rbl(vd,hints,t,rbl_k(vd,hints,v,s,e,w,rm,cr,lf,sp,rbf(vd,hints,rm,ce,False{},True{},v,s,e,w)))
 def rbm(pool: List<&2,RaSlot>) -> List<&2,U32>:
   match pool:
     case Nil{}: Nil{}
@@ -417,17 +414,24 @@ def rbp(step: Nat,is_lf: Bool,can_ce: Bool,+vd: Nat,+hints: RaVec<U32>,tr: RaTry
   +e: U32,+w: U32,+rm: RaVec<U32>,ce: List<&2,RaSlot>,+cr: List<&2,RaSlot>,+lf: List<&2,RaSlot>,
   +sp: RaSpills) -> RaAllocSt:
   match step is_lf tr:
+    case 5n True{} RaTry{True{},r,lf2}: RaAllocSt{raa(vd,v,r,rm),ce,cr,lf2,sp}
+    case 5n True{} RaTry{False{},_,lf2}: rbp(4n,True{},can_ce,vd,hints,
+      rbf(vd,hints,rm,cr,False{},False{},v,s,e,w),v,s,e,w,rm,ce,Nil{},lf2,sp)
+    case 4n True{} RaTry{True{},r,cr2}: RaAllocSt{raa(vd,v,r,rm),ce,cr2,lf,sp}
+    case 4n True{} RaTry{False{},_,cr2}: rbp(3n,True{},can_ce,vd,hints,
+      rbf(vd,hints,rm,ce,True{},False{},v,s,e,w),v,s,e,w,rm,Nil{},cr2,lf,sp)
+    case 3n True{} RaTry{True{},r,ce2}: RaAllocSt{raa(vd,v,r,rm),ce2,cr,lf,sp}
+    case 3n True{} RaTry{False{},_,ce2}:
+      rbp(2n,True{},can_ce,vd,hints,rbe(lf,v,s,e,w),v,s,e,w,rm,ce2,cr,Nil{},sp)
     case 2n True{} RaTry{True{},r,lf2}: RaAllocSt{raa(vd,v,r,rm),ce,cr,lf2,sp}
-    case 2n True{} RaTry{False{},_,lf2}: rbp(1n,True{},can_ce,vd,hints,
-      rbf(vd,hints,rm,cr,False{},True{},v,s,e,w),v,s,e,w,rm,ce,Nil{},lf2,sp)
+    case 2n True{} RaTry{False{},_,lf2}:
+      rbp(1n,True{},can_ce,vd,hints,rbe(cr,v,s,e,w),v,s,e,w,rm,ce,Nil{},lf2,sp)
     case 3n False{} RaTry{False{},_,cr2}: rbp(2n,False{},can_ce,vd,hints,
       rbf(vd,hints,rm,ce,True{},False{},v,s,e,w),v,s,e,w,rm,Nil{},cr2,lf,sp)
     case 2n False{} RaTry{False{},_,ce2}:
       rbp(1n,False{},can_ce,vd,hints,rbe(cr,v,s,e,w),v,s,e,w,rm,ce2,Nil{},lf,sp)
-    case 1n True{} RaTry{False{},_,cr2}: rbp(0n,True{},can_ce,vd,hints,
-      rbf(vd,hints,rm,ce,False{},True{},v,s,e,w),v,s,e,w,rm,Nil{},cr2,lf,sp)
-    case 1n False{} RaTry{False{},_,cr2}:
-      rbp(0n,False{},can_ce,vd,hints,rbe(ce,v,s,e,w),v,s,e,w,rm,Nil{},cr2,lf,sp)
+    case 1n _ RaTry{False{},_,cr2}:
+      rbp(0n,is_lf,can_ce,vd,hints,rbe(ce,v,s,e,w),v,s,e,w,rm,Nil{},cr2,lf,sp)
     case 0n _ RaTry{False{},_,+ce2}:
       +ml = opt_if(RaMin,is_lf,_=>rbg(lf,RaMin{False{},0,0,0,0,0}),_=>RaMin{False{},0,0,0,0,0})
       +mc = rbg(cr,RaMin{False{},0,0,0,0,0})
@@ -441,31 +445,34 @@ def rbp(step: Nat,is_lf: Bool,can_ce: Bool,+vd: Nat,+hints: RaVec<U32>,tr: RaTry
     case 1n _ RaTry{True{},r,cr2}: RaAllocSt{raa(vd,v,r,rm),ce,cr2,lf,sp}
     case _ _ RaTry{True{},r,ce2}: RaAllocSt{raa(vd,v,r,rm),ce2,cr,lf,sp}
     case _ _ _: RaAllocSt{rm,ce,cr,lf,sp}
-def rbq(+can_ce: Bool,+no_lf: Bool,+vd: Nat,+cd: Nat,+hints: RaVec<U32>,+cb: RaVec<U32>,xs: List<&2,
-  RaIv>,st: RaAllocSt) -> RaAllocSt:
+def rbq(+no_lf: Bool,+vd: Nat,+cd: Nat,+hints: RaVec<U32>,+cb: RaVec<U32>,xs: List<&2,RaIv>,
+  st: RaAllocSt) -> RaAllocSt:
   match xs st:
     case Nil{} _: st
-    case Con{RaIv{+v,+s,+e,+w,_,_},t} RaAllocSt{+rm,+ce,+cr,+lf,+sp}:
+    case Con{RaIv{+v,+s,+e,+w,_,True{}},t} RaAllocSt{+rm,ce,+cr,+lf,+sp}:
+      rbq(no_lf,vd,cd,hints,cb,t,rbl_k(vd,hints,v,s,e,w,rm,cr,lf,sp,
+        rbf(vd,hints,rm,ce,False{},True{},v,s,e,w)))
+    case Con{RaIv{+v,+s,+e,+w,_,False{}},t} RaAllocSt{+rm,+ce,+cr,+lf,+sp}:
       is_lf = opt_if(Bool,no_lf,_=>False{},_=>Bool.and(U32.is_gt(s,0),
         Bool.and(U32.is_lt(U32.add(e,1),65536),U32.is_eq(r6(cd,U32.add(e,1),cb),r6(cd,s,cb)))))
-      st1 = opt_if(RaAllocSt,is_lf,_=>rbp(2n,True{},can_ce,vd,hints,
-        rbf(vd,hints,rm,lf,False{},True{},v,s,e,w),v,s,e,w,rm,ce,cr,Nil{},sp),_=>
-        rbp(3n,False{},can_ce,vd,hints,rbf(vd,hints,rm,cr,False{},False{},v,s,e,w),v,s,e,w,rm,ce,
+      st1 = opt_if(RaAllocSt,is_lf,_=>rbp(5n,True{},True{},vd,hints,
+        rbf(vd,hints,rm,lf,False{},False{},v,s,e,w),v,s,e,w,rm,ce,cr,Nil{},sp),_=>
+        rbp(3n,False{},True{},vd,hints,rbf(vd,hints,rm,cr,False{},False{},v,s,e,w),v,s,e,w,rm,ce,
         Nil{},lf,sp))
-      rbq(can_ce,no_lf,vd,cd,hints,cb,t,st1)
+      rbq(no_lf,vd,cd,hints,cb,t,st1)
 type RaXmmSt is Data:
   RaXmmSt{rmap: RaVec<U32>,pool: List<&2,RaSlot>,over: List<&2,RaIv>}
 def rbr_e(+vd: Nat,+v: U32,+mr: U32,+mvid: U32,+ms: U32,+mle: U32,+mw: U32,rm: RaVec<U32>,
   ov: List<&2,RaIv>,tr: RaTry) -> RaXmmSt:
   RaTry{_,_,xp3} = tr
-  RaXmmSt{raa(vd,v,mr,raa(vd,mvid,0,rm)),xp3,Con{RaIv{mvid,ms,mle,mw,1,True{}},ov}}
+  RaXmmSt{raa(vd,v,mr,raa(vd,mvid,0,rm)),xp3,Con{RaIv{mvid,ms,mle,mw,1,False{}},ov}}
 def rbr_m(+vd: Nat,+v: U32,+s: U32,+e: U32,+w: U32,+rm: RaVec<U32>,+xp2: List<&2,RaSlot>,
   +ov: List<&2,RaIv>,mn: RaMin) -> RaXmmSt:
   RaMin{found,+mr,+mvid,ms,+mw,+mle} = mn
   do_ev = Bool.and(found,Bool.or(U32.is_gt(w,mw),Bool.and(U32.is_eq(w,mw),U32.is_gt(mle,e))))
   opt_if(RaXmmSt,do_ev,_=>rbr_e(vd,v,mr,mvid,ms,mle,mw,rm,ov,
     rbd(2,xp2,False{},0,mr,0,False{},v,s,e,w,Nil{})),_=>
-    RaXmmSt{rm,xp2,Con{RaIv{v,s,e,w,1,True{}},ov}})
+    RaXmmSt{rm,xp2,Con{RaIv{v,s,e,w,1,False{}},ov}})
 def rbr_k(+vd: Nat,+v: U32,+s: U32,+e: U32,+w: U32,+rm: RaVec<U32>,+ov: List<&2,RaIv>,
   tr: RaTry) -> RaXmmSt:
   RaTry{ok,r,+xp2} = tr
@@ -479,18 +486,18 @@ def rbr(+vd: Nat,+hints: RaVec<U32>,xs: List<&2,RaIv>,st: RaXmmSt) -> RaXmmSt:
 def ru_as(st: RaAllocSt,vd: Nat) -> RegAllocRes:
   RaAllocSt{rm,ce,_,_,RaSpills{sp,_,_}} = st
   RegAllocRes{rm,vd,rbm(ce),sp}
-def rbs(+vd: Nat,+cd: Nat,+hints: RaVec<U32>,no_calls: Bool,+res_h: Bool,+can_ce: Bool,+arity: U32,
+def rbs(+vd: Nat,+cd: Nat,+hints: RaVec<U32>,no_calls: Bool,+res_h: Bool,+arity: U32,
   +cb: RaVec<U32>,+rm0: RaVec<U32>,+cr: List<&2,RaIv>,+nc: List<&2,RaIv>) -> RegAllocRes:
   match no_calls:
     case True{}:
       st0: RaAllocSt = RaAllocSt{rm0,rbn([3,12,13,14,15]),
         b5k_list_app(RaSlot,rbn([8,9,10,11]),rbo(arity)),Nil{},RaSpills{0,RVEmpty{},RVEmpty{}}}
-      ru_as(rbq(True{},True{},vd,cd,hints,RVEmpty{},rbc(20n,nc),st0),vd)
+      ru_as(rbq(True{},vd,cd,hints,RVEmpty{},rbc(20n,nc),st0),vd)
     case False{}:
       cr0 = rbn(Bool.pick(List<&2,U32>,res_h,[8,9],[8,9,10,11]))
       st0: RaAllocSt = RaAllocSt{rm0,rbn([3,12,13,14,15]),cr0,rbo(arity),
         RaSpills{0,RVEmpty{},RVEmpty{}}}
-      ru_as(rbq(can_ce,False{},vd,cd,hints,cb,rbc(20n,nc),rbl(vd,hints,rbc(20n,cr),st0)),vd)
+      ru_as(rbq(False{},vd,cd,hints,cb,rbc(20n,b5k_list_app(RaIv,cr,nc)),st0),vd)
 def rbt(blks: List<&2,IrBlock>,ops: List<&2,IrOp>,+acc: U32) -> U32:
   match blks ops:
     case Nil{} Nil{}: acc
@@ -516,23 +523,23 @@ def rbw(xs: List<&2,RaIv>,p0: List<&2,RaIv>,p1: List<&2,RaIv>) -> List<&2,RaIv> 
     case Nil{}: (p0,p1)
     case Con{RaIv{v,0,e,u,lu,sn},t}: rbw(t,Con{RaIv{v,0,e,u,lu,sn},p0},p1)
     case Con{iv,t}: rbw(t,p0,Con{iv,p1})
-def ra_xm_go(is_v4: Bool,+vd: Nat,+cd: Nat,+hints: RaVec<U32>,no_rt: Bool,res_h: Bool,can_ce: Bool,
+def ra_xm_go(is_v4: Bool,+vd: Nat,+cd: Nat,+hints: RaVec<U32>,no_rt: Bool,res_h: Bool,
   arity: U32,rb1: RaVec<U32>,cr: List<&2,RaIv>,nc_l: List<&2,RaIv>,st: RaXmmSt) -> RegAllocRes:
   match is_v4 st:
     case False{} RaXmmSt{rm,_,ov}:
-      rbs(vd,cd,hints,no_rt,res_h,can_ce,arity,rb1,rm,cr,b5k_list_app(RaIv,nc_l,ov))
+      rbs(vd,cd,hints,no_rt,res_h,arity,rb1,rm,cr,b5k_list_app(RaIv,nc_l,ov))
     case True{} RaXmmSt{rm1,_,ov1}:
       rbv(vd,rbc(20n,ov1),RaEvictRes{rm1,Nil{},RaSpills{0,RVEmpty{},RVEmpty{}}})
 def ra_pt_go(is_v4: Bool,+vd: Nat,+cd: Nat,+hints: RaVec<U32>,+no_rt: Bool,+res_h: Bool,
-  +can_ce: Bool,+arity: U32,+rb1: RaVec<U32>,pts: RaParts) -> RegAllocRes:
+  +arity: U32,+rb1: RaVec<U32>,pts: RaParts) -> RegAllocRes:
   match is_v4 pts:
     case False{} RaParts{+cr,+xm,+nc_l}: opt_if(RegAllocRes,U32.is_ne(b5k_list_len(RaIv,xm),0),_=>
-      ra_xm_go(False{},vd,cd,hints,no_rt,res_h,can_ce,arity,rb1,cr,nc_l,
+      ra_xm_go(False{},vd,cd,hints,no_rt,res_h,arity,rb1,cr,nc_l,
       rbr(vd,hints,rbc(20n,xm),RaXmmSt{RVEmpty{},rbn([22,23,24,25,26,27,28,29,30,31,32,33,34,35]),
-      Nil{}})),_=>rbs(vd,cd,hints,no_rt,res_h,can_ce,arity,rb1,RVEmpty{},cr,nc_l))
+      Nil{}})),_=>rbs(vd,cd,hints,no_rt,res_h,arity,rb1,RVEmpty{},cr,nc_l))
     case True{} RaParts{_,xm,nc}:
       ra_un_pair(List<&2,RaIv>,List<&2,RaIv>,RegAllocRes,rbw(b5k_list_app(RaIv,xm,nc),Nil{},Nil{}),
-        p0=>p1=>ra_xm_go(True{},vd,cd,hints,False{},False{},False{},0,RVEmpty{},Nil{},Nil{},
+        p0=>p1=>ra_xm_go(True{},vd,cd,hints,False{},False{},0,RVEmpty{},Nil{},Nil{},
         rbr(vd,hints,rbc(20n,p1),rbr(vd,hints,rbc(20n,p0),
         RaXmmSt{RVEmpty{},rbn([22,23,24,25,26,27,28,29,30,31,32,33,34,35]),Nil{}}))))
 def ra_sc_go(is_v4: Bool,+vd: Nat,+cd: Nat,+info: U32,+hf: Bool,+arity: U32,+tot: U32,
@@ -540,15 +547,14 @@ def ra_sc_go(is_v4: Bool,+vd: Nat,+cd: Nat,+info: U32,+hf: Bool,+arity: U32,+tot
   match is_v4 sc:
     case False{} RaScan{ivs,_,cb,+nc,rb,+nr,es,f32s,nf32s,+hints,cvals,+idx}:
       +no_rt = U32.is_zero(nr)
-      +can_ce = U32.is_zero(nc)
       +rb1 = ra_vec_set_if(U32,cd,Bool.not(no_rt),idx,nr,rb)
-      +res_h = Bool.and(can_ce,U32.is_ne(U32.and(info,1),0))
-      ra_pt_go(False{},vd,cd,hints,no_rt,res_h,can_ce,arity,rb1,
+      +res_h = Bool.and(U32.is_zero(nc),U32.is_ne(U32.and(info,1),0))
+      ra_pt_go(False{},vd,cd,hints,no_rt,res_h,arity,rb1,
         ra9(vd,cd,U32.is_ne(U32.and(info,4),0),hf,arity,U32.to_nat(tot),0,ivs,cvals,
         ra_vec_set_if(U32,cd,U32.is_ne(nc,0),idx,nc,cb),rb1,es,f32s,nf32s,
         RaParts{Nil{},Nil{},Nil{}}))
     case True{} RaScan{ivs,_,cb,_,rb,_,es,f32s,nf32s,+hints,cvals,_}:
-      ra_pt_go(True{},vd,cd,hints,False{},False{},False{},arity,RVEmpty{},
+      ra_pt_go(True{},vd,cd,hints,False{},False{},arity,RVEmpty{},
         ra9(vd,cd,True{},True{},arity,U32.to_nat(tot),0,ivs,cvals,cb,rb,es,f32s,nf32s,
         RaParts{Nil{},Nil{},Nil{}}))
 def b5k_ra_run(+v4: Bool,fn: IrFn) -> RegAllocRes:
@@ -1239,6 +1245,70 @@ def rd7(xs: List<&2,X64Inst>,+acc: List<&2,X64Inst>) -> List<&2,X64Inst>:
     case Con{XJmp{+l1},Con{XLabel{+l2},t}}:
       rd7(t,Con{XLabel{l2},Bool.pick(List<&2,X64Inst>,U32.is_eq(l1,l2),acc,Con{XJmp{l1},acc})})
     case Con{h,t}: rd7(t,Con{h,acc})
+def rd_u4_ctrl(inst: X64Inst) -> Bool:
+  match inst:
+    case XLabel{_}: True{}
+    case XJmp{_}: True{}
+    case XJcc{_,_}: True{}
+    case XCallSym{_}: True{}
+    case XJmpSym{_}: True{}
+    case XCallReg{_}: True{}
+    case XRet{}: True{}
+    case XPush{_}: True{}
+    case XPop{_}: True{}
+    case XSubRsp{_}: True{}
+    case XAddRsp{_}: True{}
+    case XDiv{_,_}: True{}
+    case XExtReloc{_,_,_}: True{}
+    case _: False{}
+def rd_u4_ok(+rc: U32,inst: X64Inst) -> Bool:
+  match inst:
+    case XSetcc{_,d}: U32.is_ne(d,rc)
+    case h: U32.is_zero(rby(rc,h))
+def rd_u4_chk(+rc: U32,xs: List<&2,X64Inst>) -> Bool:
+  match xs:
+    case Nil{}: True{}
+    case Con{h,t}: Bool.and(rd_u4_ok(rc,h),rd_u4_chk(rc,t))
+type PeepU4 is Data:
+  PeepU4{ok: Bool,rc: U32,body: List<&2,X64Inst>,rest: List<&2,X64Inst>}
+def rd_u4_scan(+lid: U32,lim: Nat,+cnt: U32,xs: List<&2,X64Inst>,+rev: List<&2,X64Inst>) -> PeepU4:
+  match lim xs:
+    case 0n _: PeepU4{False{},0,Nil{},Nil{}}
+    case _ Nil{}: PeepU4{False{},0,Nil{},Nil{}}
+    case 1n+p Con{XAluRI{1,+rc,1},Con{XJcc{5,+tgt},+rest}}:
+      +hit = Bool.and(U32.is_eq(tgt,lid),Bool.and(U32.is_ge(cnt,2),
+        Bool.and(U32.is_ne(rc,4),Bool.and(U32.is_ne(rc,5),rd_u4_chk(rc,rev)))))
+      opt_if(PeepU4,hit,_=>PeepU4{True{},rc,rev,rest},_=>
+        rd_u4_scan(lid,p,U32.add(cnt,1),Con{XJcc{5,tgt},rest},Con{XAluRI{1,rc,1},rev}))
+    case 1n+p Con{+h,t}:
+      opt_if(PeepU4,rd_u4_ctrl(h),_=>PeepU4{False{},0,Nil{},Nil{}},_=>
+        rd_u4_scan(lid,p,U32.add(cnt,1),t,Con{h,rev}))
+def rd_u4_emit(+rc: U32,+lid: U32,+nl: U32,+rev: List<&2,X64Inst>,+acc: List<&2,
+  X64Inst>) -> List<&2,X64Inst>:
+  +lu = nl
+  +lt = U32.add(nl,1)
+  +ld = U32.add(nl,2)
+  a0: List<&2,X64Inst> = Con{XLabel{lu},Con{XJcc{2,lt},Con{XCmpRI{rc,4},Con{XLabel{lid},acc}}}}
+  a1 = b5k_list_app(X64Inst,rev,b5k_list_app(X64Inst,rev,
+    b5k_list_app(X64Inst,rev,b5k_list_app(X64Inst,rev,a0))))
+  a2: List<&2,X64Inst> = Con{XLabel{lt},Con{XJcc{4,ld},Con{XTestRR{rc,rc},Con{XJcc{3,lu},
+    Con{XCmpRI{rc,4},Con{XAluRI{1,rc,4},a1}}}}}}
+  Con{XLabel{ld},Con{XJcc{5,lt},Con{XAluRI{1,rc,1},b5k_list_app(X64Inst,rev,a2)}}}
+def rd_u4_un(-R: Type,r: PeepU4,k: Bool -> U32 -> List<&2,X64Inst> -> List<&2,X64Inst> -> R) -> R:
+  PeepU4{ok,rc,rev,rest} = r
+  k(ok,rc,rev,rest)
+def rd_u4(fuel: Nat,xs: List<&2,X64Inst>,+nl: U32,+acc: List<&2,X64Inst>) -> List<&2,X64Inst>:
+  match fuel xs:
+    case 0n rest: b5k_list_rev_go(X64Inst,acc,rest)
+    case _ Nil{}: b5k_list_rev(X64Inst,acc)
+    case 1n+p Con{XLabel{+lid},+t}:
+      +p1 = p
+      rd_u4_un(List<&2,X64Inst>,opt_if(PeepU4,U32.is_lt(nl,130000),
+        _=>rd_u4_scan(lid,24n,0,t,Nil{}),_=>PeepU4{False{},0,Nil{},Nil{}}),
+        ok=>rc=>rev=>rest=>opt_if(List<&2,X64Inst>,ok,
+        _=>rd_u4(p1,rest,U32.add(nl,3),rd_u4_emit(rc,lid,nl,rev,acc)),
+        _=>rd_u4(p1,t,nl,Con{XLabel{lid},acc})))
+    case 1n+p Con{h,t}: rd_u4(p,t,nl,Con{h,acc})
 def rd8(fast: Bool,f: X64Fn) -> X64Fn:
   match fast f:
     case True{} X64Fn{name,is_glob,insts}: X64Fn{name,is_glob,rd7(insts,Nil{})}
@@ -1250,5 +1320,6 @@ def rd8(fast: Bool,f: X64Fn) -> X64Fn:
         rd6(24n,True{},lcnt,t),_=>rd6(24n,True{},lcnt,rd6(24n,True{},lcnt,t)))
       +lc2 = rc9(p1,RVEmpty{})
       +xs = rd3(lc2,p1,Nil{})
-      X64Fn{name,is_glob,rd4(lc2,rc8(True{},xs,RVEmpty{}),U32.to_nat(b5k_list_len(X64Inst,xs)),
-        PeepSSt{xs,PeepCSt{RVEmpty{},4294967295,RVEmpty{},False{}},Nil{}})}
+      +xs2 = rd4(lc2,rc8(True{},xs,RVEmpty{}),U32.to_nat(b5k_list_len(X64Inst,xs)),
+        PeepSSt{xs,PeepCSt{RVEmpty{},4294967295,RVEmpty{},False{}},Nil{}})
+      X64Fn{name,is_glob,rd_u4(U32.to_nat(b5k_list_len(X64Inst,xs2)),xs2,100000,Nil{})}

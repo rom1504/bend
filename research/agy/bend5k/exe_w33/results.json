@@ -1,0 +1,62 @@
+{
+  "hygiene": {
+    "total_bytes": 1017804,
+    "cap": 1050000,
+    "delta_vs_p32": 28382,
+    "files": {
+      "elf.bend": {
+        "loc": 1622,
+        "bytes": 91898,
+        "long": 0,
+        "semi": 0,
+        "unsafe": 0
+      },
+      "main.bend": {
+        "loc": 663,
+        "bytes": 36488,
+        "long": 0,
+        "semi": 0,
+        "unsafe": 0
+      }
+    }
+  },
+  "selfhost": {
+    "s2_exe_sha256": "75d5f4b05b646807dbfd123dee4e7eadec1314a9d1f304616f866fc582157290",
+    "s3_exe_sha256": "75d5f4b05b646807dbfd123dee4e7eadec1314a9d1f304616f866fc582157290",
+    "exe_fixed_point": true,
+    "s2_exe_s": 18.8,
+    "s3_exe_s": 168.64,
+    "s2_exe_info": {
+      "mode": "0o755",
+      "size": 7899848,
+      "ldd": "not a dynamic executable"
+    },
+    "s3_exe_info": {
+      "mode": "0o755",
+      "size": 7899848,
+      "ldd": "not a dynamic executable"
+    },
+    "s2_o_sha256": "b97b3645417b9b901c359cde67a1d44de42a70854799a23d5fa934f98f9d7de5",
+    "s3_o_sha256": "b97b3645417b9b901c359cde67a1d44de42a70854799a23d5fa934f98f9d7de5",
+    "obj_fixed_point": true,
+    "link_matches_exe": true,
+    "hello_exe": {
+      "mode": "0o755",
+      "size": 281248,
+      "ldd": "not a dynamic executable"
+    },
+    "build_b5k_zeroc_stdout": "[zero-c]   /tmp/agy_w33_exe_verify/hello_build_zc (O2, static ELF 281248B, compile=2.69s link=0.00s, cache=hit, src=/tmp/agy_w33_exe_verify/hello.bend)\n[run]      rc=0 stdout='hello from bend5k --exe!' stderr=''"
+  },
+  "qual_O0_exe": {
+    "passed": 64,
+    "total": 64,
+    "seconds": 12.56,
+    "fails": []
+  },
+  "qual_O2_exe": {
+    "passed": 64,
+    "total": 64,
+    "seconds": 704.57,
+    "fails": []
+  }
+}

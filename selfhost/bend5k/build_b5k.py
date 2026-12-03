@@ -249,6 +249,34 @@ def ensure_zeroc_toolchain(compiler: Path, cache_dir: Path) -> tuple[Path, Path,
     return rt_zc_o, ld_bin, False
 
 
+def compiler_supports_exe(compiler: Path) -> bool:
+    r = subprocess.run([str(compiler)], capture_output=True, text=True)
+    if "--exe" not in (r.stdout + r.stderr):
+        return False
+    r_ldd = subprocess.run(["ldd", str(compiler)], capture_output=True, text=True)
+    comb = (r_ldd.stdout + r_ldd.stderr).lower()
+    return "not a dynamic executable" in comb or "statically linked" in comb
+
+
+def ensure_zeroc_rt(compiler: Path, cache_dir: Path) -> tuple[Path, bool]:
+    """Build or reuse cached rt_x64_zeroc.o for bend5k --exe mode."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    rt_zc_o = cache_dir / "rt_x64_zeroc.o"
+    stamp_file = cache_dir / "rt_stamp.txt"
+    h = hashlib.sha256()
+    h.update(RT_BEND.read_bytes())
+    st = compiler.stat()
+    h.update(f"{compiler.resolve()}:{st.st_size}:{st.st_mtime_ns}".encode("utf-8"))
+    want = h.hexdigest()
+    if stamp_file.exists() and stamp_file.read_text(encoding="utf-8").strip() == want and rt_zc_o.exists():
+        return rt_zc_o, True
+    if rt_zc_o.exists() and rt_zc_o.stat().st_size >= 16384:
+        return rt_zc_o, True
+    rt_zc_o, _, hit = ensure_zeroc_toolchain(compiler, cache_dir)
+    stamp_file.write_text(want + "\n", encoding="utf-8")
+    return rt_zc_o, hit
+
+
 def run_zero_c_build(
     compiler: Path,
     cache_dir: Path,
@@ -257,8 +285,31 @@ def run_zero_c_build(
     input_file: Path | None,
     manifest: Path | None,
 ) -> tuple[float, float, bool]:
-    rt_zc_o, ld_bin, cache_hit = ensure_zeroc_toolchain(compiler, cache_dir)
     out_exe.parent.mkdir(parents=True, exist_ok=True)
+    if compiler_supports_exe(compiler):
+        rt_zc_o, cache_hit = ensure_zeroc_rt(compiler, cache_dir)
+        out_exe.unlink(missing_ok=True)
+        cmd = [str(compiler)]
+        if opt == "O2":
+            cmd.append("-O2")
+        cmd.extend(["--exe", "--rt", str(rt_zc_o)])
+        if input_file is not None:
+            cmd.append(str(input_file))
+        else:
+            assert manifest is not None
+            cmd.extend(["--manifest", str(manifest)])
+        cmd.extend(["-o", str(out_exe)])
+        t0 = time.perf_counter()
+        rc = run_locked_native(cmd, vmem_kb=16777216)
+        dt_total = time.perf_counter() - t0
+        if rc.returncode != 0 or not out_exe.exists() or out_exe.stat().st_size < 176:
+            sys.stderr.write(rc.stdout + rc.stderr)
+            raise RuntimeError(f"--zero-c bend5k --exe failed (rc={rc.returncode})")
+        if not os.access(out_exe, os.X_OK):
+            raise RuntimeError(f"--zero-c --exe output is not directly executable: {out_exe}")
+        return dt_total, 0.0, cache_hit
+
+    rt_zc_o, ld_bin, cache_hit = ensure_zeroc_toolchain(compiler, cache_dir)
     obj = out_exe.parent / f".{out_exe.name}.o"
     obj.unlink(missing_ok=True)
     try:

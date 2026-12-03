@@ -642,7 +642,8 @@ type PChunk is Data:
 type ElfSec is Data:
   ElfSec{buf: ByteBuf,pad: U32}
 type ElfOut is Data:
-  ElfOut{ehdr: ByteBuf,text_chunks: List<&2,PChunk>,text_pad: U32,secs: List<&2,ElfSec>}
+  ElfOut{ehdr: ByteBuf,sz_text: U32,text_chunks: List<&2,PChunk>,text_pad: U32,
+    secs: List<&2,ElfSec>}
 def ebz(b0: U32,b1: U32,b2: U32,b3: U32) -> U32:
   U32.or(b0,U32.or(U32.shln(b1,8n),U32.or(U32.shln(b2,16n),U32.shln(b3,24n))))
 def eb0(xs: List<&2,U32>,acc: PBytes) -> PBytes:
@@ -1077,7 +1078,8 @@ def edc(+sz_text: U32,text_chunks: List<&2,PChunk>,+ro_buf: ByteBuf,+data_buf: B
   shdrs = edb(edb(edb(edb(edb(h4,26,1,3,off_dat,sz_dat,0,0,8,0),32,4,64,off_rdat,sz_rdat,6,4,8,24),
     43,2,0,off_sym,sz_sym,7,first_glob,8,24),51,3,0,off_str,sz_str,0,0,1,0),59,3,0,off_shst,sz_shst,
     0,0,1,0)
-  ElfOut{ehdr,text_chunks,eb7(U32.add(64,sz_text)),[ElfSec{rtxt_buf,eb7(U32.add(off_rtxt,sz_rtxt))},
+  ElfOut{ehdr,sz_text,text_chunks,eb7(U32.add(64,sz_text)),
+    [ElfSec{rtxt_buf,eb7(U32.add(off_rtxt,sz_rtxt))},
     ElfSec{ro_buf,eb7(U32.add(off_ro,sz_ro))},ElfSec{data_buf,eb7(U32.add(off_dat,sz_dat))},
     ElfSec{rdat_buf,eb7(U32.add(off_rdat,sz_rdat))},ElfSec{symtab_buf,0},ElfSec{strtab_buf,0},
     ElfSec{shstr_buf,eb7(U32.add(off_shst,sz_shst))},ElfSec{shdrs,0}]}
@@ -1229,3 +1231,392 @@ def b5k_emit_elf_stream(+is_o2: Bool,prog: IrProg) -> ElfOut:
   low_if(ElfOut,U32.is_gt(n_segs,384),_=>b5k_emit_big(is_o2,n_segs,ir_fns,ir_ctors,statics,main_fid,
     main_pure,effects,show_desc,show_names),_=>b5k_emit_small(is_o2,
     IrProg{ir_fns,ir_ctors,statics,main_fid,main_pure,effects,show_desc,show_names}))
+# --- Built-in Static ELF64 x86-64 ET_EXEC Linker (--exe / --link) ---
+type LdShdr is Data:
+  LdShdr{idx: U32,stype: U32,flags: U32,off: U32,sz: U32,lnk: U32,inf: U32,al: U32}
+type LdSym is Data:
+  LdSym{nm: String,bind: U32,shndx: U32,val: U32}
+type LdRela is Data:
+  LdRela{off: U32,rtype: U32,sidx: U32,alo: U32,ahi: U32}
+type LdObjSec is Data:
+  LdObjSec{shndx: U32,bkt: U32,sz: U32,al: U32,bs: List<&2,U32>,rs: List<&2,LdRela>}
+type LdObj is Data:
+  LdObj{syms: RaVec<LdSym>,nsyms: U32,secs: List<&2,LdObjSec>}
+type LdPlaced is Data:
+  LdPlaced{oidx: U32,pad: U32,va: U32,sz: U32,bs: List<&2,U32>,rs: List<&2,LdRela>}
+type LdPlaceSt is Data:
+  LdPlaceSt{cur: U32,vmap: RaVec<U32>,acc: List<&2,LdPlaced>}
+type LdLayout is Data:
+  LdLayout{seg0: List<&2,LdPlaced>,seg1: List<&2,LdPlaced>,s0_fsz: U32,s1_foff: U32,
+    s1_fsz: U32,s1_msz: U32,vmap: RaVec<U32>}
+type LdPatch is Data:
+  LdPatch{off: U32,w: U32,lo: U32,hi: U32}
+type LdR4 is Data:
+  LdR4{b0: List<&2,LdPatch>,b1: List<&2,LdPatch>,b2: List<&2,LdPatch>,b3: List<&2,LdPatch>}
+type LdChunk is Data:
+  LdChunk{ch: List<&2,U32>,rbs: List<&2,U32>,rps: List<&2,LdPatch>,noff: U32}
+type LdPlan is Data:
+  LdPlan{err: String,hdr: List<&2,U32>,seg0: List<&2,LdPlaced>,gap: U32,seg1: List<&2,LdPlaced>,
+    syms: RaVec<RaVec<LdSym>>,vmap: RaVec<U32>,gmap: RaVec<List<&2,StrEnt>>}
+def ld_if(-A: Type,c: Bool,t: U32 -> A,f: U32 -> A) -> A:
+  match c:
+    case True{}: t(0)
+    case False{}: f(0)
+def ld_align_up(+v: U32,+al: U32) -> U32:
+  +m = U32.sub(al,1)
+  u32_sel(U32.is_le(al,1),v,U32.and(U32.add(v,m),U32.xor(m,4294967295)))
+def ld_drop_go(xs: List<&2,U32>,+n: U32,z: Bool) -> List<&2,U32>:
+  match xs z:
+    case _ True{}: xs
+    case Nil{} False{}: Nil{}
+    case Con{_,t} False{}:
+      +n1 = U32.sub(n,1)
+      ld_drop_go(t,n1,U32.is_zero(n1))
+def ld_drop(xs: List<&2,U32>,+n: U32) -> List<&2,U32>: ld_drop_go(xs,n,U32.is_zero(n))
+def ld_take_go(xs: List<&2,U32>,+n: U32,z: Bool,acc: List<&2,U32>) ->
+  List<&2,U32> & List<&2,U32>:
+  match xs z:
+    case _ True{}: (b5k_list_rev(U32,acc),xs)
+    case Nil{} False{}: (b5k_list_rev(U32,acc),Nil{})
+    case Con{h,t} False{}:
+      +n1 = U32.sub(n,1)
+      ld_take_go(t,n1,U32.is_zero(n1),Con{h,acc})
+def ld_take(xs: List<&2,U32>,+n: U32) -> List<&2,U32> & List<&2,U32>:
+  ld_take_go(xs,n,U32.is_zero(n),Nil{})
+def ld_b2w_go(bs: List<&2,U32>,bi: U32,cur: U32,acc: List<&2,U32>) -> List<&2,U32>:
+  match bs bi:
+    case Nil{} 0: b5k_list_rev(U32,acc)
+    case Nil{} _: b5k_list_rev(U32,Con{cur,acc})
+    case Con{b,t} 0: ld_b2w_go(t,1,b,acc)
+    case Con{b,t} 1: ld_b2w_go(t,2,U32.or(cur,U32.shln(b,8n)),acc)
+    case Con{b,t} 2: ld_b2w_go(t,3,U32.or(cur,U32.shln(b,16n)),acc)
+    case Con{b,t} _: ld_b2w_go(t,0,0,Con{U32.or(cur,U32.shln(b,24n)),acc})
+def ld_b2w(bs: List<&2,U32>) -> List<&2,U32>: ld_b2w_go(bs,0,0,Nil{})
+def ld_stab_fill(ws: List<&2,U32>,+idx: U32,t: RaVec<U32>) -> RaVec<U32>:
+  match ws:
+    case Nil{}: t
+    case Con{w,r}: ld_stab_fill(r,U32.add(idx,1),ra_vec_set(U32,9n,idx,w,t))
+def ld_stab_build(bs: List<&2,U32>) -> RaVec<U32>: ld_stab_fill(ld_b2w(bs),0,RVEmpty{})
+def ld_stab_b(tab: RaVec<U32>,+off: U32) -> U32:
+  U32.and(U32.shrn(ra_vec_get(U32,9n,0,U32.shrn(off,2n),tab),
+    U32.to_nat(U32.shln(U32.and(off,3),3n))),255)
+def ld_stab_rd_go(fuel: Nat,+tab: RaVec<U32>,+off: U32,b: U32,acc: String) -> String:
+  match fuel b:
+    case _ 0: String.reverse(acc)
+    case 0n _: String.reverse(acc)
+    case 1n+p ch:
+      +no = U32.add(off,1)
+      ld_stab_rd_go(p,tab,no,ld_stab_b(tab,no),SCon{Char.from_u32(ch),acc})
+def ld_stab_rd(+tab: RaVec<U32>,+off: U32) -> String:
+  ld_stab_rd_go(1024n,tab,off,ld_stab_b(tab,off),"")
+def ld_parse_shdrs(ws: List<&2,U32>,+idx: U32,acc: List<&2,LdShdr>) -> List<&2,LdShdr>:
+  match ws:
+    case Con{_,Con{w1,Con{w2,Con{_,Con{_,Con{_,Con{w6,Con{_,
+      Con{w8,Con{_,Con{w10,Con{w11,Con{w12,Con{_,Con{_,Con{_,rest}}}}}}}}}}}}}}}}:
+      ld_parse_shdrs(rest,U32.add(idx,1),Con{LdShdr{idx,w1,w2,w6,w8,w10,w11,w12},acc})
+    case _: b5k_list_rev(LdShdr,acc)
+def ld_shdr_ins(+sh: LdShdr,xs: List<&2,LdShdr>) -> List<&2,LdShdr>:
+  LdShdr{_,_,_,+off,_,_,_,_} = sh
+  match xs:
+    case Nil{}: Con{sh,Nil{}}
+    case Con{+h,+t}:
+      LdShdr{_,_,_,hoff,_,_,_,_} = h
+      Bool.pick(List<&2,LdShdr>,U32.is_le(off,hoff),Con{sh,Con{h,t}},Con{h,ld_shdr_ins(sh,t)})
+def ld_shdr_sort(xs: List<&2,LdShdr>,+acc: List<&2,LdShdr>) -> List<&2,LdShdr>:
+  match xs:
+    case Nil{}: acc
+    case Con{+sh,t}:
+      LdShdr{_,+st,_,_,+sz,_,_,_} = sh
+      keep = Bool.and(U32.is_ne(st,0),Bool.and(U32.is_ne(st,8),U32.is_gt(sz,0)))
+      ld_shdr_sort(t,Bool.pick(List<&2,LdShdr>,keep,ld_shdr_ins(sh,acc),acc))
+def ld_slice_secs(shs: List<&2,LdShdr>,raw: List<&2,U32>,+pos: U32,
+  acc: RaVec<List<&2,U32>>) -> RaVec<List<&2,U32>>:
+  match shs:
+    case Nil{}: acc
+    case Con{LdShdr{idx,_,_,+off,+sz,_,_,_},t}:
+      raw1 = ld_drop(raw,u32_sel(U32.is_ge(off,pos),U32.sub(off,pos),0))
+      ra_un_pair(List<&2,U32>,List<&2,U32>,RaVec<List<&2,U32>>,ld_take(raw1,sz),bs=>raw2=>
+        ld_slice_secs(t,raw2,U32.add(off,sz),ra_vec_set(List<&2,U32>,8n,idx,bs,acc)))
+def ld_parse_syms(ws: List<&2,U32>,+idx: U32,+stab: RaVec<U32>,
+  acc: RaVec<LdSym>) -> U32 & RaVec<LdSym>:
+  match ws:
+    case Con{w0,Con{+w1,Con{w2,Con{_,Con{_,Con{_,rest}}}}}}:
+      ld_parse_syms(rest,U32.add(idx,1),stab,ra_vec_set(LdSym,8n,idx,
+        LdSym{ld_stab_rd(stab,w0),U32.shrn(U32.and(w1,255),4n),U32.shrn(w1,16n),w2},acc))
+    case _: (idx,acc)
+def ld_parse_relas(ws: List<&2,U32>,acc: List<&2,LdRela>) -> List<&2,LdRela>:
+  match ws:
+    case Con{w0,Con{_,Con{w2,Con{w3,Con{w4,Con{w5,rest}}}}}}:
+      ld_parse_relas(rest,Con{LdRela{w0,w2,w3,w4,w5},acc})
+    case _: b5k_list_rev(LdRela,acc)
+def ld_collect_relas(shs: List<&2,LdShdr>,+sec_bs: RaVec<List<&2,U32>>,
+  +acc: RaVec<List<&2,LdRela>>) -> RaVec<List<&2,LdRela>>:
+  match shs:
+    case Nil{}: acc
+    case Con{LdShdr{idx,4,_,_,_,_,+inf,_},t}:
+      rs = ld_parse_relas(ld_b2w(ra_vec_get(List<&2,U32>,8n,Nil{},idx,sec_bs)),Nil{})
+      prev = ra_vec_get(List<&2,LdRela>,8n,Nil{},inf,acc)
+      ld_collect_relas(t,sec_bs,ra_vec_set(List<&2,LdRela>,8n,inf,
+        b5k_list_app(LdRela,prev,rs),acc))
+    case Con{_,t}: ld_collect_relas(t,sec_bs,acc)
+def ld_find_symtab(shs: List<&2,LdShdr>) -> U32 & U32:
+  match shs:
+    case Nil{}: (0,0)
+    case Con{LdShdr{idx,2,_,_,_,lnk,_,_},_}: (idx,lnk)
+    case Con{_,t}: ld_find_symtab(t)
+def ld_sec_bkt(+st: U32,+fl: U32) -> U32:
+  u32_sel(U32.is_zero(U32.and(fl,2)),99,u32_sel(U32.is_eq(st,8),3,
+    u32_sel(U32.is_ne(st,1),99,u32_sel(U32.is_ne(U32.and(fl,4),0),0,
+    u32_sel(U32.is_ne(U32.and(fl,1),0),2,1)))))
+def ld_collect_secs(shs: List<&2,LdShdr>,+sec_bs: RaVec<List<&2,U32>>,
+  +rmap: RaVec<List<&2,LdRela>>,+acc: List<&2,LdObjSec>) -> List<&2,LdObjSec>:
+  match shs:
+    case Nil{}: b5k_list_rev(LdObjSec,acc)
+    case Con{LdShdr{+idx,st,fl,_,sz,_,_,al},t}:
+      +bkt = ld_sec_bkt(st,fl)
+      bs = ra_vec_get(List<&2,U32>,8n,Nil{},idx,sec_bs)
+      rs = ra_vec_get(List<&2,LdRela>,8n,Nil{},idx,rmap)
+      ld_collect_secs(t,sec_bs,rmap,Bool.pick(List<&2,LdObjSec>,U32.is_lt(bkt,4),
+        Con{LdObjSec{idx,bkt,sz,al,bs,rs},acc},acc))
+def ld_fin_obj(sp: U32 & U32,+sec_bs: RaVec<List<&2,U32>>,+secs: List<&2,LdObjSec>) ->
+  String & LdObj:
+  (+si,sti) = sp
+  ld_if(String & LdObj,U32.is_zero(si),_=>("",LdObj{RVEmpty{},0,secs}),_=>
+    ra_un_pair(U32,RaVec<LdSym>,String & LdObj,
+      ld_parse_syms(ld_b2w(ra_vec_get(List<&2,U32>,8n,Nil{},si,sec_bs)),0,
+      ld_stab_build(ra_vec_get(List<&2,U32>,8n,Nil{},sti,sec_bs)),RVEmpty{}),
+      ns=>syms=>("",LdObj{syms,ns,secs})))
+def ld_parse_sh(sh_bs: List<&2,U32>,+raw: List<&2,U32>) -> String & LdObj:
+  +shs = ld_parse_shdrs(ld_b2w(sh_bs),0,Nil{})
+  +sec_bs = ld_slice_secs(ld_shdr_sort(shs,Nil{}),raw,0,RVEmpty{})
+  ld_fin_obj(ld_find_symtab(shs),sec_bs,ld_collect_secs(shs,sec_bs,
+    ld_collect_relas(shs,sec_bs,RVEmpty{}),Nil{}))
+def ld_parse_ehdr(ws: List<&2,U32>,+path: String,+raw: List<&2,U32>) -> String & LdObj:
+  match ws:
+    case Con{w0,Con{w1,Con{_,Con{_,Con{w4,Con{_,Con{_,Con{_,
+      Con{_,Con{_,Con{w10,Con{_,Con{_,Con{_,Con{_,Con{w15,_}}}}}}}}}}}}}}}}:
+      ok = Bool.and(U32.is_eq(w0,1179403647),
+        Bool.and(U32.is_eq(U32.and(w1,65535),258),U32.is_eq(w4,4063233)))
+      ld_if(String & LdObj,ok,_=>ra_un_pair(List<&2,U32>,List<&2,U32>,String & LdObj,
+        ld_take(ld_drop(raw,w10),U32.mul(U32.and(w15,65535),64)),sh_bs=>_=>ld_parse_sh(sh_bs,raw)),
+        _=>("bend5k: not ELF64 x86-64 ET_REL: " ++ path,LdObj{RVEmpty{},0,Nil{}}))
+    case _: ("bend5k: truncated ELF header: " ++ path,LdObj{RVEmpty{},0,Nil{}})
+def ld_parse_obj(+path: String,+raw: List<&2,U32>) -> String & LdObj:
+  ra_un_pair(List<&2,U32>,List<&2,U32>,String & LdObj,ld_take(raw,64),
+    hdr_bs=>_=>ld_parse_ehdr(ld_b2w(hdr_bs),path,raw))
+def elf_prepend_chunk(c: PChunk,tail: List<&2,U32>) -> List<&2,U32>:
+  PChunk{pad,blks,ctail} = c
+  elf_prepend_zeros(U32.to_nat(pad),eb5(eb3(blks,PBNil{}),b5k_list_app(U32,ctail,tail)))
+def elf_unpack_chunks_go(cs: List<&2,PChunk>,acc: List<&2,U32>) -> List<&2,U32>:
+  match cs:
+    case Nil{}: acc
+    case Con{c,t}: elf_unpack_chunks_go(t,elf_prepend_chunk(c,acc))
+def elf_sec_buf(s: ElfSec) -> ByteBuf:
+  ElfSec{b,_} = s
+  b
+def elf_sec_nth(n: Nat,xs: List<&2,ElfSec>) -> ByteBuf:
+  match n xs:
+    case 0n Con{s,_}: elf_sec_buf(s)
+    case 1n+p Con{_,t}: elf_sec_nth(p,t)
+    case _ _: bb_new()
+def elf_out_to_obj(out: ElfOut) -> LdObj:
+  ElfOut{_,sz_text,tchunks,_,+secs} = out
+  rtxt = ld_parse_relas(ld_b2w(bb_to_bytes(elf_sec_nth(0n,secs))),Nil{})
+  +ro_b = elf_sec_nth(1n,secs)
+  +dat_b = elf_sec_nth(2n,secs)
+  rdat = ld_parse_relas(ld_b2w(bb_to_bytes(elf_sec_nth(3n,secs))),Nil{})
+  stab = ld_stab_build(bb_to_bytes(elf_sec_nth(5n,secs)))
+  +ro_sz = bb_len(ro_b)
+  +dat_sz = bb_len(dat_b)
+  ra_un_pair(U32,RaVec<LdSym>,LdObj,
+    ld_parse_syms(ld_b2w(bb_to_bytes(elf_sec_nth(4n,secs))),0,stab,RVEmpty{}),ns=>syms=>
+    LdObj{syms,ns,[LdObjSec{1,0,sz_text,16,
+      elf_unpack_chunks_go(b5k_list_rev(PChunk,tchunks),Nil{}),rtxt},
+      LdObjSec{3,1,ro_sz,8,bb_to_bytes(ro_b),Nil{}},
+      LdObjSec{4,2,dat_sz,8,bb_to_bytes(dat_b),rdat}]})
+def ld_vkey(oidx: U32,shndx: U32) -> U32: U32.or(U32.shln(oidx,8n),U32.and(shndx,255))
+def ld_place_one(eq: Bool,+oidx: U32,+shndx: U32,+min_al: U32,+bva: U32,+cur: U32,+sz: U32,
+  al: U32,bs: List<&2,U32>,rs: List<&2,LdRela>,vmap: RaVec<U32>,
+  acc: List<&2,LdPlaced>) -> LdPlaceSt:
+  match eq:
+    case False{}: LdPlaceSt{cur,vmap,acc}
+    case True{}:
+      +aln = ld_align_up(cur,U32.max(min_al,al))
+      +va = U32.add(bva,aln)
+      LdPlaceSt{U32.add(aln,sz),ra_vec_set(U32,8n,ld_vkey(oidx,shndx),va,vmap),
+        Con{LdPlaced{oidx,U32.sub(aln,cur),va,sz,bs,rs},acc}}
+def ld_place_secs(secs: List<&2,LdObjSec>,+oidx: U32,+bkt: U32,+min_al: U32,+bva: U32,
+  st: LdPlaceSt) -> LdPlaceSt:
+  match secs:
+    case Nil{}: st
+    case Con{LdObjSec{shndx,sbkt,sz,al,bs,rs},t}:
+      LdPlaceSt{cur,vmap,acc} = st
+      ld_place_secs(t,oidx,bkt,min_al,bva,ld_place_one(U32.is_eq(sbkt,bkt),oidx,shndx,min_al,
+        bva,cur,sz,al,bs,rs,vmap,acc))
+def ld_place_objs(objs: List<&2,LdObj>,+oidx: U32,+bkt: U32,+min_al: U32,+bva: U32,
+  st: LdPlaceSt) -> LdPlaceSt:
+  match objs:
+    case Nil{}: st
+    case Con{LdObj{_,_,secs},t}:
+      ld_place_objs(t,U32.add(oidx,1),bkt,min_al,bva,ld_place_secs(secs,oidx,bkt,min_al,bva,st))
+def ld_un_pst(-R: Type,st: LdPlaceSt,
+  f: U32 -> RaVec<U32> -> List<&2,LdPlaced> -> R) -> R:
+  LdPlaceSt{c,vm,a} = st
+  f(c,vm,a)
+def ld_layout_s1(+objs: List<&2,LdObj>,+vbase: U32,+s0_fsz: U32,vm2: RaVec<U32>,
+  a_s0: List<&2,LdPlaced>) -> LdLayout:
+  +s1_foff = ld_align_up(s0_fsz,4096)
+  +s1_va = U32.add(vbase,s1_foff)
+  ld_un_pst(LdLayout,ld_place_objs(objs,0,2,8,s1_va,LdPlaceSt{0,vm2,Nil{}}),
+    +s1_fsz=>vm3=>a_dat=>ld_un_pst(LdLayout,
+    ld_place_objs(objs,0,3,16,s1_va,LdPlaceSt{s1_fsz,vm3,Nil{}}),c_bss=>vm4=>_=>
+    LdLayout{b5k_list_rev(LdPlaced,a_s0),b5k_list_rev(LdPlaced,a_dat),
+    s0_fsz,s1_foff,s1_fsz,c_bss,vm4}))
+def ld_layout_objs(+objs: List<&2,LdObj>) -> LdLayout:
+  +vbase: U32 = 4194304
+  st_s0 = ld_place_objs(objs,0,1,16,vbase,
+    ld_place_objs(objs,0,0,16,vbase,LdPlaceSt{176,RVEmpty{},Nil{}}))
+  ld_un_pst(LdLayout,st_s0,s0_fsz=>vm2=>a_s0=>ld_layout_s1(objs,vbase,s0_fsz,vm2,a_s0))
+def ld_sym_va(+oidx: U32,+shndx: U32,+val: U32,vmap: RaVec<U32>) -> U32:
+  u32_sel(U32.is_eq(shndx,65521),val,
+    U32.add(ra_vec_get(U32,8n,0,ld_vkey(oidx,shndx),vmap),val))
+def ld_reg_sym(sym: LdSym,oidx: U32,vmap: RaVec<U32>,
+  +gmap: RaVec<List<&2,StrEnt>>) -> RaVec<List<&2,StrEnt>>:
+  LdSym{+nm,+bind,+shndx,val} = sym
+  is_def = Bool.and(U32.is_ne(shndx,0),Bool.or(U32.is_eq(bind,1),U32.is_eq(bind,2)))
+  is_wk = U32.is_eq(bind,2)
+  opt_if(RaVec<List<&2,StrEnt>>,is_def,_=>
+    opt_if(RaVec<List<&2,StrEnt>>,Bool.and(is_wk,U32.is_ne(strmap_get(gmap,nm),0)),_=>gmap,
+      _=>strmap_set(gmap,nm,U32.add(ld_sym_va(oidx,shndx,val,vmap),1))),_=>gmap)
+def ld_reg_obj_syms(fuel: Nat,+oidx: U32,+idx: U32,+syms: RaVec<LdSym>,+vmap: RaVec<U32>,
+  gmap: RaVec<List<&2,StrEnt>>) -> RaVec<List<&2,StrEnt>>:
+  match fuel:
+    case 0n: gmap
+    case 1n+p:
+      ld_reg_obj_syms(p,oidx,U32.add(idx,1),syms,vmap,
+        ld_reg_sym(ra_vec_get(LdSym,8n,LdSym{"",0,0,0},idx,syms),oidx,vmap,gmap))
+def ld_build_globals(objs: List<&2,LdObj>,+oidx: U32,+vmap: RaVec<U32>,
+  gmap: RaVec<List<&2,StrEnt>>) -> RaVec<List<&2,StrEnt>>:
+  match objs:
+    case Nil{}: gmap
+    case Con{LdObj{syms,nsyms,_},t}:
+      ld_build_globals(t,U32.add(oidx,1),vmap,
+        ld_reg_obj_syms(U32.to_nat(nsyms),oidx,0,syms,vmap,gmap))
+def ld_build_symtabs(objs: List<&2,LdObj>,+oidx: U32,
+  acc: RaVec<RaVec<LdSym>>) -> RaVec<RaVec<LdSym>>:
+  match objs:
+    case Nil{}: acc
+    case Con{LdObj{syms,_,_},t}:
+      ld_build_symtabs(t,U32.add(oidx,1),ra_vec_set(RaVec<LdSym>,8n,oidx,syms,acc))
+def ld_make_patch_k(off: U32,+rtype: U32,salo: U32,sahi: U32,p: U32) -> String & LdPatch:
+  match rtype:
+    case 1: ("",LdPatch{off,8,salo,sahi})
+    case 2: ("",LdPatch{off,4,U32.sub(salo,p),0})
+    case 4: ("",LdPatch{off,4,U32.sub(salo,p),0})
+    case 10: ("",LdPatch{off,4,salo,0})
+    case 11: ("",LdPatch{off,4,salo,0})
+    case _: ("bend5k: unsupported reloc " ++ b5k_u32_to_str(rtype),LdPatch{0,0,0,0})
+def ld_make_patch(off: U32,rtype: U32,+s: U32,alo: U32,ahi: U32,p: U32) -> String & LdPatch:
+  +salo = U32.add(s,alo)
+  ld_make_patch_k(off,rtype,salo,U32.add(ahi,Bool.to_u32(U32.is_lt(salo,s))),p)
+def ld_res_rela_sym(+off: U32,+rtype: U32,+alo: U32,+ahi: U32,+p: U32,+oidx: U32,
+  +vmap: RaVec<U32>,+gmap: RaVec<List<&2,StrEnt>>,sym: LdSym) -> String & LdPatch:
+  LdSym{+nm,bind,shndx,val} = sym
+  ld_if(String & LdPatch,U32.is_zero(bind),_=>
+    ld_make_patch(off,rtype,ld_sym_va(oidx,shndx,val,vmap),alo,ahi,p),_=>
+    ld_if(String & LdPatch,U32.is_zero(strmap_get(gmap,nm)),_=>
+      ("bend5k: undefined symbol: " ++ nm,LdPatch{0,0,0,0}),_=>
+      ld_make_patch(off,rtype,U32.sub(strmap_get(gmap,nm),1),alo,ahi,p)))
+def ld_res_rela(r: LdRela,oidx: U32,sec_va: U32,syms: RaVec<LdSym>,vmap: RaVec<U32>,
+  gmap: RaVec<List<&2,StrEnt>>) -> String & LdPatch:
+  LdRela{+off,rtype,sidx,alo,ahi} = r
+  ld_res_rela_sym(off,rtype,alo,ahi,U32.add(sec_va,off),oidx,vmap,gmap,
+    ra_vec_get(LdSym,8n,LdSym{"",0,0,0},sidx,syms))
+type LdPRes is Data:
+  LdPErr{msg: String}
+  LdPOk{ps: List<&2,LdPatch>}
+def ld_cons_p(r: String & LdPatch,ps: List<&2,LdPatch>) -> LdPRes:
+  (+err,pt) = r
+  opt_if(LdPRes,String.is_empty(err),_=>LdPOk{Con{pt,ps}},_=>LdPErr{err})
+def ld_resolve_relas_go(rs: List<&2,LdRela>,+oidx: U32,+sec_va: U32,+syms: RaVec<LdSym>,
+  +vmap: RaVec<U32>,+gmap: RaVec<List<&2,StrEnt>>,acc: LdPRes) -> LdPRes:
+  match rs acc:
+    case _ LdPErr{msg}: LdPErr{msg}
+    case Nil{} LdPOk{ps}: LdPOk{ps}
+    case Con{r,t} LdPOk{ps}:
+      ld_resolve_relas_go(t,oidx,sec_va,syms,vmap,gmap,
+        ld_cons_p(ld_res_rela(r,oidx,sec_va,syms,vmap,gmap),ps))
+def ld_un_pres(r: LdPRes) -> String & List<&2,LdPatch>:
+  match r:
+    case LdPErr{msg}: (msg,Nil{})
+    case LdPOk{ps}: ("",ps)
+def ld_resolve_relas(rs: List<&2,LdRela>,oidx: U32,sec_va: U32,syms: RaVec<LdSym>,
+  vmap: RaVec<U32>,gmap: RaVec<List<&2,StrEnt>>,acc: List<&2,LdPatch>) ->
+  String & List<&2,LdPatch>:
+  ld_un_pres(ld_resolve_relas_go(rs,oidx,sec_va,syms,vmap,gmap,LdPOk{acc}))
+def ld_r4_add(q: U32,pt: LdPatch,b: LdR4) -> LdR4:
+  match q b:
+    case 0 LdR4{b0,b1,b2,b3}: LdR4{Con{pt,b0},b1,b2,b3}
+    case 1 LdR4{b0,b1,b2,b3}: LdR4{b0,Con{pt,b1},b2,b3}
+    case 2 LdR4{b0,b1,b2,b3}: LdR4{b0,b1,Con{pt,b2},b3}
+    case _ LdR4{b0,b1,b2,b3}: LdR4{b0,b1,b2,Con{pt,b3}}
+def ld_rsort_part(xs: List<&2,LdPatch>,+sh: Nat,b: LdR4) -> List<&2,LdPatch>:
+  match xs:
+    case Nil{}:
+      LdR4{b0,b1,b2,b3} = b
+      b5k_list_rev_go(LdPatch,b0,b5k_list_rev_go(LdPatch,b1,
+        b5k_list_rev_go(LdPatch,b2,b5k_list_rev_go(LdPatch,b3,Nil{}))))
+    case Con{+pt,t}:
+      LdPatch{off,_,_,_} = pt
+      ld_rsort_part(t,sh,ld_r4_add(U32.and(U32.shrn(off,sh),3),pt,b))
+def ld_rsort_go(fuel: Nat,+sh: Nat,xs: List<&2,LdPatch>) -> List<&2,LdPatch>:
+  match fuel:
+    case 0n: xs
+    case 1n+p: ld_rsort_go(p,Succ{Succ{sh}},ld_rsort_part(xs,sh,LdR4{Nil{},Nil{},Nil{},Nil{}}))
+def ld_rsort_patches(xs: List<&2,LdPatch>) -> List<&2,LdPatch>: ld_rsort_go(16n,0n,xs)
+def ld_emit_phdr(b: ByteBuf,flags: U32,+off: U32,+va: U32,fsz: U32,msz: U32) -> ByteBuf:
+  b1 = bb_emit_u64(bb_emit_u64(bb_emit_u32(bb_emit_u32(b,1),flags),off,0),va,0)
+  bb_emit_u64(bb_emit_u64(bb_emit_u64(bb_emit_u64(b1,va,0),fsz,0),msz,0),4096,0)
+def ld_build_exec_hdr(entry: U32,+s0_fsz: U32,+s1_foff: U32,s1_fsz: U32,
+  s1_msz: U32) -> List<&2,U32>:
+  b1 = bb_emit_u64(bb_emit_u32(bb_emit_u32(bb_new(),1179403647),65794),0,0)
+  b2 = bb_emit_u64(bb_emit_u32(bb_emit_u16(bb_emit_u16(b1,2),62),1),entry,0)
+  b3 = bb_emit_u16(bb_emit_u32(bb_emit_u64(bb_emit_u64(b2,64,0),0,0),0),64)
+  b4 = bb_emit_u16(bb_emit_u16(bb_emit_u16(bb_emit_u16(bb_emit_u16(b3,56),2),0),0),0)
+  b5 = ld_emit_phdr(b4,5,0,4194304,s0_fsz,s0_fsz)
+  bb_to_bytes(ld_emit_phdr(b5,6,s1_foff,U32.add(4194304,s1_foff),s1_fsz,s1_msz))
+def ld_head_poff(ps: List<&2,LdPatch>) -> U32:
+  match ps:
+    case Nil{}: 4294967295
+    case Con{LdPatch{poff,_,_,_},_}: poff
+def ld_next_st(+nc: U32,lim: U32,+sk: U32,ps: List<&2,LdPatch>) -> U32:
+  u32_sel(U32.is_gt(sk,0),U32.add(sk,2),u32_sel(U32.is_ge(nc,lim),2,
+    u32_sel(U32.is_eq(nc,ld_head_poff(ps)),1,0)))
+def ld_take_chunk(bs: List<&2,U32>,st: U32,ps: List<&2,LdPatch>,+cur: U32,+lim: U32,
+  acc: List<&2,U32>) -> LdChunk:
+  match bs st ps:
+    case _ 2 _: LdChunk{b5k_list_rev(U32,acc),bs,ps,cur}
+    case Nil{} _ _: LdChunk{b5k_list_rev(U32,acc),Nil{},ps,cur}
+    case Con{_,bt} 1 Con{LdPatch{_,8,plo,phi},+pt}:
+      +nc = U32.add(cur,1)
+      ld_take_chunk(bt,ld_next_st(nc,lim,7,pt),pt,nc,lim,ebe(ebe(acc,plo),phi))
+    case Con{_,bt} 1 Con{LdPatch{_,_,plo,_},+pt}:
+      +nc = U32.add(cur,1)
+      ld_take_chunk(bt,ld_next_st(nc,lim,3,pt),pt,nc,lim,ebe(acc,plo))
+    case Con{b,bt} 0 +ps2:
+      +nc = U32.add(cur,1)
+      ld_take_chunk(bt,ld_next_st(nc,lim,0,ps2),ps2,nc,lim,Con{b,acc})
+    case Con{_,bt} s +ps2:
+      +nc = U32.add(cur,1)
+      ld_take_chunk(bt,ld_next_st(nc,lim,U32.sub(s,3),ps2),ps2,nc,lim,acc)
+def ld_make_plan_k(+objs: List<&2,LdObj>,lay: LdLayout) -> LdPlan:
+  LdLayout{seg0,seg1,+s0_fsz,+s1_foff,s1_fsz,s1_msz,+vmap} = lay
+  +gmap = ld_build_globals(objs,0,vmap,RVEmpty{})
+  syms = ld_build_symtabs(objs,0,RVEmpty{})
+  +ent = strmap_get(gmap,"_start")
+  opt_if(LdPlan,U32.is_zero(ent),_=>
+    LdPlan{"bend5k: undefined entry symbol _start",Nil{},Nil{},0,Nil{},RVEmpty{},RVEmpty{},
+      RVEmpty{}},_=>
+    LdPlan{"",ld_build_exec_hdr(U32.sub(ent,1),s0_fsz,s1_foff,s1_fsz,s1_msz),seg0,
+      U32.sub(s1_foff,s0_fsz),seg1,syms,vmap,gmap})
+def ld_make_plan(+objs: List<&2,LdObj>) -> LdPlan: ld_make_plan_k(objs,ld_layout_objs(objs))

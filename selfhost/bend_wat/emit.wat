@@ -32,6 +32,10 @@
   (global $em_cur_arity  (mut i32) (i32.const 0))
   (global $em_is_self_tco (mut i32) (i32.const 0))
   (global $em_loop_depth (mut i32) (i32.const 0))
+  (global $em_is_arena_rst (mut i32) (i32.const 0))
+  (global $em_tco_ub_p   (mut i32) (i32.const -1))
+  (global $em_tco_ub_k   (mut i32) (i32.const 0))
+  (global $em_tco_ub_base (mut i32) (i32.const 0))
 
   ;; Static strings for Wasm binary headers (0x0000F800..0x0000F9FF, safe above check.wat 0xF400)
   (data (i32.const 0x0000F800) "\00asm\01\00\00\00") ;; 8 B magic+version
@@ -982,6 +986,39 @@
             (call $out_u8 (i32.const 0x0b))
             (global.set $em_loop_depth (i32.sub (global.get $em_loop_depth) (i32.const 1)))
             (return)))
+        ;; At -O2, fast-path power-of-2 rem_u (e.g. idx % arr.len where len is 256/512!)
+        ;; Preserves trap-on-zero: if (rhs != 0 && (rhs & (rhs - 1)) == 0) (lhs & (rhs - 1)) else (lhs % rhs)
+        (if (i32.and (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (i32.and (i32.eq (local.get $a) (i32.const 4))
+                       (i32.le_u (i32.add (global.get $em_nest) (i32.const 2)) (i32.const 11))))
+          (then
+            (local.set $tmp (i32.add (global.get $em_tmp_base) (global.get $em_nest)))
+            (call $em_expr (local.get $b))
+            (call $em_local_set (local.get $tmp))
+            (global.set $em_nest (i32.add (global.get $em_nest) (i32.const 1)))
+            (call $em_expr (local.get $c))
+            (call $em_local_set (i32.add (local.get $tmp) (i32.const 1)))
+            (global.set $em_nest (i32.sub (global.get $em_nest) (i32.const 1)))
+            ;; cond: (rhs != 0) & ((rhs & (rhs - 1)) == 0)
+            (call $em_local_get (i32.add (local.get $tmp) (i32.const 1)))
+            (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x47)) ;; ne 0
+            (call $em_local_get (i32.add (local.get $tmp) (i32.const 1)))
+            (call $em_local_get (i32.add (local.get $tmp) (i32.const 1)))
+            (call $em_i32_const (i32.const 1)) (call $out_u8 (i32.const 0x6b)) ;; rhs - 1
+            (call $out_u8 (i32.const 0x71)) ;; and
+            (call $out_u8 (i32.const 0x45)) ;; eqz
+            (call $out_u8 (i32.const 0x71)) ;; and
+            (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x7f)) ;; if i32
+              (call $em_local_get (local.get $tmp))
+              (call $em_local_get (i32.add (local.get $tmp) (i32.const 1)))
+              (call $em_i32_const (i32.const 1)) (call $out_u8 (i32.const 0x6b))
+              (call $out_u8 (i32.const 0x71)) ;; lhs & (rhs - 1)
+            (call $out_u8 (i32.const 0x05))
+              (call $em_local_get (local.get $tmp))
+              (call $em_local_get (i32.add (local.get $tmp) (i32.const 1)))
+              (call $out_u8 (i32.const 0x70)) ;; i32.rem_u
+            (call $out_u8 (i32.const 0x0b))
+            (return)))
         ;; 0..15: standard i32/U32 binary ops
         (call $em_expr (local.get $b))
         (call $em_expr (local.get $c))
@@ -1074,6 +1111,60 @@
     ;; 8: IR_CALL (a=fid, b=args_head, c=argc, d=is_tail)
     (if (i32.eq (local.get $op) (i32.const 8))
       (then
+        ;; Self-tail-recursion -> pop args into params 0..argc-1 in reverse + br $em_loop_depth!
+        (if (i32.and (global.get $em_is_self_tco)
+              (i32.and (i32.ne (local.get $d) (i32.const 0))
+                (i32.and (i32.eq (local.get $a) (global.get $em_cur_fid))
+                         (i32.eq (local.get $c) (global.get $em_cur_arity)))))
+          (then
+            (local.set $cur (local.get $b))
+            (local.set $i (i32.const 0))
+            (block $sa_done
+              (loop $sa_lp
+                (br_if $sa_done (i32.eqz (local.get $cur)))
+                (if (i32.eq (local.get $i) (global.get $em_tco_ub_p))
+                  (then
+                    ;; Unboxed ctor param: emit its k field expressions directly onto the stack!
+                    (local.set $tmp (i32.load offset=8 (call $ir_off (local.get $cur))))
+                    (block $sf_done
+                      (loop $sf_lp
+                        (br_if $sf_done (i32.eqz (local.get $tmp)))
+                        (call $em_expr (local.get $tmp))
+                        (local.set $tmp (i32.load offset=20 (call $ir_off (local.get $tmp))))
+                        (br $sf_lp)
+                      )
+                    ))
+                  (else
+                    (call $em_expr (local.get $cur))))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (local.set $cur (i32.load offset=20 (call $ir_off (local.get $cur))))
+                (br $sa_lp)
+              )
+            )
+            (local.set $i (local.get $c))
+            (block $st_done
+              (loop $st_lp
+                (br_if $st_done (i32.eqz (local.get $i)))
+                (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+                (if (i32.eq (local.get $i) (global.get $em_tco_ub_p))
+                  (then
+                    (local.set $tmp (global.get $em_tco_ub_k))
+                    (block $sp_done
+                      (loop $sp_lp
+                        (br_if $sp_done (i32.eqz (local.get $tmp)))
+                        (local.set $tmp (i32.sub (local.get $tmp) (i32.const 1)))
+                        (call $em_local_set (i32.add (global.get $em_tco_ub_base) (local.get $tmp)))
+                        (br $sp_lp)
+                      )
+                    ))
+                  (else
+                    (call $em_local_set (local.get $i))))
+                (br $st_lp)
+              )
+            )
+            (call $out_u8 (i32.const 0x0c)) ;; br
+            (call $out_uleb (global.get $em_loop_depth))
+            (return)))
         (local.set $cur (local.get $b))
         (block $a_done
           (loop $a_lp
@@ -1083,25 +1174,7 @@
             (br $a_lp)
           )
         )
-        ;; Self-tail-recursion -> pop args into params 0..argc-1 in reverse + br $em_loop_depth!
-        (if (i32.and (global.get $em_is_self_tco)
-              (i32.and (i32.ne (local.get $d) (i32.const 0))
-                (i32.and (i32.eq (local.get $a) (global.get $em_cur_fid))
-                         (i32.eq (local.get $c) (global.get $em_cur_arity)))))
-          (then
-            (local.set $i (local.get $c))
-            (block $st_done
-              (loop $st_lp
-                (br_if $st_done (i32.eqz (local.get $i)))
-                (local.set $i (i32.sub (local.get $i) (i32.const 1)))
-                (call $em_local_set (local.get $i))
-                (br $st_lp)
-              )
-            )
-            (call $out_u8 (i32.const 0x0c)) ;; br
-            (call $out_uleb (global.get $em_loop_depth))
-            (return)))
-        (if (local.get $d)
+        (if (i32.and (i32.ne (local.get $d) (i32.const 0)) (i32.eqz (global.get $em_is_arena_rst)))
           (then (call $out_u8 (i32.const 0x12))) ;; return_call!
           (else (call $out_u8 (i32.const 0x10)))) ;; call
         (call $out_uleb (i32.add (global.get $EM_USER_FN_BASE) (local.get $a)))
@@ -1127,7 +1200,7 @@
         ;; Push table_idx = i32.load(clos_ptr)
         (call $em_local_get (local.get $tmp))
         (call $em_load (i32.const 0))
-        (if (local.get $d)
+        (if (i32.and (i32.ne (local.get $d) (i32.const 0)) (i32.eqz (global.get $em_is_arena_rst)))
           (then (call $out_u8 (i32.const 0x13))) ;; return_call_indirect!
           (else (call $out_u8 (i32.const 0x11)))) ;; call_indirect
         (call $out_uleb (i32.add (i32.const 3) (local.get $c))) ;; type = 2 + (1 + argc)
@@ -1137,49 +1210,128 @@
     ;; 10: IR_CTOR (a=tag, b=fields_head, c=arity) & 14: IR_CLOS (a=table_idx, b=caps_head, c=ncaps)
     (if (i32.or (i32.eq (local.get $op) (i32.const 10)) (i32.eq (local.get $op) (i32.const 14)))
       (then
-        ;; At -O2, inline fast-path bump allocation for arity <= 4 (zero call on fast path!)
+        ;; Unary U32.shl(x) / U32.shr(x) lowered as 1-cap closure (env.0 << y or env.0 >> y):
+        ;; emit x << 1 / x >> 1 directly at BOTH -O0 and -O2 (zero closure allocation!)
+        (if (i32.and (i32.eq (local.get $op) (i32.const 14))
+                     (i32.and (i32.eq (local.get $c) (i32.const 1)) (i32.ne (local.get $b) (i32.const 0))))
+          (then
+            (local.set $i (i32.const 0))
+            (block $sh_done
+              (loop $sh_lp
+                (br_if $sh_done (i32.ge_u (local.get $i) (global.get $ir_fn_cnt)))
+                (local.set $tmp (call $ir_fn_off (local.get $i)))
+                (if (i32.and (i32.eq (i32.load offset=20 (local.get $tmp)) (local.get $a))
+                             (i32.eq (i32.load offset=4  (local.get $tmp)) (i32.const 2)))
+                  (then
+                    (local.set $cur (i32.load offset=12 (local.get $tmp))) ;; body
+                    (if (i32.and (i32.ne (local.get $cur) (i32.const 0))
+                                 (i32.eq (i32.load (call $ir_off (local.get $cur))) (i32.const 5)))
+                      (then
+                        (local.set $tmp (i32.load offset=4 (call $ir_off (local.get $cur)))) ;; binop kind
+                        (if (i32.or (i32.eq (local.get $tmp) (i32.const 8)) (i32.eq (local.get $tmp) (i32.const 9)))
+                          (then
+                            (call $em_expr (local.get $b))
+                            (call $em_i32_const (i32.const 1))
+                            (if (i32.eq (local.get $tmp) (i32.const 8))
+                              (then (call $out_u8 (i32.const 0x74))) ;; i32.shl
+                              (else (call $out_u8 (i32.const 0x76)))) ;; i32.shr_u
+                            (return)))))
+                    (br $sh_done)))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (br $sh_lp)
+              )
+            )))
+        ;; At -O2, 0-arity IR_CTOR with tag < 48 uses static pre-initialized table at 0x0040 + tag*4!
         (if (i32.and (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
-                     (i32.and (i32.le_u (local.get $c) (i32.const 4)) (i32.lt_u (global.get $em_nest) (i32.const 10))))
+              (i32.and (i32.eq (local.get $op) (i32.const 10))
+                (i32.and (i32.eqz (local.get $c)) (i32.lt_u (local.get $a) (i32.const 48)))))
+          (then
+            (call $em_i32_const (i32.add (i32.const 0x0040) (i32.shl (local.get $a) (i32.const 2))))
+            (return)))
+        ;; At -O2, inline fast-path freelist + bump allocation for arity <= 4 (zero call on fast path!)
+        ;; Evaluate fields BEFORE allocating so evaluation & heap order matches -O0!
+        (if (i32.and (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+                     (i32.and (i32.le_u (local.get $c) (i32.const 4))
+                              (i32.le_u (i32.add (global.get $em_nest) (i32.add (local.get $c) (i32.const 1))) (i32.const 11))))
           (then
             (local.set $tmp (i32.add (global.get $em_tmp_base) (global.get $em_nest)))
-            (local.set $i (i32.shl (i32.add (local.get $c) (i32.const 1)) (i32.const 2)))
-            ;; ptr = $hp; if (ptr + sz > $hp_limit) ptr = rt_alloc(sz) else $hp = ptr + sz
-            (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 0)) ;; global.get 0 ($hp)
-            (call $em_local_tee (local.get $tmp))
-            (call $em_i32_const (local.get $i))
-            (call $out_u8 (i32.const 0x6a))
-            (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 1)) ;; global.get 1 ($hp_limit)
-            (call $out_u8 (i32.const 0x4b)) ;; gt_u
-            (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x40))
-              (call $em_i32_const (local.get $i))
-              (call $em_call (global.get $EM_FN_ALLOC))
-              (call $em_local_set (local.get $tmp))
-            (call $out_u8 (i32.const 0x05))
-              (call $em_local_get (local.get $tmp))
-              (call $em_i32_const (local.get $i))
-              (call $out_u8 (i32.const 0x6a))
-              (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.const 0)) ;; global.set 0 ($hp)
-            (call $out_u8 (i32.const 0x0b))
-            ;; Store tag and fields
-            (call $em_local_get (local.get $tmp))
-            (call $em_i32_const (local.get $a))
-            (call $em_store (i32.const 0))
-            (global.set $em_nest (i32.add (global.get $em_nest) (i32.const 1)))
             (local.set $cur (local.get $b))
-            (local.set $i (i32.const 1))
-            (block $fi_done
-              (loop $fi_lp
-                (br_if $fi_done (i32.eqz (local.get $cur)))
-                (call $em_local_get (local.get $tmp))
+            (local.set $i (i32.const 0))
+            (block $fe_done
+              (loop $fe_lp
+                (br_if $fe_done (i32.eqz (local.get $cur)))
                 (call $em_expr (local.get $cur))
-                (call $em_store (i32.shl (local.get $i) (i32.const 2)))
+                (call $em_local_set (i32.add (local.get $tmp) (local.get $i)))
+                (global.set $em_nest (i32.add (global.get $em_nest) (i32.const 1)))
                 (local.set $i (i32.add (local.get $i) (i32.const 1)))
                 (local.set $cur (i32.load offset=20 (call $ir_off (local.get $cur))))
+                (br $fe_lp)
+              )
+            )
+            (global.set $em_nest (i32.sub (global.get $em_nest) (local.get $i)))
+            (local.set $cur (i32.add (local.get $tmp) (local.get $c)))
+            (local.set $i (i32.shl (i32.add (local.get $c) (i32.const 1)) (i32.const 2)))
+            ;; For IR_CTOR with 1 <= c <= 4, try size-class freelist global (1 + c) first!
+            (if (i32.and (i32.eq (local.get $op) (i32.const 10)) (i32.gt_u (local.get $c) (i32.const 0)))
+              (then
+                (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.add (i32.const 1) (local.get $c))) ;; global.get fl_c
+                (call $em_local_tee (local.get $cur))
+                (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x40)) ;; if ptr != 0
+                  (call $em_local_get (local.get $cur))
+                  (call $em_load (i32.const 0))
+                  (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.add (i32.const 1) (local.get $c))) ;; global.set fl_c
+                (call $out_u8 (i32.const 0x05)) ;; else bump alloc
+                  (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 0))
+                  (call $em_local_tee (local.get $cur))
+                  (call $em_i32_const (local.get $i))
+                  (call $out_u8 (i32.const 0x6a))
+                  (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 1))
+                  (call $out_u8 (i32.const 0x4b))
+                  (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x40))
+                    (call $em_i32_const (local.get $i))
+                    (call $em_call (global.get $EM_FN_ALLOC))
+                    (call $em_local_set (local.get $cur))
+                  (call $out_u8 (i32.const 0x05))
+                    (call $em_local_get (local.get $cur))
+                    (call $em_i32_const (local.get $i))
+                    (call $out_u8 (i32.const 0x6a))
+                    (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.const 0))
+                  (call $out_u8 (i32.const 0x0b))
+                (call $out_u8 (i32.const 0x0b)))
+              (else
+                ;; ptr = $hp; if (ptr + sz > $hp_limit) ptr = rt_alloc(sz) else $hp = ptr + sz
+                (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 0)) ;; global.get 0 ($hp)
+                (call $em_local_tee (local.get $cur))
+                (call $em_i32_const (local.get $i))
+                (call $out_u8 (i32.const 0x6a))
+                (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 1)) ;; global.get 1 ($hp_limit)
+                (call $out_u8 (i32.const 0x4b)) ;; gt_u
+                (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x40))
+                  (call $em_i32_const (local.get $i))
+                  (call $em_call (global.get $EM_FN_ALLOC))
+                  (call $em_local_set (local.get $cur))
+                (call $out_u8 (i32.const 0x05))
+                  (call $em_local_get (local.get $cur))
+                  (call $em_i32_const (local.get $i))
+                  (call $out_u8 (i32.const 0x6a))
+                  (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.const 0)) ;; global.set 0 ($hp)
+                (call $out_u8 (i32.const 0x0b))))
+            ;; Store tag and fields
+            (call $em_local_get (local.get $cur))
+            (call $em_i32_const (local.get $a))
+            (call $em_store (i32.const 0))
+            (local.set $i (i32.const 0))
+            (block $fi_done
+              (loop $fi_lp
+                (br_if $fi_done (i32.ge_u (local.get $i) (local.get $c)))
+                (call $em_local_get (local.get $cur))
+                (call $em_local_get (i32.add (local.get $tmp) (local.get $i)))
+                (call $em_store (i32.shl (i32.add (local.get $i) (i32.const 1)) (i32.const 2)))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
                 (br $fi_lp)
               )
             )
-            (global.set $em_nest (i32.sub (global.get $em_nest) (i32.const 1)))
-            (call $em_local_get (local.get $tmp))
+            (call $em_local_get (local.get $cur))
             (return)))
         (if (i32.le_u (local.get $c) (i32.const 4))
           (then
@@ -1349,6 +1501,26 @@
     (if (i32.eq (local.get $op) (i32.const 22))
       (then (call $out_u8 (i32.const 0x00)) (return)))
 
+    ;; 23: IR_FREE(ptr_ir, arity 1..4, body_ir) -> push ptr onto freelist global (1 + arity), eval body
+    (if (i32.eq (local.get $op) (i32.const 23))
+      (then
+        (if (i32.and (i32.ge_u (local.get $b) (i32.const 1)) (i32.le_u (local.get $b) (i32.const 4)))
+          (then
+            (local.set $tmp (i32.add (global.get $em_tmp_base) (global.get $em_nest)))
+            (call $em_expr (local.get $a))
+            (call $em_local_tee (local.get $tmp))
+            (call $em_i32_const (i32.const 0x10000))
+            (call $out_u8 (i32.const 0x4f)) ;; ge_u (only free heap pointers >= 0x10000)
+            (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x40)) ;; if void
+              (call $em_local_get (local.get $tmp))
+              (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.add (i32.const 1) (local.get $b))) ;; global.get fl_b
+              (call $em_store (i32.const 0))
+              (call $em_local_get (local.get $tmp))
+              (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.add (i32.const 1) (local.get $b))) ;; global.set fl_b
+            (call $out_u8 (i32.const 0x0b))))
+        (call $em_expr (local.get $c))
+        (return)))
+
     (call $em_i32_const (i32.const 0))
   )
 
@@ -1487,19 +1659,24 @@
     (call $out_uleb (i32.const 16))
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
-    ;; --- Section 6: Global (global 0 = mut i32 $hp, global 1 = mut i32 $hp_limit) ---
+    ;; --- Section 6: Global (0=$hp, 1=$hp_limit, 2..5=$fl1..$fl4 size-class freelists) ---
     (local.set $hp_init (i32.const 0x10000))
     (if (i32.gt_u (i32.add (global.get $ir_str_data_cur) (i32.const 256)) (local.get $hp_init))
       (then (local.set $hp_init (i32.and (i32.add (global.get $ir_str_data_cur) (i32.const 271)) (i32.const -16)))))
     (call $out_u8 (i32.const 6))
     (local.set $sec_pos (call $out_reserve_len))
-    (call $out_uleb (i32.const 2))
+    (call $out_uleb (i32.const 6))
     ;; global 0: $hp
     (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01))
     (call $em_i32_const (local.get $hp_init)) (call $out_u8 (i32.const 0x0b))
     ;; global 1: $hp_limit = 16 pages (0x100000)
     (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01))
     (call $em_i32_const (i32.const 0x100000)) (call $out_u8 (i32.const 0x0b))
+    ;; globals 2..5: $fl1..$fl4 = 0
+    (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01)) (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x0b))
+    (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01)) (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x0b))
+    (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01)) (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x0b))
+    (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01)) (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x0b))
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
     ;; --- Section 7: Export ("memory", "main") ---
@@ -1586,6 +1763,10 @@
         (global.set $em_is_self_tco
           (i32.and (i32.ge_u (local.get $opt_lvl) (i32.const 2))
                    (i32.ne (i32.and (local.get $j) (global.get $FN_FLAG_SELF_TCO)) (i32.const 0))))
+        (global.set $em_is_arena_rst
+          (i32.and (i32.ge_u (local.get $opt_lvl) (i32.const 2))
+                   (i32.ne (i32.and (local.get $j) (i32.const 16)) (i32.const 0))))
+        (global.set $em_tco_ub_p (i32.const -1))
         (local.set $bpos
           (call $em_body_begin_ex
             (i32.add (i32.sub (local.get $nlocals) (local.get $arity)) (i32.const 12))
@@ -1598,6 +1779,30 @@
             (call $em_simd_prologue
               (i32.load offset=24 (local.get $off))
               (i32.add (local.get $nlocals) (i32.const 12)))))
+        ;; If TCO ctor-param unbox (bit 5 = 32): unpack param p into ubase..ubase+k-1 before loop!
+        (if (i32.and (i32.ge_u (local.get $opt_lvl) (i32.const 2))
+                     (i32.ne (i32.and (local.get $j) (i32.const 32)) (i32.const 0)))
+          (then
+            (local.set $sid (i32.load offset=24 (local.get $off))) ;; doff
+            (global.set $em_tco_ub_p    (i32.load          (local.get $sid)))
+            (global.set $em_tco_ub_k    (i32.load offset=4 (local.get $sid)))
+            (global.set $em_tco_ub_base (i32.load offset=8 (local.get $sid)))
+            (local.set $slen (i32.const 0))
+            (block $ub_done
+              (loop $ub_lp
+                (br_if $ub_done (i32.ge_u (local.get $slen) (global.get $em_tco_ub_k)))
+                (call $em_local_get (global.get $em_tco_ub_p))
+                (call $em_load (i32.shl (i32.add (local.get $slen) (i32.const 1)) (i32.const 2)))
+                (call $em_local_set (i32.add (global.get $em_tco_ub_base) (local.get $slen)))
+                (local.set $slen (i32.add (local.get $slen) (i32.const 1)))
+                (br $ub_lp)
+              )
+            )))
+        ;; If arena-reset flag (bit 4 = 16) at -O2: save $hp into scratch local $nlocals+11
+        (if (global.get $em_is_arena_rst)
+          (then
+            (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 0)) ;; global.get 0 ($hp)
+            (call $em_local_set (i32.add (local.get $nlocals) (i32.const 11)))))
         ;; If self-TCO, wrap body in (loop (result i32) ... )
         (if (global.get $em_is_self_tco)
           (then
@@ -1606,6 +1811,11 @@
             (call $out_u8 (i32.const 0x0b)))
           (else
             (call $em_expr (local.get $body_ir))))
+        ;; If arena-reset flag (bit 4 = 16) at -O2: restore $hp before returning
+        (if (global.get $em_is_arena_rst)
+          (then
+            (call $em_local_get (i32.add (local.get $nlocals) (i32.const 11)))
+            (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.const 0)))) ;; global.set 0 ($hp)
         (call $em_body_end (local.get $bpos))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $code_lp)
@@ -1618,15 +1828,28 @@
         (call $em_body_end (local.get $bpos))))
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
-    ;; --- Section 11: Data (runtime constants at 0x0010 + static strings at 0x0100) ---
+    ;; --- Section 11: Data (runtime constants at 0x0010 + static 0-arity ctors at 0x0040 + static strings at 0x0100) ---
     (call $out_u8 (i32.const 11))
     (local.set $sec_pos (call $out_reserve_len))
-    (call $out_uleb (i32.add (i32.const 1) (i32.gt_u (global.get $ir_str_cnt) (i32.const 0))))
+    (call $out_uleb (i32.add (i32.const 2) (i32.gt_u (global.get $ir_str_cnt) (i32.const 0))))
     ;; Segment 0: runtime constants at 0x0010 (37 bytes: '\n', "True" slice, "False" slice)
     (call $out_u8 (i32.const 0x00))
     (call $em_i32_const (i32.const 0x0010)) (call $out_u8 (i32.const 0x0b))
     (call $out_uleb (i32.const 37))
     (call $out_bytes (i32.const 0x0000F860) (i32.const 37))
+    ;; Segment 1: static 0-arity ctor table at 0x0040 (48 tags * 4B = 192 bytes)
+    (call $out_u8 (i32.const 0x00))
+    (call $em_i32_const (i32.const 0x0040)) (call $out_u8 (i32.const 0x0b))
+    (call $out_uleb (i32.const 192))
+    (local.set $i (i32.const 0))
+    (block $z_done
+      (loop $z_lp
+        (br_if $z_done (i32.ge_u (local.get $i) (i32.const 48)))
+        (call $em_u32_le (local.get $i))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $z_lp)
+      )
+    )
     ;; Segment 1: static strings at 0x0100..$ir_str_data_cur
     (if (i32.gt_u (global.get $ir_str_cnt) (i32.const 0))
       (then

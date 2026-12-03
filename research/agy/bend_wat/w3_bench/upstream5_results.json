@@ -1,0 +1,207 @@
+{
+  "compiler_bytes": 81606,
+  "cpu": 3,
+  "node": "/home/ai/.nvm/versions/node/v24.22.1/bin/node",
+  "rows": [
+    {
+      "name": "mandelbrot",
+      "want": "3101455856",
+      "bend_wat_o2": {
+        "ok": true,
+        "got": "3101455856",
+        "compile_ms": 16.2,
+        "wasm_bytes": 5303,
+        "valid": true,
+        "run_ms": 13138.2,
+        "peak_mib": 18.2
+      },
+      "bend5k_o2": {
+        "ok": true,
+        "got": "3101455856",
+        "run_ms": 10952.4
+      },
+      "bend5_wasm_o2": {
+        "ok": true,
+        "got": "3101455856",
+        "wasm_bytes": 68028,
+        "run_ms": 2900.5
+      },
+      "gcc10_o2": {
+        "ok": true,
+        "got": "3101455856",
+        "run_ms": 3289.6
+      },
+      "gcc10_o3": {
+        "ok": true,
+        "got": "3101455856",
+        "run_ms": 2577.0
+      },
+      "ratios": {
+        "vs_bend5k_o2": 1.2,
+        "vs_bend5_wasm": 4.53,
+        "vs_gcc10_o2": 3.99,
+        "vs_gcc10_o3": 5.1
+      }
+    },
+    {
+      "name": "nbody",
+      "want": "3516450380",
+      "bend_wat_o2": {
+        "ok": true,
+        "got": "3516450380",
+        "compile_ms": 22.08,
+        "wasm_bytes": 6523,
+        "valid": true,
+        "run_ms": 10677.2,
+        "peak_mib": 22.2
+      },
+      "bend5k_o2": {
+        "ok": true,
+        "got": "3516450380",
+        "run_ms": 3426.7
+      },
+      "bend5_wasm_o2": {
+        "ok": true,
+        "got": "3516450380",
+        "wasm_bytes": 74392,
+        "run_ms": 2964.0
+      },
+      "gcc10_o2": {
+        "ok": true,
+        "got": "3516450380",
+        "run_ms": 10431.8
+      },
+      "gcc10_o3": {
+        "ok": true,
+        "got": "3516450380",
+        "run_ms": 10301.9
+      },
+      "ratios": {
+        "vs_bend5k_o2": 3.12,
+        "vs_bend5_wasm": 3.6,
+        "vs_gcc10_o2": 1.02,
+        "vs_gcc10_o3": 1.04
+      }
+    },
+    {
+      "name": "queens",
+      "want": "2063750025",
+      "bend_wat_o2": {
+        "ok": true,
+        "got": "2063750025",
+        "compile_ms": 17.16,
+        "wasm_bytes": 6732,
+        "valid": true,
+        "run_ms": 16613.1,
+        "peak_mib": 3.2
+      },
+      "bend5k_o2": {
+        "ok": true,
+        "got": "2063750025",
+        "run_ms": 22014.8
+      },
+      "bend5_wasm_o2": {
+        "ok": true,
+        "got": "2063750025",
+        "wasm_bytes": 72461,
+        "run_ms": 19921.0
+      },
+      "gcc10_o2": {
+        "ok": true,
+        "got": "2063750025",
+        "run_ms": 6560.0
+      },
+      "gcc10_o3": {
+        "ok": true,
+        "got": "2063750025",
+        "run_ms": 5874.4
+      },
+      "ratios": {
+        "vs_bend5k_o2": 0.75,
+        "vs_bend5_wasm": 0.83,
+        "vs_gcc10_o2": 2.53,
+        "vs_gcc10_o3": 2.83
+      }
+    },
+    {
+      "name": "editdist",
+      "want": "2229810577",
+      "bend_wat_o2": {
+        "ok": true,
+        "got": "2229810577",
+        "compile_ms": 12.14,
+        "wasm_bytes": 6160,
+        "valid": true,
+        "run_ms": 25697.0,
+        "peak_mib": 1.5
+      },
+      "bend5k_o2": {
+        "ok": true,
+        "got": "2229810577",
+        "run_ms": 7989.6
+      },
+      "bend5_wasm_o2": {
+        "ok": true,
+        "got": "2229810577",
+        "wasm_bytes": 68172,
+        "run_ms": 8244.1
+      },
+      "gcc10_o2": {
+        "ok": true,
+        "got": "2229810577",
+        "run_ms": 5145.1
+      },
+      "gcc10_o3": {
+        "ok": true,
+        "got": "2229810577",
+        "run_ms": 5144.8
+      },
+      "ratios": {
+        "vs_bend5k_o2": 3.22,
+        "vs_bend5_wasm": 3.12,
+        "vs_gcc10_o2": 4.99,
+        "vs_gcc10_o3": 4.99
+      }
+    },
+    {
+      "name": "tree-bitonic",
+      "want": "3787129428",
+      "bend_wat_o2": {
+        "ok": true,
+        "got": "3787129428",
+        "compile_ms": 13.24,
+        "wasm_bytes": 7572,
+        "valid": true,
+        "run_ms": 46370.8,
+        "peak_mib": 160.2
+      },
+      "bend5k_o2": {
+        "ok": true,
+        "got": "3787129428",
+        "run_ms": 37897.4
+      },
+      "bend5_wasm_o2": {
+        "ok": true,
+        "got": "3787129428",
+        "wasm_bytes": 71676,
+        "run_ms": 35547.4
+      },
+      "gcc10_o2": {
+        "ok": true,
+        "got": "3787129428",
+        "run_ms": 18954.7
+      },
+      "gcc10_o3": {
+        "ok": true,
+        "got": "3787129428",
+        "run_ms": 18863.0
+      },
+      "ratios": {
+        "vs_bend5k_o2": 1.22,
+        "vs_bend5_wasm": 1.3,
+        "vs_gcc10_o2": 2.45,
+        "vs_gcc10_o3": 2.46
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "compiler_bytes": 81606,
+  "geomean_speedup_o2": 1.9529826145671054,
+  "rows": [
+    {
+      "name": "mandelbrot_fp",
+      "ok": true,
+      "checksum": 382899106,
+      "o0_ms": 68.450137,
+      "o2_ms": 80.040624,
+      "speedup_o2": 0.8551924457760349,
+      "gcc_o2_ms": 50.30294001335278,
+      "gcc_o3_ms": 47.79221798526123,
+      "o2_wasm_bytes": 2850,
+      "simd_ops": []
+    },
+    {
+      "name": "nbody_3b",
+      "ok": true,
+      "checksum": 4088251,
+      "o0_ms": 16.142058999999996,
+      "o2_ms": 10.931461999999996,
+      "speedup_o2": 1.476660578429491,
+      "gcc_o2_ms": 11.709593003615737,
+      "gcc_o3_ms": 8.791745000053197,
+      "o2_wasm_bytes": 3468,
+      "simd_ops": [
+        "f32x4.add",
+        "f32x4.mul",
+        "f32x4.splat",
+        "v128.load",
+        "v128.store"
+      ]
+    },
+    {
+      "name": "queens_12",
+      "ok": true,
+      "checksum": 14200,
+      "o0_ms": 8.646569,
+      "o2_ms": 6.396190000000004,
+      "speedup_o2": 1.3518311682423434,
+      "gcc_o2_ms": 9.278476005420089,
+      "gcc_o3_ms": 11.667567014228553,
+      "o2_wasm_bytes": 2571,
+      "simd_ops": []
+    },
+    {
+      "name": "editdist_256",
+      "ok": true,
+      "checksum": 288212760,
+      "o0_ms": 57.28286799999999,
+      "o2_ms": 17.943041000000008,
+      "speedup_o2": 3.192483815870452,
+      "gcc_o2_ms": 17.035596014466137,
+      "gcc_o3_ms": 17.069036955945194,
+      "o2_wasm_bytes": 3207,
+      "simd_ops": [
+        "i32x4.add",
+        "i32x4.splat",
+        "v128.store"
+      ]
+    },
+    {
+      "name": "tree_adt_20",
+      "ok": true,
+      "checksum": 4293394432,
+      "o0_ms": 38.59533199999999,
+      "o2_ms": 30.872154000000002,
+      "speedup_o2": 1.2501664768839904,
+      "gcc_o2_ms": 36.16343199973926,
+      "gcc_o3_ms": 30.492160003632307,
+      "o2_wasm_bytes": 2664,
+      "simd_ops": []
+    },
+    {
+      "name": "simd_f32x4_saxpy",
+      "ok": true,
+      "checksum": 3600137984,
+      "o0_ms": 41.461178000000004,
+      "o2_ms": 10.261682,
+      "speedup_o2": 4.040388115710465,
+      "gcc_o2_ms": 13.576972996816039,
+      "gcc_o3_ms": 10.311377991456538,
+      "o2_wasm_bytes": 2948,
+      "simd_ops": [
+        "f32x4.add",
+        "f32x4.mul",
+        "f32x4.splat",
+        "v128.load",
+        "v128.store"
+      ]
+    },
+    {
+      "name": "simd_i32x4_sum",
+      "ok": true,
+      "checksum": 13107200,
+      "o0_ms": 20.893695000000008,
+      "o2_ms": 5.307784000000005,
+      "speedup_o2": 3.936425257696995,
+      "gcc_o2_ms": 3.588997002225369,
+      "gcc_o3_ms": 3.3085240283980966,
+      "o2_wasm_bytes": 2743,
+      "simd_ops": [
+        "i32x4.add",
+        "i32x4.splat",
+        "v128.load",
+        "v128.store"
+      ]
+    }
+  ]
+}

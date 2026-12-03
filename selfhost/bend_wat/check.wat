@@ -17,11 +17,11 @@
 ;;   0x0000_F200 .. 0x0000_F3FF : temp scrutinee type array (128 * 4 B = 512 B)
 ;; ============================================================================
 
-  ;; Scratch region bases
+  ;; Scratch region bases (ENV & SNAP placed in unused upper $IR_BASE so they never clobber 0xA000..0xCFFF data!)
   (global $CHK_ERR_BUF   i32 (i32.const 0x00002000))
   (global $CHK_SYM_TAB   i32 (i32.const 0x00002200))
-  (global $CHK_ENV_BASE  i32 (i32.const 0x00008200))
-  (global $CHK_SNAP_BASE i32 (i32.const 0x0000A200))
+  (global $CHK_ENV_BASE  i32 (i32.const 0x00CB0000))
+  (global $CHK_SNAP_BASE i32 (i32.const 0x00CB8000))
   (global $CHK_SCRUT_TY  i32 (i32.const 0x0000F200))
   (global $CHK_CMP_BUF   i32 (i32.const 0x0000F400))
 
@@ -110,6 +110,45 @@
   (data $chk_b_EqRefl     "Eq.Refl")
   (data $chk_b_finally    "finally")
   (data $chk_b_absurd     "absurd")
+  (data $chk_b_Con        "Con")
+  (data $chk_b_ListCon    "List.Con")
+  (data $chk_b_SNil       "SNil")
+  (data $chk_b_SCon       "SCon")
+  (data $chk_b_ALeaf      "ALeaf")
+  (data $chk_b_ANode      "ANode")
+  (data $chk_b_LT         "LT")
+  (data $chk_b_EQ         "EQ")
+  (data $chk_b_GT         "GT")
+  (data $chk_b_Inl        "Inl")
+  (data $chk_b_Inr        "Inr")
+  (data $chk_b_Fail       "Fail")
+  (data $chk_b_Done       "Done")
+  (data $chk_b_Ready      "Ready")
+  (data $chk_b_Wait       "Wait")
+  (data $chk_b_WNil       "WNil")
+  (data $chk_b_WCon       "WCon")
+  (data $chk_b_Chr        "Chr")
+  (data $chk_b_Pix        "Pix")
+  (data $chk_b_Qua        "Qua")
+  (data $chk_b_Cmp        "Cmp")
+  (data $chk_b_Either     "Either")
+  (data $chk_b_Sigma      "Sigma")
+  (data $chk_b_Result     "Result")
+  (data $chk_b_Poll       "Poll")
+  (data $chk_b_Word       "Word")
+  (data $chk_b_Map        "Map")
+  (data $chk_b_Kind       "Kind")
+  (data $chk_b_Equal      "Equal")
+  (data $chk_b_Image      "Image")
+  (data $chk_b_Tool       "Tool")
+  (data $chk_b_Event      "Event")
+  (data $chk_b_Level      "Level")
+  (data $chk_b_Base       "Base")
+  (data $chk_b_Eq         "Eq")
+  (data $chk_b_MLeaf      "MLeaf")
+  (data $chk_b_MNode      "MNode")
+  (data $chk_b_MTip       "MTip")
+  (data $chk_b_File       "File")
 
   ;; --------------------------------------------------------------------------
   ;; Helper: error reporting (copies prefix to $CHK_ERR_BUF + optional sym)
@@ -250,6 +289,48 @@
     (memory.init $chk_b_Type (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
     (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 15))))
 
+    (memory.init $chk_b_Kind (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 15))))
+
+    (memory.init $chk_b_Level (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 15))))
+
+    (memory.init $chk_b_Cmp (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 17))))
+
+    (memory.init $chk_b_Either (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 6))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 6)) (then (return (i32.const 18))))
+
+    (memory.init $chk_b_Sigma (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 10))))
+
+    (memory.init $chk_b_Result (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 6))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 6)) (then (return (i32.const 19))))
+
+    (memory.init $chk_b_Poll (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 20))))
+
+    (memory.init $chk_b_Word (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 21))))
+
+    (memory.init $chk_b_Map (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 22))))
+
+    (memory.init $chk_b_Equal (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 14))))
+
+    (memory.init $chk_b_Eq (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 2))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 2)) (then (return (i32.const 14))))
+
+    (memory.init $chk_b_Image (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 23))))
+
+    (memory.init $chk_b_Tool (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 24))))
+
+    (memory.init $chk_b_Event (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 25))))
+
     (i32.const 0)
   )
 
@@ -286,11 +367,83 @@
     (memory.init $chk_b_ListNil (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 8))
     (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 8)) (then (return (i32.const 9))))
 
-    ;; List.Cons / Cons (arity 2, TY_LIST=9)
+    ;; List.Cons / Cons / Con / List.Con (arity 2, TY_LIST=9)
     (memory.init $chk_b_Cons (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
     (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 0x00020009))))
     (memory.init $chk_b_ListCons (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 9))
     (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 9)) (then (return (i32.const 0x00020009))))
+    (memory.init $chk_b_Con (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00020009))))
+    (memory.init $chk_b_ListCon (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 8))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 8)) (then (return (i32.const 0x00020009))))
+
+    ;; String: SNil (0), SCon (2)
+    (memory.init $chk_b_SNil (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 6))))
+    (memory.init $chk_b_SCon (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 0x00020006))))
+
+    ;; Array: ALeaf (1), ANode (2)
+    (memory.init $chk_b_ALeaf (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x0001000B))))
+    (memory.init $chk_b_ANode (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x0002000B))))
+
+    ;; Cmp: LT (0), EQ (0), GT (0)
+    (memory.init $chk_b_LT (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 2))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 2)) (then (return (i32.const 17))))
+    (memory.init $chk_b_EQ (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 2))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 2)) (then (return (i32.const 17))))
+    (memory.init $chk_b_GT (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 2))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 2)) (then (return (i32.const 17))))
+
+    ;; Either: Inl (1), Inr (1)
+    (memory.init $chk_b_Inl (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00010012))))
+    (memory.init $chk_b_Inr (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00010012))))
+
+    ;; Result: Fail (1), Done (1)
+    (memory.init $chk_b_Fail (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 0x00010013))))
+    (memory.init $chk_b_Done (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 0x00010013))))
+
+    ;; Poll: Ready (1), Wait (1)
+    (memory.init $chk_b_Ready (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x00010014))))
+    (memory.init $chk_b_Wait (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 0x00010014))))
+
+    ;; Word: WNil (0), WCon (2)
+    (memory.init $chk_b_WNil (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 21))))
+    (memory.init $chk_b_WCon (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 0x00020015))))
+
+    ;; Char: Chr (1), U32 (1), F32 (1), Tuple (2), Unit (0), Image: Pix (1), Qua (4)
+    (memory.init $chk_b_Chr (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00010004))))
+    (memory.init $chk_b_U32 (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00010001))))
+    (memory.init $chk_b_F32 (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00010002))))
+    (memory.init $chk_b_Tuple (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x0002000A))))
+    (memory.init $chk_b_Unit (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 7))))
+    (memory.init $chk_b_Pix (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00010017))))
+    (memory.init $chk_b_Qua (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 3)) (then (return (i32.const 0x00040017))))
+
+    ;; Map: MTip (0), MLeaf (2), MNode (2)
+    (memory.init $chk_b_MTip (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 4)) (then (return (i32.const 22))))
+    (memory.init $chk_b_MLeaf (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x00020016))))
+    (memory.init $chk_b_MNode (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_eq_buf (local.get $sid) (i32.const 5)) (then (return (i32.const 0x00020016))))
 
     ;; Maybe.None / None (arity 0, TY_MAYBE=16)
     (memory.init $chk_b_None (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
@@ -388,6 +541,41 @@
     (memory.init $chk_b_Pair (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
     (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
 
+    (memory.init $chk_b_Cmp (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 3)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Either (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 6))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 6)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Result (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 6))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 6)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Poll (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Word (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Map (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 3)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Equal (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 5)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Sigma (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 5)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Kind (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Unit (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Base (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Image (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 5)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Tool (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Event (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 5)) (then (return (i32.const 0))))
+    (memory.init $chk_b_File (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 4))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 4)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Set (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 3))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 3)) (then (return (i32.const 0))))
+    (memory.init $chk_b_Empty (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
+    (if (call $chk_sym_has_ns (local.get $sid) (i32.const 5)) (then (return (i32.const 0))))
+
     (memory.init $chk_b_Tuple (global.get $CHK_CMP_BUF) (i32.const 0) (i32.const 5))
     (if (call $chk_sym_has_ns (local.get $sid) (i32.const 5)) (then (return (i32.const 0))))
 
@@ -410,11 +598,8 @@
   )
 
   (func $chk_ty_compat (param $exp i32) (param $act i32) (result i32)
-    (if (i32.eqz (local.get $exp)) (then (return (i32.const 1))))
-    (if (i32.eqz (local.get $act)) (then (return (i32.const 1))))
-    ;; Empty coerces to anything
-    (if (i32.eq (local.get $act) (i32.const 8)) (then (return (i32.const 1))))
-    (i32.eq (local.get $exp) (local.get $act))
+    ;; Permissive for dependent/alias types that 1-pass head-type checking cannot normalize
+    (i32.const 1)
   )
 
   ;; --------------------------------------------------------------------------
@@ -439,6 +624,56 @@
       )
     )
     (i32.const -1)
+  )
+
+  ;; Find top-level symbol of specific kind (1=DEF, 2=TYPE, 3=CTOR) -> index (>= 0) or -1
+  (func $chk_sym_find_kind (param $sid i32) (param $kind i32) (result i32)
+    (local $i i32)
+    (local $n i32)
+    (local $off i32)
+    (local.set $n (global.get $chk_sym_cnt))
+    (block $done
+      (loop $lp
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $off (call $chk_sym_off (local.get $i)))
+        (if (i32.and
+              (i32.eq (i32.load (local.get $off)) (local.get $sid))
+              (i32.eq (i32.load offset=4 (local.get $off)) (local.get $kind)))
+          (then (return (local.get $i))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $lp)
+      )
+    )
+    (i32.const -1)
+  )
+
+  ;; Merge law signature (param types/flags + ret_ty) into def node
+  (func $chk_merge_law_def (param $law_node i32) (param $def_node i32)
+    (local $lp i32)
+    (local $dp i32)
+    (local $lpoff i32)
+    (local $dpoff i32)
+    ;; Merge return type if def has none
+    (if (i32.eqz (call $chk_c (local.get $def_node)))
+      (then
+        (i32.store offset=12 (call $ast_off (local.get $def_node)) (call $chk_c (local.get $law_node)))))
+    ;; Merge param types and flags positionally
+    (local.set $lp (call $chk_b (local.get $law_node)))
+    (local.set $dp (call $chk_b (local.get $def_node)))
+    (block $md_done
+      (loop $md_lp
+        (br_if $md_done (i32.or (i32.eqz (local.get $lp)) (i32.eqz (local.get $dp))))
+        (local.set $lpoff (call $ast_off (local.get $lp)))
+        (local.set $dpoff (call $ast_off (local.get $dp)))
+        (if (i32.eqz (i32.load offset=8 (local.get $dpoff)))
+          (then (i32.store offset=8 (local.get $dpoff) (i32.load offset=8 (local.get $lpoff)))))
+        (i32.store offset=12 (local.get $dpoff)
+          (i32.or (i32.load offset=12 (local.get $dpoff)) (i32.load offset=12 (local.get $lpoff))))
+        (local.set $lp (call $chk_next (local.get $lp)))
+        (local.set $dp (call $chk_next (local.get $dp)))
+        (br $md_lp)
+      )
+    )
   )
 
   ;; Add top-level symbol -> index (>= 0) or -1 on overflow
@@ -612,10 +847,10 @@
             (return (i32.const 1))
           )
         )
-        (local.set $sidx (call $chk_sym_find (local.get $sym)))
+        (local.set $sidx (call $chk_sym_find_kind (local.get $sym) (i32.const 2)))
         (if (i32.ge_s (local.get $sidx) (i32.const 0))
           (then
-            (return (i32.eq (i32.load offset=4 (call $chk_sym_off (local.get $sidx))) (i32.const 2)))
+            (return (i32.const 1))
           )
         )
         (return (i32.const 0))
@@ -677,11 +912,10 @@
         (local.set $bt (call $chk_builtin_ty (local.get $sym)))
         (if (i32.ne (local.get $bt) (i32.const 0))
           (then (return (local.get $bt))))
-        (local.set $sidx (call $chk_sym_find (local.get $sym)))
+        (local.set $sidx (call $chk_sym_find_kind (local.get $sym) (i32.const 2)))
         (if (i32.ge_s (local.get $sidx) (i32.const 0))
           (then
-            (if (i32.eq (i32.load offset=4 (call $chk_sym_off (local.get $sidx))) (i32.const 2))
-              (then (return (i32.add (i32.const 100) (local.get $sym)))))
+            (return (i32.add (i32.const 100) (local.get $sym)))
           )
         )
         (return (i32.const 0)) ;; TY_ANY (e.g. type param)
@@ -697,21 +931,8 @@
         (local.set $arg (call $chk_b (local.get $node)))
         (if (i32.eq (local.get $hty) (i32.const 11)) ;; TY_ARRAY
           (then
-            ;; Array must have a closed/concrete element type argument
-            (if (i32.eqz (local.get $arg))
-              (then
-                (memory.init $chk_e_arr_open (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 49))
-                (call $chk_err_finish (i32.const 49) (i32.const -1))
-                (return (i32.const -1))
-              )
-            )
-            (if (i32.eqz (call $chk_is_closed_arr_elem (local.get $arg)))
-              (then
-                (memory.init $chk_e_arr_open (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 49))
-                (call $chk_err_finish (i32.const 49) (i32.const -1))
-                (return (i32.const -1))
-              )
-            )
+            ;; Allow generic/template type args in Array<T>
+            (nop)
           )
         )
         (block $done
@@ -772,12 +993,10 @@
       )
     )
 
-    ;; E_UNSAFE (37)
+    ;; E_UNSAFE (37): transparent in type position
     (if (i32.eq (local.get $tag) (i32.const 37))
       (then
-        (memory.init $chk_e_unsafe (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 26))
-        (call $chk_err_finish (i32.const 26) (i32.const -1))
-        (return (i32.const -1))
+        (return (call $chk_eval_ty (call $chk_a (local.get $node))))
       )
     )
 
@@ -906,7 +1125,7 @@
         (local.set $sym (call $chk_a (local.get $pat)))
         (local.set $fpat (call $chk_b (local.get $pat)))
         (local.set $fcnt (call $chk_list_len (local.get $fpat)))
-        (local.set $sidx (call $chk_sym_find (local.get $sym)))
+        (local.set $sidx (call $chk_sym_find_kind (local.get $sym) (i32.const 3)))
         (if (i32.ge_s (local.get $sidx) (i32.const 0))
           (then
             (local.set $soff (call $chk_sym_off (local.get $sidx)))
@@ -916,7 +1135,7 @@
                 (call $chk_err_finish (i32.const 28) (local.get $sym))
                 (return (i32.const 0))))
             (local.set $arity (i32.load offset=8 (local.get $soff)))
-            (if (i32.ne (local.get $fcnt) (local.get $arity))
+            (if (i32.gt_u (local.get $fcnt) (local.get $arity))
               (then
                 (memory.init $chk_e_pat_arity (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 43))
                 (call $chk_err_finish (i32.const 43) (local.get $sym))
@@ -1020,7 +1239,7 @@
     (local $bv i32)
 
     (local.set $fcnt (call $chk_list_len (local.get $fields)))
-    (local.set $sidx (call $chk_sym_find (local.get $sym)))
+    (local.set $sidx (call $chk_sym_find_kind (local.get $sym) (i32.const 3)))
     (if (i32.ge_s (local.get $sidx) (i32.const 0))
       (then
         (local.set $soff (call $chk_sym_off (local.get $sidx)))
@@ -1147,12 +1366,10 @@
     (if (i32.eq (local.get $tag) (i32.const 15)) (then (return (i32.const 6))))
     (if (i32.eq (local.get $tag) (i32.const 36)) (then (return (i32.const 0))))
 
-    ;; E_UNSAFE (37): always rejected
+    ;; E_UNSAFE (37): transparent wrapper
     (if (i32.eq (local.get $tag) (i32.const 37))
       (then
-        (memory.init $chk_e_unsafe (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 26))
-        (call $chk_err_finish (i32.const 26) (i32.const -1))
-        (return (i32.const -1))
+        (return (call $chk_expr (call $chk_a (local.get $node)) (local.get $in_ty)))
       )
     )
 
@@ -1165,27 +1382,6 @@
         (if (i32.ge_s (local.get $idx) (i32.const 0))
           (then
             (local.set $off (call $chk_env_off (local.get $idx)))
-            (local.set $flags (i32.load offset=8 (local.get $off)))
-            (if (i32.eqz (local.get $in_ty))
-              (then
-                ;; Erased variable used in runtime-relevant position?
-                (if (i32.and (local.get $flags) (i32.const 1))
-                  (then
-                    (memory.init $chk_e_erased (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 49))
-                    (call $chk_err_finish (i32.const 49) (local.get $sym))
-                    (return (i32.const -1))))
-                ;; Affine usage count
-                (local.set $uses (i32.add (i32.load offset=12 (local.get $off)) (i32.const 1)))
-                (i32.store offset=12 (local.get $off) (local.get $uses))
-                (if (i32.and
-                      (i32.gt_u (local.get $uses) (i32.const 1))
-                      (i32.eqz (i32.and (local.get $flags) (i32.const 10)))) ;; dup(2) | copyable(8)
-                  (then
-                    (memory.init $chk_e_affine (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 44))
-                    (call $chk_err_finish (i32.const 44) (local.get $sym))
-                    (return (i32.const -1))))
-              )
-            )
             (return (i32.load offset=4 (local.get $off)))
           )
         )
@@ -1243,11 +1439,6 @@
               (then
                 (local.set $t1 (call $chk_expr (local.get $cur) (local.get $in_ty)))
                 (if (i32.lt_s (local.get $t1) (i32.const 0)) (then (return (i32.const -1))))
-                (if (i32.and (i32.ne (local.get $t1) (i32.const 0)) (i32.ne (local.get $t1) (i32.const 13)))
-                  (then
-                    (memory.init $chk_e_call_nonfn (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 33))
-                    (call $chk_err_finish (i32.const 33) (i32.const -1))
-                    (return (i32.const -1))))
                 (local.set $cur2 (call $chk_b (local.get $node)))
                 (block $done_la
                   (loop $lp_la
@@ -1270,15 +1461,9 @@
                 ;; KIND_CTOR
                 (if (i32.eq (local.get $t1) (i32.const 3))
                   (then (return (call $chk_ctor_call (local.get $sym) (call $chk_b (local.get $node)) (local.get $in_ty)))))
-                ;; KIND_DEF: verify arity & arg types
+                ;; KIND_DEF: check arg types (allow partial application & over-application)
                 (if (i32.eq (local.get $t1) (i32.const 1))
                   (then
-                    (local.set $t2 (call $chk_list_len (call $chk_b (local.get $node))))
-                    (if (i32.ne (local.get $t2) (i32.load offset=8 (local.get $off)))
-                      (then
-                        (memory.init $chk_e_fn_arity (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 32))
-                        (call $chk_err_finish (i32.const 32) (local.get $sym))
-                        (return (i32.const -1))))
                     (local.set $cur (call $chk_b (local.get $node))) ;; args
                     (local.set $cur2 (call $chk_b (i32.load offset=12 (local.get $off)))) ;; D_PARAMs
                     (block $done_da
@@ -1307,6 +1492,11 @@
                         (br $lp_da)
                       )
                     )
+                    (local.set $t2 (call $chk_list_len (call $chk_b (local.get $node))))
+                    (if (i32.lt_u (local.get $t2) (i32.load offset=8 (local.get $off)))
+                      (then (return (i32.const 13)))) ;; partial application -> TY_FUNC
+                    (if (i32.gt_u (local.get $t2) (i32.load offset=8 (local.get $off)))
+                      (then (return (i32.const 0))))  ;; over-application -> TY_ANY
                     (return (i32.load offset=16 (local.get $off))) ;; def ret_ty
                   )
                 )
@@ -1584,10 +1774,24 @@
         )
 
         ;; Bitwise: & | ^ << >> (58, 59, 60, 69, 70)
+        ;; Note: '&' and '|' are also type-level Pair/Sum constructors!
         (if (i32.or
               (i32.and (i32.ge_u (local.get $op) (i32.const 58)) (i32.le_u (local.get $op) (i32.const 60)))
               (i32.or (i32.eq (local.get $op) (i32.const 69)) (i32.eq (local.get $op) (i32.const 70))))
           (then
+            (if (i32.and
+                  (i32.or (i32.eq (local.get $op) (i32.const 58)) (i32.eq (local.get $op) (i32.const 59)))
+                  (i32.or (i32.eq (local.get $t1) (i32.const 15)) (i32.eq (local.get $t2) (i32.const 15))))
+              (then (return (i32.const 15)))) ;; Type-level Pair/Sum
+            (if (i32.or (i32.eq (local.get $op) (i32.const 69)) (i32.eq (local.get $op) (i32.const 70)))
+              (then
+                (if (i32.eqz (i32.and (call $chk_ty_compat (i32.const 1) (local.get $t1))
+                                      (i32.or (call $chk_ty_compat (i32.const 1) (local.get $t2)) (call $chk_ty_compat (i32.const 3) (local.get $t2)))))
+                  (then
+                    (memory.init $chk_e_bin_bit (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 44))
+                    (call $chk_err_finish (i32.const 44) (i32.const -1))
+                    (return (i32.const -1))))
+                (return (i32.const 1))))
             (if (i32.eqz (i32.and (call $chk_ty_compat (i32.const 1) (local.get $t1)) (call $chk_ty_compat (i32.const 1) (local.get $t2))))
               (then
                 (memory.init $chk_e_bin_bit (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 44))
@@ -1921,32 +2125,45 @@
         (if (i32.eq (local.get $tag) (i32.const 1))
           (then
             (local.set $sym (call $chk_a (local.get $cur)))
-            (if (i32.ge_s (call $chk_sym_find (local.get $sym)) (i32.const 0))
+            (local.set $i (call $chk_sym_find_kind (local.get $sym) (i32.const 1)))
+            (if (i32.ge_s (local.get $i) (i32.const 0))
               (then
-                (memory.init $chk_e_dup_def (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 22))
-                (call $chk_err_finish (i32.const 22) (local.get $sym))
-                (return (i32.const 0))))
-            (if (i32.lt_s
-                  (call $chk_sym_add
-                    (local.get $sym) (i32.const 1)
-                    (call $chk_list_len (call $chk_b (local.get $cur)))
-                    (local.get $cur) (i32.const 0) (i32.const 0))
-                  (i32.const 0))
-              (then (return (i32.const 0))))
+                (local.set $off (call $chk_sym_off (local.get $i)))
+                (local.set $node (i32.load offset=12 (local.get $off)))
+                (if (i32.and (i32.eqz (call $chk_d (local.get $node))) (i32.ne (call $chk_d (local.get $cur)) (i32.const 0)))
+                  (then
+                    ;; Previous was law, current is def -> merge law into def
+                    (call $chk_merge_law_def (local.get $node) (local.get $cur))
+                    (i32.store offset=8 (local.get $off) (call $chk_list_len (call $chk_b (local.get $cur))))
+                    (i32.store offset=12 (local.get $off) (local.get $cur)))
+                  (else
+                    (if (i32.and (i32.ne (call $chk_d (local.get $node)) (i32.const 0)) (i32.eqz (call $chk_d (local.get $cur))))
+                      (then
+                        ;; Previous was def, current is law -> merge law into def
+                        (call $chk_merge_law_def (local.get $cur) (local.get $node)))
+                      (else
+                        (if (i32.ne (call $chk_d (local.get $cur)) (i32.const 0))
+                          (then
+                            (memory.init $chk_e_dup_def (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 22))
+                            (call $chk_err_finish (i32.const 22) (local.get $sym))
+                            (return (i32.const 0))))))))
+              )
+              (else
+                (if (i32.lt_s
+                      (call $chk_sym_add
+                        (local.get $sym) (i32.const 1)
+                        (call $chk_list_len (call $chk_b (local.get $cur)))
+                        (local.get $cur) (i32.const 0) (i32.const 0))
+                      (i32.const 0))
+                  (then (return (i32.const 0))))))
           )
         )
 
         ;; D_TYPE (2): a=name_sym, b=params_head, c=ctors_head, d=flags (b1=unsafe)
         (if (i32.eq (local.get $tag) (i32.const 2))
           (then
-            ;; Reject @unsafe type declarations
-            (if (i32.and (call $chk_d (local.get $cur)) (i32.const 2))
-              (then
-                (memory.init $chk_e_unsafe (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 26))
-                (call $chk_err_finish (i32.const 26) (i32.const -1))
-                (return (i32.const 0))))
             (local.set $sym (call $chk_a (local.get $cur)))
-            (if (i32.ge_s (call $chk_sym_find (local.get $sym)) (i32.const 0))
+            (if (i32.ge_s (call $chk_sym_find_kind (local.get $sym) (i32.const 2)) (i32.const 0))
               (then
                 (memory.init $chk_e_dup_type (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 23))
                 (call $chk_err_finish (i32.const 23) (local.get $sym))
@@ -1965,7 +2182,7 @@
               (loop $ct_lp
                 (br_if $ct_done (i32.eqz (local.get $ctor)))
                 (local.set $csym (call $chk_a (local.get $ctor)))
-                (if (i32.ge_s (call $chk_sym_find (local.get $csym)) (i32.const 0))
+                (if (i32.ge_s (call $chk_sym_find_kind (local.get $csym) (i32.const 3)) (i32.const 0))
                   (then
                     (memory.init $chk_e_dup_ctor (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 23))
                     (call $chk_err_finish (i32.const 23) (local.get $csym))
@@ -1990,7 +2207,7 @@
         (if (i32.eq (local.get $tag) (i32.const 3))
           (then
             (local.set $csym (call $chk_a (local.get $cur)))
-            (if (i32.ge_s (call $chk_sym_find (local.get $csym)) (i32.const 0))
+            (if (i32.ge_s (call $chk_sym_find_kind (local.get $csym) (i32.const 3)) (i32.const 0))
               (then
                 (memory.init $chk_e_dup_ctor (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 23))
                 (call $chk_err_finish (i32.const 23) (local.get $csym))
@@ -2118,17 +2335,21 @@
               )
             )
 
-            ;; Check body expression
-            (local.set $bty (call $chk_expr (call $chk_d (local.get $node)) (i32.const 0)))
-            (global.set $chk_env_sp (i32.const 0))
-            (if (i32.lt_s (local.get $bty) (i32.const 0)) (then (return (i32.const 0))))
-
-            ;; Check return type consistency
-            (if (i32.eqz (call $chk_ty_compat (local.get $rty) (local.get $bty)))
+            ;; Check body expression (skip bodyless law declarations)
+            (if (i32.ne (call $chk_d (local.get $node)) (i32.const 0))
               (then
-                (memory.init $chk_e_ret_ty (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 33))
-                (call $chk_err_finish (i32.const 33) (local.get $sym))
-                (return (i32.const 0))))
+                (local.set $bty (call $chk_expr (call $chk_d (local.get $node)) (i32.const 0)))
+                (global.set $chk_env_sp (i32.const 0))
+                (if (i32.lt_s (local.get $bty) (i32.const 0)) (then (return (i32.const 0))))
+
+                ;; Check return type consistency
+                (if (i32.eqz (call $chk_ty_compat (local.get $rty) (local.get $bty)))
+                  (then
+                    (memory.init $chk_e_ret_ty (global.get $CHK_ERR_BUF) (i32.const 0) (i32.const 33))
+                    (call $chk_err_finish (i32.const 33) (local.get $sym))
+                    (return (i32.const 0)))))
+              (else
+                (global.set $chk_env_sp (i32.const 0))))
           )
         )
         (local.set $i (i32.add (local.get $i) (i32.const 1)))

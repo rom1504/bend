@@ -576,12 +576,12 @@
         (return (call $ast_new (i32.const 51) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)))
       )
     )
-    ;; Prefix + / - / ~ on pattern variable (e.g. +x, -x, +_)
+    ;; Prefix + / - / ~ on pattern variable (e.g. +x, -x, ~x, +_)
     (local.set $flags (i32.const 0))
-    (if (i32.eq (local.get $k) (i32.const 53)) ;; '+'
+    (if (i32.or (i32.eq (local.get $k) (i32.const 53)) (i32.eq (local.get $k) (i32.const 61))) ;; '+' or '~'
       (then (local.set $flags (i32.const 2)) (call $tk_adv))
       (else
-        (if (i32.or (i32.eq (local.get $k) (i32.const 54)) (i32.eq (local.get $k) (i32.const 61))) ;; '-' or '~'
+        (if (i32.eq (local.get $k) (i32.const 54)) ;; '-'
           (then (local.set $flags (i32.const 1)) (call $tk_adv)))
       )
     )
@@ -644,8 +644,8 @@
           (then (local.set $flags (i32.or (local.get $flags) (i32.const 2))) (call $tk_adv) (br $qlp)))
         (if (i32.eq (local.get $k) (i32.const 58)) ;; '&'
           (then (local.set $flags (i32.or (local.get $flags) (i32.const 4))) (call $tk_adv) (br $qlp)))
-        (if (i32.eq (local.get $k) (i32.const 61)) ;; '~'
-          (then (local.set $flags (i32.or (local.get $flags) (i32.const 1))) (call $tk_adv) (br $qlp)))
+        (if (i32.eq (local.get $k) (i32.const 61)) ;; '~' (template param, runtime-usable & duplicable)
+          (then (local.set $flags (i32.or (local.get $flags) (i32.const 2))) (call $tk_adv) (br $qlp)))
         (br $qdone)
       )
     )
@@ -1000,14 +1000,15 @@
           )
         )
 
-        ;; Special 2-token list cons operator '<>' (prec 5, right-assoc)
+        ;; Special 2-token list cons operator '<>' (prec 5, right-assoc) -> E_CTOR("Con", [lhs, rhs])
         (if (i32.and (i32.eq (local.get $k) (i32.const 65))
               (i32.eq (local.get $k1) (i32.const 67)))
           (then
             (br_if $done (i32.lt_u (i32.const 5) (local.get $min_p)))
             (call $tk_adv) (call $tk_adv)
             (local.set $rhs (call $p_bin (i32.const 5) (local.get $no_gt)))
-            (local.set $lhs (call $ast_new (i32.const 23) (i32.const 71) (local.get $lhs) (local.get $rhs) (i32.const 0)))
+            (call $ast_set_next (local.get $lhs) (local.get $rhs))
+            (local.set $lhs (call $ast_new (i32.const 21) (call $sym_intern (i32.const 0xA028) (i32.const 3)) (local.get $lhs) (i32.const 0) (i32.const 0)))
             (br $lp)
           )
         )
@@ -1062,23 +1063,27 @@
     (local $v i32)
     (local $sub i32)
     (local.set $k (call $tk_k))
-    ;; Quantifier literals &0, &1, &2
+    ;; Quantifier literals &0, &1, &2 -> transparent U32 literal
     (if (i32.and (i32.eq (local.get $k) (i32.const 58))
           (i32.eq (call $tk_k_at (i32.add (global.get $p_pos) (i32.const 1))) (i32.const 5)))
       (then
         (call $tk_adv)
         (local.set $v (call $tk_v))
         (call $tk_adv)
-        (return (call $ast_new (i32.const 24) (i32.const 58)
-          (call $ast_new (i32.const 11) (local.get $v) (i32.const 0) (i32.const 0) (i32.const 0))
-          (i32.const 0) (i32.const 0)))
+        (return (call $ast_new (i32.const 11) (local.get $v) (i32.const 0) (i32.const 0) (i32.const 0)))
       )
     )
-    ;; Unary '-', '!', '~', '+'
+    ;; Template argument prefix '~' -> transparent wrapper
+    (if (i32.eq (local.get $k) (i32.const 61)) ;; ~
+      (then
+        (call $tk_adv)
+        (return (call $p_unary))
+      )
+    )
+    ;; Unary '-', '!', '+'
     (if (i32.or (i32.eq (local.get $k) (i32.const 54)) ;; -
           (i32.or (i32.eq (local.get $k) (i32.const 62)) ;; !
-            (i32.or (i32.eq (local.get $k) (i32.const 61)) ;; ~
-              (i32.eq (local.get $k) (i32.const 53))))) ;; +
+            (i32.eq (local.get $k) (i32.const 53)))) ;; +
       (then
         (call $tk_adv)
         ;; Fold unary '-' directly on F32 literal (IEEE-754 sign bit flip)
@@ -1369,20 +1374,23 @@
         ;; Check for array literal [val : Ty * Len] or [val : Ty ^ Depth]
         (if (call $tk_eat (i32.const 46)) ;; ':'
           (then
-            (local.set $ty (call $p_bin (i32.const 1) (i32.const 0)))
-            ;; Note: '*' or '^' may already have been parsed inside $p_bin, or check if more tokens
-            (if (i32.or (call $tk_eat (i32.const 55)) (call $tk_eat (i32.const 60)))
+            (local.set $ty (call $p_postfix))
+            (local.set $e2 (i32.const 0))
+            (local.set $node (i32.const 0)) ;; mode: 0=list, 1=*len, 2=^depth
+            (if (call $tk_eat (i32.const 55)) ;; '*'
               (then
                 (local.set $e2 (call $p_expr (i32.const 0)))
-                (call $ast_set_next (local.get $ty) (local.get $e2))
-              )
-            )
+                (local.set $node (i32.const 1)))
+              (else
+                (if (call $tk_eat (i32.const 60)) ;; '^'
+                  (then
+                    (local.set $e2 (call $p_expr (i32.const 0)))
+                    (local.set $node (i32.const 2))))))
             (call $tk_expect (i32.const 45)) ;; ']'
-            (call $ast_set_next (local.get $e) (local.get $ty))
-            (return (call $ast_new (i32.const 30) (local.get $e) (i32.const 0) (i32.const 0) (i32.const 0)))
+            (return (call $ast_new (i32.const 30) (local.get $e) (local.get $ty) (local.get $e2) (local.get $node)))
           )
         )
-        ;; List literal [e1, e2, ...]
+        ;; List literal [e1, e2, ...] or annotated array [e1, e2, ... : Ty]
         (local.set $head (local.get $e))
         (local.set $tail (local.get $e))
         (block $ldone
@@ -1395,6 +1403,18 @@
             (br $llp)
           )
         )
+        (if (call $tk_eat (i32.const 46)) ;; ':' -> typed array literal [e1, e2 : T]
+          (then
+            (local.set $ty (call $p_postfix))
+            (local.set $e2 (i32.const 0))
+            (local.set $node (i32.const 0))
+            (if (call $tk_eat (i32.const 55))
+              (then (local.set $e2 (call $p_expr (i32.const 0))) (local.set $node (i32.const 1)))
+              (else
+                (if (call $tk_eat (i32.const 60))
+                  (then (local.set $e2 (call $p_expr (i32.const 0))) (local.set $node (i32.const 2))))))
+            (call $tk_expect (i32.const 45)) ;; ']'
+            (return (call $ast_new (i32.const 30) (local.get $head) (local.get $ty) (local.get $e2) (local.get $node)))))
         (call $tk_expect (i32.const 45)) ;; ']'
         (return (call $ast_new (i32.const 28) (local.get $head) (i32.const 0) (i32.const 0) (i32.const 0)))
       )
@@ -1433,7 +1453,12 @@
             (local.set $cs (call $ast_new (i32.const 20) (local.get $pat) (local.get $body) (i32.const 0) (i32.const 0)))
           )
           (else
+            ;; Fallback term in lambda-match (e.g. `n => body` or nested `\{...}`) is applied to the scrutinee!
             (local.set $body (call $p_expr (i32.const 0)))
+            (local.set $cname (call $sym_intern (i32.const 0x0000A3C8) (i32.const 1)))
+            (local.set $body (call $ast_new (i32.const 16) (local.get $body)
+              (call $ast_new (i32.const 10) (local.get $cname) (i32.const 0) (i32.const 0) (i32.const 0))
+              (i32.const 0) (i32.const 0)))
             (local.set $pat (call $ast_new (i32.const 51) (i32.const 0) (i32.const 0) (i32.const 0) (i32.const 0)))
             (local.set $cs (call $ast_new (i32.const 20) (local.get $pat) (local.get $body) (i32.const 0) (i32.const 0)))
           )
@@ -1448,7 +1473,13 @@
     )
     (call $tk_expect (i32.const 43)) ;; '}'
     (global.set $p_in_lmat (local.get $prev_lm))
-    (call $ast_new (i32.const 19) (i32.const 0) (local.get $head) (i32.const 0) (i32.const 0))
+    ;; Wrap as E_LAM(D_PARAM("__lm"), E_MATCH(E_VAR("__lm"), head))
+    (local.set $cname (call $sym_intern (i32.const 0x0000A3C8) (i32.const 1))) ;; reuse unique synthetic sym
+    (local.set $pat (call $ast_new (i32.const 4) (local.get $cname) (i32.const 0) (i32.const 0) (i32.const 0)))
+    (local.set $body (call $ast_new (i32.const 19)
+      (call $ast_new (i32.const 10) (local.get $cname) (i32.const 0) (i32.const 0) (i32.const 0))
+      (local.get $head) (i32.const 0) (i32.const 0)))
+    (call $ast_new (i32.const 17) (local.get $pat) (local.get $body) (i32.const 0) (i32.const 0))
   )
 
   ;; ==========================================================================
@@ -2275,7 +2306,7 @@
                 (br_if $ldone (global.get $p_err))
                 (br_if $ldone (i32.eq (call $tk_k) (i32.const 3))) ;; DEDENT
                 (br_if $ldone (i32.eqz (call $tk_k)))
-                (if (i32.or (call $cur_is_kw_for) (call $cur_is_kw_exs))
+                (if (call $cur_is_kw_for)
                   (then
                     (call $tk_adv)
                     (local.set $pm (call $p_param (i32.const 0)))
@@ -2292,6 +2323,18 @@
                     (br $llp)
                   )
                 )
+                (if (call $cur_is_kw_exs)
+                  (then
+                    ;; exs y: T wraps the remaining return type in E_ALL(pm, rest)
+                    (call $tk_adv)
+                    (local.set $pm (call $p_param (i32.const 0)))
+                    (if (call $cur_is_kw_where)
+                      (then
+                        (call $tk_adv)
+                        (drop (call $p_expr (i32.const 0)))))
+                    (call $skip_nl)
+                    (local.set $body (call $ast_new (i32.const 26) (local.get $pm) (call $p_block (i32.const 1)) (i32.const 0) (i32.const 0)))
+                    (br $ldone)))
                 (local.set $body (call $p_block (i32.const 1)))
                 (br $ldone)
               )

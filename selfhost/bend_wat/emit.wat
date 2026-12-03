@@ -25,23 +25,28 @@
   (global $EM_USER_FN_BASE    i32 (i32.const 18))
 
   ;; Per-function emitter scratch state
-  (global $em_tmp_base  (mut i32) (i32.const 0))
-  (global $em_nest      (mut i32) (i32.const 0))
+  (global $em_tmp_base   (mut i32) (i32.const 0))
+  (global $em_nest       (mut i32) (i32.const 0))
+  (global $em_opt_lvl    (mut i32) (i32.const 0))
+  (global $em_cur_fid    (mut i32) (i32.const -1))
+  (global $em_cur_arity  (mut i32) (i32.const 0))
+  (global $em_is_self_tco (mut i32) (i32.const 0))
+  (global $em_loop_depth (mut i32) (i32.const 0))
 
-  ;; Static strings for Wasm binary headers (0x0000C000..0x0000C1FF)
-  (data (i32.const 0x0000C000) "\00asm\01\00\00\00") ;; 8 B magic+version
-  (data (i32.const 0x0000C010) "env")                 ;; 3 B
-  (data (i32.const 0x0000C018) "io_write")            ;; 8 B
-  (data (i32.const 0x0000C028) "io_write_u32")        ;; 12 B
-  (data (i32.const 0x0000C040) "memory")              ;; 6 B
-  (data (i32.const 0x0000C048) "main")                ;; 4 B
+  ;; Static strings for Wasm binary headers (0x0000F800..0x0000F9FF, safe above check.wat 0xF400)
+  (data (i32.const 0x0000F800) "\00asm\01\00\00\00") ;; 8 B magic+version
+  (data (i32.const 0x0000F810) "env")                 ;; 3 B
+  (data (i32.const 0x0000F818) "io_write")            ;; 8 B
+  (data (i32.const 0x0000F828) "io_write_u32")        ;; 12 B
+  (data (i32.const 0x0000F840) "memory")              ;; 6 B
+  (data (i32.const 0x0000F848) "main")                ;; 4 B
   ;; Prebuilt runtime data segment for 0x0010..0x0035 (37 bytes):
   ;; 0x10: '\n', 0,0,0
   ;; 0x14: [12, 0x20, 4]  ("True" slice node)
   ;; 0x20: "True"
   ;; 0x24: [12, 0x30, 5]  ("False" slice node)
   ;; 0x30: "False"
-  (data (i32.const 0x0000C060) "\0a\00\00\00\0c\00\00\00\20\00\00\00\04\00\00\00True\0c\00\00\00\30\00\00\00\05\00\00\00False")
+  (data (i32.const 0x0000F860) "\0a\00\00\00\0c\00\00\00\20\00\00\00\04\00\00\00True\0c\00\00\00\30\00\00\00\05\00\00\00False")
 
   ;; Little-endian i32 output helper (for Data section words)
   (func $em_u32_le (param $v i32)
@@ -60,6 +65,14 @@
   (func $em_i32_const (param $v i32)
     (call $out_u8 (i32.const 0x41))
     (call $out_sleb (local.get $v))
+  )
+  (func $em_f32_const (param $bits i32)
+    (call $out_u8 (i32.const 0x43))
+    (call $em_u32_le (local.get $bits))
+  )
+  (func $em_simd_op (param $op i32)
+    (call $out_u8 (i32.const 0xfd))
+    (call $out_uleb (local.get $op))
   )
   (func $em_local_get (param $i i32)
     (call $out_u8 (i32.const 0x20))
@@ -98,18 +111,26 @@
     (call $out_uleb (local.get $off))
   )
 
-  ;; Begin/end a function body with `n_extra_i32_locals` locals
-  (func $em_body_begin (param $n_extra i32) (result i32)
+  ;; Begin/end a function body with `n_extra_i32_locals` locals (+ optional v128 locals)
+  (func $em_body_begin_ex (param $n_extra i32) (param $n_v128 i32) (result i32)
     (local $pos i32)
+    (local $ng i32)
     (local.set $pos (call $out_reserve_len))
+    (local.set $ng (i32.add (i32.gt_u (local.get $n_extra) (i32.const 0)) (i32.gt_u (local.get $n_v128) (i32.const 0))))
+    (call $out_uleb (local.get $ng))
     (if (i32.gt_u (local.get $n_extra) (i32.const 0))
       (then
-        (call $out_uleb (i32.const 1))
         (call $out_uleb (local.get $n_extra))
-        (call $out_u8 (i32.const 0x7f)))
-      (else
-        (call $out_uleb (i32.const 0))))
+        (call $out_u8 (i32.const 0x7f))))
+    (if (i32.gt_u (local.get $n_v128) (i32.const 0))
+      (then
+        (call $out_uleb (local.get $n_v128))
+        (call $out_u8 (i32.const 0x7b)))) ;; v128
     (local.get $pos)
+  )
+
+  (func $em_body_begin (param $n_extra i32) (result i32)
+    (call $em_body_begin_ex (local.get $n_extra) (i32.const 0))
   )
 
   (func $em_body_end (param $pos i32)
@@ -157,6 +178,11 @@
       (call $out_u8 (i32.const 0x6a)) ;; add
       (call $out_u8 (i32.const 0x40)) (call $out_u8 (i32.const 0)) ;; memory.grow
       (call $out_u8 (i32.const 0x1a)) ;; drop
+      ;; global.set 1 ($hp_limit) = memory.size << 16
+      (call $out_u8 (i32.const 0x3f)) (call $out_u8 (i32.const 0))
+      (call $em_i32_const (i32.const 16))
+      (call $out_u8 (i32.const 0x74))
+      (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.const 1))
     (call $out_u8 (i32.const 0x0b)) ;; end if
     ;; global.set 0 = end; return ptr
     (call $em_local_get (i32.const 2))
@@ -605,6 +631,248 @@
   )
 
   ;; ==========================================================================
+  ;; Unboxed F32 Expression Chain Emitter (-O2, eliminates reinterpret pairs)
+  ;; ==========================================================================
+
+  (func $em_expr_f32 (param $id i32)
+    (local $off i32)
+    (local $op i32)
+    (local $a i32)
+    (local $b i32)
+    (local $c i32)
+    (if (i32.eqz (local.get $id))
+      (then (call $em_f32_const (i32.const 0)) (return)))
+    (local.set $off (call $ir_off (local.get $id)))
+    (local.set $op (i32.load          (local.get $off)))
+    (local.set $a  (i32.load offset=4 (local.get $off)))
+    (local.set $b  (i32.load offset=8 (local.get $off)))
+    (local.set $c  (i32.load offset=12 (local.get $off)))
+    ;; IR_CONST -> direct f32.const
+    (if (i32.eq (local.get $op) (i32.const 1))
+      (then (call $em_f32_const (local.get $a)) (return)))
+    ;; IR_BINOP f32.add/sub/mul/div (20..23)
+    (if (i32.and (i32.eq (local.get $op) (i32.const 5))
+                 (i32.and (i32.ge_u (local.get $a) (i32.const 20)) (i32.le_u (local.get $a) (i32.const 23))))
+      (then
+        (call $em_expr_f32 (local.get $b))
+        (call $em_expr_f32 (local.get $c))
+        (if (i32.eq (local.get $a) (i32.const 20)) (then (call $out_u8 (i32.const 0x92)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 21)) (then (call $out_u8 (i32.const 0x93)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 22)) (then (call $out_u8 (i32.const 0x94)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 23)) (then (call $out_u8 (i32.const 0x95)) (return)))
+        (return)))
+    ;; IR_UNOP f32 neg(3)/sqrt(4)/abs(5)/floor(6) and u32_to_f32(7)
+    (if (i32.eq (local.get $op) (i32.const 6))
+      (then
+        (if (i32.eq (local.get $a) (i32.const 3)) (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x8c)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 4)) (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x91)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 5)) (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x8b)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 6)) (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x8e)) (return)))
+        (if (i32.eq (local.get $a) (i32.const 7)) (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xb3)) (return)))))
+    ;; Fallback: emit i32 bits and reinterpret as f32
+    (call $em_expr (local.get $id))
+    (call $out_u8 (i32.const 0xbe)) ;; f32.reinterpret_i32
+  )
+
+  ;; ==========================================================================
+  ;; Wasm SIMD128 (i32x4 & f32x4) Vectorized Loop Emitter (-O2)
+  ;; ==========================================================================
+
+  (func $em_v128_expr (param $id i32) (param $idx_loc i32) (param $is_f32 i32)
+    (local $off i32)
+    (local $op i32)
+    (local $a i32)
+    (local $b i32)
+    (local $c i32)
+    (local.set $off (call $ir_off (local.get $id)))
+    (local.set $op (i32.load          (local.get $off)))
+    (local.set $a  (i32.load offset=4 (local.get $off)))
+    (local.set $b  (i32.load offset=8 (local.get $off)))
+    (local.set $c  (i32.load offset=12 (local.get $off)))
+
+    ;; IR_CONST -> f32x4.splat or i32x4.splat
+    (if (i32.eq (local.get $op) (i32.const 1))
+      (then
+        (if (local.get $is_f32)
+          (then (call $em_f32_const (local.get $a)) (call $em_simd_op (i32.const 19))) ;; f32x4.splat
+          (else (call $em_i32_const (local.get $a)) (call $em_simd_op (i32.const 17)))) ;; i32x4.splat
+        (return)))
+
+    ;; IR_LOCAL_GET
+    (if (i32.eq (local.get $op) (i32.const 2))
+      (then
+        ;; Loop index i -> i32x4.add(i32x4.splat(i), v128.const [0,1,2,3])
+        (if (i32.eq (local.get $a) (local.get $idx_loc))
+          (then
+            (call $em_local_get (local.get $idx_loc))
+            (call $em_simd_op (i32.const 17)) ;; i32x4.splat
+            (call $em_simd_op (i32.const 12)) ;; v128.const [0,1,2,3]
+            (call $em_u32_le (i32.const 0))
+            (call $em_u32_le (i32.const 1))
+            (call $em_u32_le (i32.const 2))
+            (call $em_u32_le (i32.const 3))
+            (call $em_simd_op (i32.const 174)) ;; i32x4.add
+            (return)))
+        ;; Loop-invariant parameter -> splat
+        (if (local.get $is_f32)
+          (then
+            (call $em_local_get (local.get $a))
+            (call $out_u8 (i32.const 0xbe)) ;; f32.reinterpret_i32
+            (call $em_simd_op (i32.const 19))) ;; f32x4.splat
+          (else
+            (call $em_local_get (local.get $a))
+            (call $em_simd_op (i32.const 17)))) ;; i32x4.splat
+        (return)))
+
+    ;; IR_ARR_GET(arr_param, idx_loc) -> v128.load align=2 offset=0
+    (if (i32.eq (local.get $op) (i32.const 17))
+      (then
+        (call $em_local_get (i32.load offset=4 (call $ir_off (local.get $a))))
+        (call $em_load (i32.const 8)) ;; arr.data_ptr
+        (call $em_local_get (local.get $idx_loc))
+        (call $em_i32_const (i32.const 2))
+        (call $out_u8 (i32.const 0x74)) ;; shl
+        (call $out_u8 (i32.const 0x6a)) ;; add
+        (call $em_simd_op (i32.const 0)) ;; v128.load
+        (call $out_u8 (i32.const 0x02))  ;; align=2 (4-byte)
+        (call $out_u8 (i32.const 0x00))  ;; offset=0
+        (return)))
+
+    ;; IR_BINOP
+    (if (i32.eq (local.get $op) (i32.const 5))
+      (then
+        (call $em_v128_expr (local.get $b) (local.get $idx_loc) (local.get $is_f32))
+        (call $em_v128_expr (local.get $c) (local.get $idx_loc) (local.get $is_f32))
+        (if (i32.eq (local.get $a) (i32.const 0))  (then (call $em_simd_op (i32.const 174)) (return))) ;; i32x4.add
+        (if (i32.eq (local.get $a) (i32.const 1))  (then (call $em_simd_op (i32.const 177)) (return))) ;; i32x4.sub
+        (if (i32.eq (local.get $a) (i32.const 2))  (then (call $em_simd_op (i32.const 181)) (return))) ;; i32x4.mul
+        (if (i32.eq (local.get $a) (i32.const 20)) (then (call $em_simd_op (i32.const 228)) (return))) ;; f32x4.add
+        (if (i32.eq (local.get $a) (i32.const 21)) (then (call $em_simd_op (i32.const 229)) (return))) ;; f32x4.sub
+        (if (i32.eq (local.get $a) (i32.const 22)) (then (call $em_simd_op (i32.const 230)) (return))) ;; f32x4.mul
+        (if (i32.eq (local.get $a) (i32.const 23)) (then (call $em_simd_op (i32.const 231)) (return))) ;; f32x4.div
+        (return)))
+
+    ;; IR_UNOP
+    (if (i32.eq (local.get $op) (i32.const 6))
+      (then
+        (call $em_v128_expr (local.get $b) (local.get $idx_loc) (local.get $is_f32))
+        (if (i32.eq (local.get $a) (i32.const 3)) (then (call $em_simd_op (i32.const 225)) (return))) ;; f32x4.neg
+        (if (i32.eq (local.get $a) (i32.const 4)) (then (call $em_simd_op (i32.const 227)) (return))) ;; f32x4.sqrt
+        (if (i32.eq (local.get $a) (i32.const 5)) (then (call $em_simd_op (i32.const 224)) (return))) ;; f32x4.abs
+        (return)))
+  )
+
+  ;; Emit 4-wide SIMD128 vector prologue loop before scalar tail loop
+  (func $em_simd_prologue (param $doff i32) (param $v_acc_loc i32)
+    (local $kind i32)
+    (local $idx_loc i32)
+    (local $len_loc i32)
+    (local $tgt_loc i32)
+    (local $val_expr i32)
+    (local $is_f32 i32)
+    (local $lane i32)
+
+    (local.set $kind     (i32.load          (local.get $doff)))
+    (local.set $idx_loc  (i32.load offset=4 (local.get $doff)))
+    (local.set $len_loc  (i32.load offset=8 (local.get $doff)))
+    (local.set $tgt_loc  (i32.load offset=12 (local.get $doff)))
+    (local.set $val_expr (i32.load offset=16 (local.get $doff)))
+    (local.set $is_f32   (i32.or (i32.eq (local.get $kind) (i32.const 2)) (i32.eq (local.get $kind) (i32.const 4))))
+
+    ;; Reduction init: $v_acc = i32x4.splat(0) for kind==3 (i32x4 reduction)
+    (if (i32.eq (local.get $kind) (i32.const 3))
+      (then
+        (call $em_i32_const (i32.const 0))
+        (call $em_simd_op (i32.const 17)) ;; i32x4.splat(0)
+        (call $em_local_set (local.get $v_acc_loc))))
+
+    ;; block $vdone { loop $vlp { ... } }
+    (call $out_u8 (i32.const 0x02)) (call $out_u8 (i32.const 0x40))
+      (call $out_u8 (i32.const 0x03)) (call $out_u8 (i32.const 0x40))
+        ;; if (i >= n) br $vdone
+        (call $em_local_get (local.get $idx_loc))
+        (call $em_local_get (local.get $len_loc))
+        (call $out_u8 (i32.const 0x4f)) ;; i32.ge_u
+        (call $out_u8 (i32.const 0x0d)) (call $out_u8 (i32.const 1))
+        ;; if ((n - i) < 4) br $vdone
+        (call $em_local_get (local.get $len_loc))
+        (call $em_local_get (local.get $idx_loc))
+        (call $out_u8 (i32.const 0x6b)) ;; i32.sub
+        (call $em_i32_const (i32.const 4))
+        (call $out_u8 (i32.const 0x49)) ;; i32.lt_u
+        (call $out_u8 (i32.const 0x0d)) (call $out_u8 (i32.const 1))
+
+        (if (i32.le_u (local.get $kind) (i32.const 2))
+          (then
+            ;; Map: v128.store(dst.data + (i << 2), vec(val_expr))
+            (call $em_local_get (local.get $tgt_loc))
+            (call $em_load (i32.const 8))
+            (call $em_local_get (local.get $idx_loc))
+            (call $em_i32_const (i32.const 2))
+            (call $out_u8 (i32.const 0x74))
+            (call $out_u8 (i32.const 0x6a))
+            (call $em_v128_expr (local.get $val_expr) (local.get $idx_loc) (local.get $is_f32))
+            (call $em_simd_op (i32.const 11)) ;; v128.store
+            (call $out_u8 (i32.const 0x02))   ;; align=2
+            (call $out_u8 (i32.const 0x00)))  ;; offset=0
+          (else
+            (if (i32.eq (local.get $kind) (i32.const 3))
+              (then
+                ;; i32x4 Reduction (100% associative/bit-exact): $v_acc = i32x4.add($v_acc, vec(val_expr))
+                (call $em_local_get (local.get $v_acc_loc))
+                (call $em_v128_expr (local.get $val_expr) (local.get $idx_loc) (i32.const 0))
+                (call $em_simd_op (i32.const 174)) ;; i32x4.add
+                (call $em_local_set (local.get $v_acc_loc)))
+              (else
+                ;; f32x4 Reduction (bit-exact IEEE-754 order): compute 4-wide v128, then fold lanes 0..3 into acc
+                (call $em_v128_expr (local.get $val_expr) (local.get $idx_loc) (i32.const 1))
+                (call $em_local_set (local.get $v_acc_loc))
+                (call $em_local_get (local.get $tgt_loc))
+                (call $out_u8 (i32.const 0xbe)) ;; f32.reinterpret_i32
+                (local.set $lane (i32.const 0))
+                (block $h4_done
+                  (loop $h4_lp
+                    (br_if $h4_done (i32.ge_u (local.get $lane) (i32.const 4)))
+                    (call $em_local_get (local.get $v_acc_loc))
+                    (call $em_simd_op (i32.const 31)) ;; f32x4.extract_lane
+                    (call $out_u8 (local.get $lane))
+                    (call $out_u8 (i32.const 0x92))   ;; f32.add
+                    (local.set $lane (i32.add (local.get $lane) (i32.const 1)))
+                    (br $h4_lp)
+                  )
+                )
+                (call $out_u8 (i32.const 0xbc)) ;; i32.reinterpret_f32
+                (call $em_local_set (local.get $tgt_loc))))))
+
+        ;; i += 4; br $vlp
+        (call $em_local_get (local.get $idx_loc))
+        (call $em_i32_const (i32.const 4))
+        (call $out_u8 (i32.const 0x6a))
+        (call $em_local_set (local.get $idx_loc))
+        (call $out_u8 (i32.const 0x0c)) (call $out_u8 (i32.const 0))
+      (call $out_u8 (i32.const 0x0b))
+    (call $out_u8 (i32.const 0x0b))
+
+    ;; Horizontal reduction epilogue for kind 3 (i32x4)
+    (if (i32.eq (local.get $kind) (i32.const 3))
+      (then
+        (call $em_local_get (local.get $tgt_loc))
+        (local.set $lane (i32.const 0))
+        (block $h3_done
+          (loop $h3_lp
+            (br_if $h3_done (i32.ge_u (local.get $lane) (i32.const 4)))
+            (call $em_local_get (local.get $v_acc_loc))
+            (call $em_simd_op (i32.const 27)) ;; i32x4.extract_lane
+            (call $out_u8 (local.get $lane))
+            (call $out_u8 (i32.const 0x6a))   ;; i32.add
+            (local.set $lane (i32.add (local.get $lane) (i32.const 1)))
+            (br $h3_lp)
+          )
+        )
+        (call $em_local_set (local.get $tgt_loc))))
+  )
+
+  ;; ==========================================================================
   ;; IR Expression -> Wasm Bytecode Emitter
   ;; ==========================================================================
 
@@ -665,13 +933,18 @@
             (call $em_expr (local.get $c))
             (call $em_call (global.get $EM_FN_STR_CONCAT))
             (return)))
-        ;; 20..29: F32 binary ops
+        ;; 20..29: F32 binary ops (at -O2, use unboxed f32 chains!)
         (if (i32.and (i32.ge_u (local.get $a) (i32.const 20)) (i32.le_u (local.get $a) (i32.const 29)))
           (then
-            (call $em_expr (local.get $b))
-            (call $out_u8 (i32.const 0xbe)) ;; f32.reinterpret_i32
-            (call $em_expr (local.get $c))
-            (call $out_u8 (i32.const 0xbe)) ;; f32.reinterpret_i32
+            (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (then
+                (call $em_expr_f32 (local.get $b))
+                (call $em_expr_f32 (local.get $c)))
+              (else
+                (call $em_expr (local.get $b))
+                (call $out_u8 (i32.const 0xbe)) ;; f32.reinterpret_i32
+                (call $em_expr (local.get $c))
+                (call $out_u8 (i32.const 0xbe)))) ;; f32.reinterpret_i32
             (if (i32.eq (local.get $a) (i32.const 20)) (then (call $out_u8 (i32.const 0x92)) (call $out_u8 (i32.const 0xbc)) (return)))
             (if (i32.eq (local.get $a) (i32.const 21)) (then (call $out_u8 (i32.const 0x93)) (call $out_u8 (i32.const 0xbc)) (return)))
             (if (i32.eq (local.get $a) (i32.const 22)) (then (call $out_u8 (i32.const 0x94)) (call $out_u8 (i32.const 0xbc)) (return)))
@@ -688,22 +961,26 @@
           (then
             (call $em_expr (local.get $b))
             (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x7f))
+            (global.set $em_loop_depth (i32.add (global.get $em_loop_depth) (i32.const 1)))
               (call $em_expr (local.get $c))
               (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x47))
             (call $out_u8 (i32.const 0x05))
               (call $em_i32_const (i32.const 0))
             (call $out_u8 (i32.const 0x0b))
+            (global.set $em_loop_depth (i32.sub (global.get $em_loop_depth) (i32.const 1)))
             (return)))
         ;; 17: log_or (short-circuit)
         (if (i32.eq (local.get $a) (i32.const 17))
           (then
             (call $em_expr (local.get $b))
             (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x7f))
+            (global.set $em_loop_depth (i32.add (global.get $em_loop_depth) (i32.const 1)))
               (call $em_i32_const (i32.const 1))
             (call $out_u8 (i32.const 0x05))
               (call $em_expr (local.get $c))
               (call $em_i32_const (i32.const 0)) (call $out_u8 (i32.const 0x47))
             (call $out_u8 (i32.const 0x0b))
+            (global.set $em_loop_depth (i32.sub (global.get $em_loop_depth) (i32.const 1)))
             (return)))
         ;; 0..15: standard i32/U32 binary ops
         (call $em_expr (local.get $b))
@@ -736,17 +1013,32 @@
         (if (i32.eq (local.get $a) (i32.const 2)) ;; log_not / is_zero
           (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0x45)) (return)))
         (if (i32.eq (local.get $a) (i32.const 3)) ;; f32_neg
-          (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x8c)) (call $out_u8 (i32.const 0xbc)) (return)))
+          (then
+            (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x8c)) (call $out_u8 (i32.const 0xbc)) (return)))
+            (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x8c)) (call $out_u8 (i32.const 0xbc)) (return)))
         (if (i32.eq (local.get $a) (i32.const 4)) ;; f32_sqrt
-          (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x91)) (call $out_u8 (i32.const 0xbc)) (return)))
+          (then
+            (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x91)) (call $out_u8 (i32.const 0xbc)) (return)))
+            (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x91)) (call $out_u8 (i32.const 0xbc)) (return)))
         (if (i32.eq (local.get $a) (i32.const 5)) ;; f32_abs
-          (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x8b)) (call $out_u8 (i32.const 0xbc)) (return)))
+          (then
+            (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x8b)) (call $out_u8 (i32.const 0xbc)) (return)))
+            (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x8b)) (call $out_u8 (i32.const 0xbc)) (return)))
         (if (i32.eq (local.get $a) (i32.const 6)) ;; f32_floor
-          (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x8e)) (call $out_u8 (i32.const 0xbc)) (return)))
+          (then
+            (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0x8e)) (call $out_u8 (i32.const 0xbc)) (return)))
+            (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0x8e)) (call $out_u8 (i32.const 0xbc)) (return)))
         (if (i32.eq (local.get $a) (i32.const 7)) ;; u32_to_f32
           (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xb3)) (call $out_u8 (i32.const 0xbc)) (return)))
         (if (i32.eq (local.get $a) (i32.const 8)) ;; f32_to_u32
-          (then (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0xa9)) (return)))
+          (then
+            (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+              (then (call $em_expr_f32 (local.get $b)) (call $out_u8 (i32.const 0xa9)) (return)))
+            (call $em_expr (local.get $b)) (call $out_u8 (i32.const 0xbe)) (call $out_u8 (i32.const 0xa9)) (return)))
         (if (i32.eq (local.get $a) (i32.const 9)) ;; u32_show
           (then (call $em_expr (local.get $b)) (call $em_call (global.get $EM_FN_U32_SHOW)) (return)))
         (if (i32.eq (local.get $a) (i32.const 10)) ;; bool_show
@@ -758,15 +1050,25 @@
         (call $em_expr (local.get $b))
         (return)))
 
-    ;; 7: IR_IF (a=cond, b=then, c=else)
+    ;; 7: IR_IF (a=cond, b=then, c=else, d=select_flag)
     (if (i32.eq (local.get $op) (i32.const 7))
       (then
+        ;; Branchless Wasm select (0x1b) for small pure scalar if at -O2
+        (if (i32.and (i32.ge_u (global.get $em_opt_lvl) (i32.const 2)) (i32.eq (local.get $d) (i32.const 1)))
+          (then
+            (call $em_expr (local.get $b))
+            (call $em_expr (local.get $c))
+            (call $em_expr (local.get $a))
+            (call $out_u8 (i32.const 0x1b)) ;; select!
+            (return)))
         (call $em_expr (local.get $a))
         (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x7f))
+        (global.set $em_loop_depth (i32.add (global.get $em_loop_depth) (i32.const 1)))
         (call $em_expr (local.get $b))
         (call $out_u8 (i32.const 0x05))
         (call $em_expr (local.get $c))
         (call $out_u8 (i32.const 0x0b))
+        (global.set $em_loop_depth (i32.sub (global.get $em_loop_depth) (i32.const 1)))
         (return)))
 
     ;; 8: IR_CALL (a=fid, b=args_head, c=argc, d=is_tail)
@@ -781,6 +1083,24 @@
             (br $a_lp)
           )
         )
+        ;; Self-tail-recursion -> pop args into params 0..argc-1 in reverse + br $em_loop_depth!
+        (if (i32.and (global.get $em_is_self_tco)
+              (i32.and (i32.ne (local.get $d) (i32.const 0))
+                (i32.and (i32.eq (local.get $a) (global.get $em_cur_fid))
+                         (i32.eq (local.get $c) (global.get $em_cur_arity)))))
+          (then
+            (local.set $i (local.get $c))
+            (block $st_done
+              (loop $st_lp
+                (br_if $st_done (i32.eqz (local.get $i)))
+                (local.set $i (i32.sub (local.get $i) (i32.const 1)))
+                (call $em_local_set (local.get $i))
+                (br $st_lp)
+              )
+            )
+            (call $out_u8 (i32.const 0x0c)) ;; br
+            (call $out_uleb (global.get $em_loop_depth))
+            (return)))
         (if (local.get $d)
           (then (call $out_u8 (i32.const 0x12))) ;; return_call!
           (else (call $out_u8 (i32.const 0x10)))) ;; call
@@ -817,6 +1137,50 @@
     ;; 10: IR_CTOR (a=tag, b=fields_head, c=arity) & 14: IR_CLOS (a=table_idx, b=caps_head, c=ncaps)
     (if (i32.or (i32.eq (local.get $op) (i32.const 10)) (i32.eq (local.get $op) (i32.const 14)))
       (then
+        ;; At -O2, inline fast-path bump allocation for arity <= 4 (zero call on fast path!)
+        (if (i32.and (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+                     (i32.and (i32.le_u (local.get $c) (i32.const 4)) (i32.lt_u (global.get $em_nest) (i32.const 10))))
+          (then
+            (local.set $tmp (i32.add (global.get $em_tmp_base) (global.get $em_nest)))
+            (local.set $i (i32.shl (i32.add (local.get $c) (i32.const 1)) (i32.const 2)))
+            ;; ptr = $hp; if (ptr + sz > $hp_limit) ptr = rt_alloc(sz) else $hp = ptr + sz
+            (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 0)) ;; global.get 0 ($hp)
+            (call $em_local_tee (local.get $tmp))
+            (call $em_i32_const (local.get $i))
+            (call $out_u8 (i32.const 0x6a))
+            (call $out_u8 (i32.const 0x23)) (call $out_u8 (i32.const 1)) ;; global.get 1 ($hp_limit)
+            (call $out_u8 (i32.const 0x4b)) ;; gt_u
+            (call $out_u8 (i32.const 0x04)) (call $out_u8 (i32.const 0x40))
+              (call $em_i32_const (local.get $i))
+              (call $em_call (global.get $EM_FN_ALLOC))
+              (call $em_local_set (local.get $tmp))
+            (call $out_u8 (i32.const 0x05))
+              (call $em_local_get (local.get $tmp))
+              (call $em_i32_const (local.get $i))
+              (call $out_u8 (i32.const 0x6a))
+              (call $out_u8 (i32.const 0x24)) (call $out_u8 (i32.const 0)) ;; global.set 0 ($hp)
+            (call $out_u8 (i32.const 0x0b))
+            ;; Store tag and fields
+            (call $em_local_get (local.get $tmp))
+            (call $em_i32_const (local.get $a))
+            (call $em_store (i32.const 0))
+            (global.set $em_nest (i32.add (global.get $em_nest) (i32.const 1)))
+            (local.set $cur (local.get $b))
+            (local.set $i (i32.const 1))
+            (block $fi_done
+              (loop $fi_lp
+                (br_if $fi_done (i32.eqz (local.get $cur)))
+                (call $em_local_get (local.get $tmp))
+                (call $em_expr (local.get $cur))
+                (call $em_store (i32.shl (local.get $i) (i32.const 2)))
+                (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                (local.set $cur (i32.load offset=20 (call $ir_off (local.get $cur))))
+                (br $fi_lp)
+              )
+            )
+            (global.set $em_nest (i32.sub (global.get $em_nest) (i32.const 1)))
+            (call $em_local_get (local.get $tmp))
+            (return)))
         (if (i32.le_u (local.get $c) (i32.const 4))
           (then
             (call $em_i32_const (local.get $a))
@@ -915,6 +1279,17 @@
     ;; 17: IR_ARR_GET (a=arr, b=idx)
     (if (i32.eq (local.get $op) (i32.const 17))
       (then
+        (if (i32.ge_u (global.get $em_opt_lvl) (i32.const 2))
+          (then
+            ;; Inline unboxed array load: mem[mem[arr+8] + (idx << 2)]
+            (call $em_expr (local.get $a))
+            (call $em_load (i32.const 8))
+            (call $em_expr (local.get $b))
+            (call $em_i32_const (i32.const 2))
+            (call $out_u8 (i32.const 0x74))
+            (call $out_u8 (i32.const 0x6a))
+            (call $em_load (i32.const 0))
+            (return)))
         (call $em_expr (local.get $a))
         (call $em_expr (local.get $b))
         (call $em_call (global.get $EM_FN_ARR_GET))
@@ -923,6 +1298,23 @@
     ;; 18: IR_ARR_SET (a=arr, b=idx, c=val)
     (if (i32.eq (local.get $op) (i32.const 18))
       (then
+        (if (i32.and (i32.ge_u (global.get $em_opt_lvl) (i32.const 2)) (i32.lt_u (global.get $em_nest) (i32.const 10)))
+          (then
+            ;; Inline unboxed array store: mem[mem[arr+8] + (idx << 2)] = val; return arr
+            (local.set $tmp (i32.add (global.get $em_tmp_base) (global.get $em_nest)))
+            (call $em_expr (local.get $a))
+            (call $em_local_tee (local.get $tmp))
+            (call $em_load (i32.const 8))
+            (global.set $em_nest (i32.add (global.get $em_nest) (i32.const 1)))
+            (call $em_expr (local.get $b))
+            (call $em_i32_const (i32.const 2))
+            (call $out_u8 (i32.const 0x74))
+            (call $out_u8 (i32.const 0x6a))
+            (call $em_expr (local.get $c))
+            (global.set $em_nest (i32.sub (global.get $em_nest) (i32.const 1)))
+            (call $em_store (i32.const 0))
+            (call $em_local_get (local.get $tmp))
+            (return)))
         (call $em_expr (local.get $a))
         (call $em_expr (local.get $b))
         (call $em_expr (local.get $c))
@@ -984,8 +1376,9 @@
     (local $data_end i32)
     (local $pad i32)
 
-    ;; Reset output buffer
+    ;; Reset output buffer & save opt level
     (global.set $out_len (i32.const 0))
+    (global.set $em_opt_lvl (local.get $opt_lvl))
 
     (local.set $n_user (global.get $ir_fn_cnt))
     (local.set $need_dummy_main (i32.lt_s (global.get $ir_main_fn) (i32.const 0)))
@@ -996,21 +1389,21 @@
       (else (local.set $main_wasm_idx (i32.add (global.get $EM_USER_FN_BASE) (global.get $ir_main_fn)))))
 
     ;; --- Header: Magic + Version ---
-    (call $out_bytes (i32.const 0x0000C000) (i32.const 8))
+    (call $out_bytes (i32.const 0x0000F800) (i32.const 8))
 
-    ;; --- Section 1: Type (19 types: 0=(i32,i32)->(), 1=(i32)->(), 2..18=(i32*k)->i32 for k=0..16) ---
+    ;; --- Section 1: Type (35 types: 0=(i32,i32)->(), 1=(i32)->(), 2..34=(i32*k)->i32 for k=0..32) ---
     (call $out_u8 (i32.const 1))
     (local.set $sec_pos (call $out_reserve_len))
-    (call $out_uleb (i32.const 19))
+    (call $out_uleb (i32.const 35))
     ;; Type 0: (i32, i32) -> ()
     (call $out_u8 (i32.const 0x60)) (call $out_u8 (i32.const 2)) (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0))
     ;; Type 1: (i32) -> ()
     (call $out_u8 (i32.const 0x60)) (call $out_u8 (i32.const 1)) (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0))
-    ;; Types 2..18: (i32 * k) -> (i32)
+    ;; Types 2..34: (i32 * k) -> (i32)
     (local.set $i (i32.const 0))
     (block $ty_done
       (loop $ty_lp
-        (br_if $ty_done (i32.gt_u (local.get $i) (i32.const 16)))
+        (br_if $ty_done (i32.gt_u (local.get $i) (i32.const 32)))
         (call $out_u8 (i32.const 0x60))
         (call $out_uleb (local.get $i))
         (local.set $j (i32.const 0))
@@ -1033,11 +1426,11 @@
     (call $out_u8 (i32.const 2))
     (local.set $sec_pos (call $out_reserve_len))
     (call $out_uleb (i32.const 2))
-    (call $em_name (i32.const 0xC010) (i32.const 3))  ;; "env"
-    (call $em_name (i32.const 0xC018) (i32.const 8))  ;; "io_write"
+    (call $em_name (i32.const 0xF810) (i32.const 3))  ;; "env"
+    (call $em_name (i32.const 0xF818) (i32.const 8))  ;; "io_write"
     (call $out_u8 (i32.const 0x00)) (call $out_uleb (i32.const 0)) ;; func type 0
-    (call $em_name (i32.const 0xC010) (i32.const 3))  ;; "env"
-    (call $em_name (i32.const 0xC028) (i32.const 12)) ;; "io_write_u32"
+    (call $em_name (i32.const 0xF810) (i32.const 3))  ;; "env"
+    (call $em_name (i32.const 0xF828) (i32.const 12)) ;; "io_write_u32"
     (call $out_u8 (i32.const 0x00)) (call $out_uleb (i32.const 1)) ;; func type 1
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
@@ -1094,24 +1487,28 @@
     (call $out_uleb (i32.const 16))
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
-    ;; --- Section 6: Global (global 0 = mut i32 $hp) ---
+    ;; --- Section 6: Global (global 0 = mut i32 $hp, global 1 = mut i32 $hp_limit) ---
     (local.set $hp_init (i32.const 0x10000))
     (if (i32.gt_u (i32.add (global.get $ir_str_data_cur) (i32.const 256)) (local.get $hp_init))
       (then (local.set $hp_init (i32.and (i32.add (global.get $ir_str_data_cur) (i32.const 271)) (i32.const -16)))))
     (call $out_u8 (i32.const 6))
     (local.set $sec_pos (call $out_reserve_len))
-    (call $out_uleb (i32.const 1))
+    (call $out_uleb (i32.const 2))
+    ;; global 0: $hp
     (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01))
     (call $em_i32_const (local.get $hp_init)) (call $out_u8 (i32.const 0x0b))
+    ;; global 1: $hp_limit = 16 pages (0x100000)
+    (call $out_u8 (i32.const 0x7f)) (call $out_u8 (i32.const 0x01))
+    (call $em_i32_const (i32.const 0x100000)) (call $out_u8 (i32.const 0x0b))
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
     ;; --- Section 7: Export ("memory", "main") ---
     (call $out_u8 (i32.const 7))
     (local.set $sec_pos (call $out_reserve_len))
     (call $out_uleb (i32.const 2))
-    (call $em_name (i32.const 0xC040) (i32.const 6)) ;; "memory"
+    (call $em_name (i32.const 0xF840) (i32.const 6)) ;; "memory"
     (call $out_u8 (i32.const 0x02)) (call $out_uleb (i32.const 0))
-    (call $em_name (i32.const 0xC048) (i32.const 4)) ;; "main"
+    (call $em_name (i32.const 0xF848) (i32.const 4)) ;; "main"
     (call $out_u8 (i32.const 0x00)) (call $out_uleb (local.get $main_wasm_idx))
     (call $out_patch_len (local.get $sec_pos) (i32.sub (global.get $out_len) (i32.add (local.get $sec_pos) (i32.const 5))))
 
@@ -1179,11 +1576,36 @@
         (local.set $arity   (i32.load offset=4 (local.get $off)))
         (local.set $nlocals (i32.load offset=8 (local.get $off)))
         (local.set $body_ir (i32.load offset=12 (local.get $off)))
-        ;; Reserve 8 scratch locals at $nlocals..$nlocals+7 for nested calls/arrays
+        (local.set $j       (i32.load offset=16 (local.get $off))) ;; flags
+        ;; Reserve 12 scratch i32 locals at $nlocals..$nlocals+11 (+ 1 v128 local if SIMD loop)
         (global.set $em_tmp_base (local.get $nlocals))
         (global.set $em_nest (i32.const 0))
-        (local.set $bpos (call $em_body_begin (i32.add (i32.sub (local.get $nlocals) (local.get $arity)) (i32.const 8))))
-        (call $em_expr (local.get $body_ir))
+        (global.set $em_cur_fid (local.get $i))
+        (global.set $em_cur_arity (local.get $arity))
+        (global.set $em_loop_depth (i32.const 0))
+        (global.set $em_is_self_tco
+          (i32.and (i32.ge_u (local.get $opt_lvl) (i32.const 2))
+                   (i32.ne (i32.and (local.get $j) (global.get $FN_FLAG_SELF_TCO)) (i32.const 0))))
+        (local.set $bpos
+          (call $em_body_begin_ex
+            (i32.add (i32.sub (local.get $nlocals) (local.get $arity)) (i32.const 12))
+            (i32.and (i32.ge_u (local.get $opt_lvl) (i32.const 2))
+                     (i32.ne (i32.and (local.get $j) (global.get $FN_FLAG_SIMD_LOOP)) (i32.const 0)))))
+        ;; If SIMD128 loop recognized, emit 4-wide vector prologue before scalar tail loop!
+        (if (i32.and (i32.ge_u (local.get $opt_lvl) (i32.const 2))
+                     (i32.ne (i32.and (local.get $j) (global.get $FN_FLAG_SIMD_LOOP)) (i32.const 0)))
+          (then
+            (call $em_simd_prologue
+              (i32.load offset=24 (local.get $off))
+              (i32.add (local.get $nlocals) (i32.const 12)))))
+        ;; If self-TCO, wrap body in (loop (result i32) ... )
+        (if (global.get $em_is_self_tco)
+          (then
+            (call $out_u8 (i32.const 0x03)) (call $out_u8 (i32.const 0x7f))
+            (call $em_expr (local.get $body_ir))
+            (call $out_u8 (i32.const 0x0b)))
+          (else
+            (call $em_expr (local.get $body_ir))))
         (call $em_body_end (local.get $bpos))
         (local.set $i (i32.add (local.get $i) (i32.const 1)))
         (br $code_lp)
@@ -1204,7 +1626,7 @@
     (call $out_u8 (i32.const 0x00))
     (call $em_i32_const (i32.const 0x0010)) (call $out_u8 (i32.const 0x0b))
     (call $out_uleb (i32.const 37))
-    (call $out_bytes (i32.const 0x0000C060) (i32.const 37))
+    (call $out_bytes (i32.const 0x0000F860) (i32.const 37))
     ;; Segment 1: static strings at 0x0100..$ir_str_data_cur
     (if (i32.gt_u (global.get $ir_str_cnt) (i32.const 0))
       (then

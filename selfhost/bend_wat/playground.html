@@ -116,13 +116,12 @@
 <script id="bend-wat-runtime-core">
 // --- Preset Bend Programs ---
 const BEND_WAT_EXAMPLES = {
-  "Hello": `import Base
-def main() -> IO(Unit):
-  +msg = "Hello from bend_wat!"
-  IO.print(msg ++ " (len=" ++ Nat.show(String.length(msg)) ++ ")")
+  "Hello": `def main() -> IO(Unit):
+  msg = "Hello from bend_wat!"
+  n = 20
+  IO.print(msg ++ " (len=" ++ U32.show(n) ++ ")")
 `,
-  "Fib": `import Base
-def fib(n: Nat, a: U32, +b: U32) -> U32:
+  "Fib": `def fib(n: Nat, a: U32, +b: U32) -> U32:
   match n:
     case 0n: a
     case 1n+p: fib(p, b, U32.add(a, b))
@@ -130,358 +129,330 @@ def fib(n: Nat, a: U32, +b: U32) -> U32:
 def main() -> IO(Unit):
   IO.print("fib(35) = " ++ U32.show(fib(35n, 0, 1)))
 `,
-  "N-Body": `import Base
-def prng(+x: U32) -> U32:
-  +b = U32.xor(x, U32.shln(x, 13n))
-  +d = U32.xor(b, U32.shrn(b, 17n))
-  U32.xor(d, U32.shln(d, 5n))
+  "N-Body": `def prng(+x: U32) -> U32:
+  +b = U32.xor(x, U32.shl(x, 13))
+  +d = U32.xor(b, U32.shr(b, 17))
+  U32.xor(d, U32.shl(d, 5))
 
 def fl(n: U32, d: U32) -> F32:
   F32.div(U32.to_f32(n), U32.to_f32(d))
 
-def loop3(s: Nat, +x0: F32, +y0: F32, +z0: F32, +x1: F32, +y1: F32, +z1: F32,
-          +x2: F32, +y2: F32, +z2: F32, +vx0: F32, +vy0: F32, +vz0: F32,
-          +vx1: F32, +vy1: F32, +vz1: F32, +vx2: F32, +vy2: F32, +vz2: F32,
-          +m0: F32, +m1: F32, +m2: F32) -> U32:
-  match s:
-    case 0n:
-      F32.to_u32(F32.mul(F32.add(F32.add(x0, x1), F32.add(x2, U32.to_f32(8))), U32.to_f32(1000)))
-    case 1n+p:
-      +ax = F32.sub(x1, x0)
-      +ay = F32.sub(y1, y0)
-      +az = F32.sub(z1, z0)
-      da = F32.add(F32.add(F32.mul(ax, ax), F32.add(F32.mul(ay, ay), F32.mul(az, az))), fl(5, 100))
-      +ia = F32.div(U32.to_f32(1), F32.sqrt(da))
-      +i3a = F32.mul(F32.mul(ia, ia), ia)
-      +qax = F32.mul(ax, i3a)
-      +qay = F32.mul(ay, i3a)
-      +qaz = F32.mul(az, i3a)
-      +bx = F32.sub(x2, x0)
-      +by = F32.sub(y2, y0)
-      +bz = F32.sub(z2, z0)
-      db = F32.add(F32.add(F32.mul(bx, bx), F32.add(F32.mul(by, by), F32.mul(bz, bz))), fl(5, 100))
-      +ib = F32.div(U32.to_f32(1), F32.sqrt(db))
-      +i3b = F32.mul(F32.mul(ib, ib), ib)
-      +qbx = F32.mul(bx, i3b)
-      +qby = F32.mul(by, i3b)
-      +qbz = F32.mul(bz, i3b)
-      +cx = F32.sub(x2, x1)
-      +cy = F32.sub(y2, y1)
-      +cz = F32.sub(z2, z1)
-      dc = F32.add(F32.add(F32.mul(cx, cx), F32.add(F32.mul(cy, cy), F32.mul(cz, cz))), fl(5, 100))
-      +ic = F32.div(U32.to_f32(1), F32.sqrt(dc))
-      +i3c = F32.mul(F32.mul(ic, ic), ic)
-      +qcx = F32.mul(cx, i3c)
-      +qcy = F32.mul(cy, i3c)
-      +qcz = F32.mul(cz, i3c)
-      +nvx0 = F32.add(vx0, F32.mul(F32.add(F32.mul(qax, m1), F32.mul(qbx, m2)), fl(1, 1000)))
-      +nvy0 = F32.add(vy0, F32.mul(F32.add(F32.mul(qay, m1), F32.mul(qby, m2)), fl(1, 1000)))
-      +nvz0 = F32.add(vz0, F32.mul(F32.add(F32.mul(qaz, m1), F32.mul(qbz, m2)), fl(1, 1000)))
-      +nvx1 = F32.add(vx1, F32.mul(F32.sub(F32.mul(qcx, m2), F32.mul(qax, m0)), fl(1, 1000)))
-      +nvy1 = F32.add(vy1, F32.mul(F32.sub(F32.mul(qcy, m2), F32.mul(qay, m0)), fl(1, 1000)))
-      +nvz1 = F32.add(vz1, F32.mul(F32.sub(F32.mul(qcz, m2), F32.mul(qaz, m0)), fl(1, 1000)))
-      +nvx2 = F32.sub(vx2, F32.mul(F32.add(F32.mul(qbx, m0), F32.mul(qcx, m1)), fl(1, 1000)))
-      +nvy2 = F32.sub(vy2, F32.mul(F32.add(F32.mul(qby, m0), F32.mul(qcy, m1)), fl(1, 1000)))
-      +nvz2 = F32.sub(vz2, F32.mul(F32.add(F32.mul(qbz, m0), F32.mul(qcz, m1)), fl(1, 1000)))
-      loop3(p,
-        F32.add(x0, F32.mul(nvx0, fl(1, 1000))), F32.add(y0, F32.mul(nvy0, fl(1, 1000))), F32.add(z0, F32.mul(nvz0, fl(1, 1000))),
-        F32.add(x1, F32.mul(nvx1, fl(1, 1000))), F32.add(y1, F32.mul(nvy1, fl(1, 1000))), F32.add(z1, F32.mul(nvz1, fl(1, 1000))),
-        F32.add(x2, F32.mul(nvx2, fl(1, 1000))), F32.add(y2, F32.mul(nvy2, fl(1, 1000))), F32.add(z2, F32.mul(nvz2, fl(1, 1000))),
-        nvx0, nvy0, nvz0, nvx1, nvy1, nvz1, nvx2, nvy2, nvz2, m0, m1, m2)
+def pair_acc(+pos: Array<F32>, +vel: Array<F32>, +i: U32, +j: U32) -> Array<F32>:
+  +ax = F32.sub(Array.get(pos, j), Array.get(pos, i))
+  +ay = F32.sub(Array.get(pos, j + 1), Array.get(pos, i + 1))
+  +az = F32.sub(Array.get(pos, j + 2), Array.get(pos, i + 2))
+  da = F32.add(F32.add(F32.mul(ax, ax), F32.add(F32.mul(ay, ay), F32.mul(az, az))), fl(5, 100))
+  +ia = F32.div(1.0, F32.sqrt(da))
+  +f = F32.mul(F32.mul(F32.mul(ia, ia), ia), fl(1, 1000))
+  +fx = F32.mul(ax, f)
+  +fy = F32.mul(ay, f)
+  +fz = F32.mul(az, f)
+  +v1 = Array.set(vel, i, F32.add(Array.get(vel, i), fx))
+  +v2 = Array.set(v1, i + 1, F32.add(Array.get(v1, i + 1), fy))
+  +v3 = Array.set(v2, i + 2, F32.add(Array.get(v2, i + 2), fz))
+  +v4 = Array.set(v3, j, F32.sub(Array.get(v3, j), fx))
+  +v5 = Array.set(v4, j + 1, F32.sub(Array.get(v4, j + 1), fy))
+  Array.set(v5, j + 2, F32.sub(Array.get(v5, j + 2), fz))
 
-def sim(+sd: U32, st: Nat) -> U32:
-  a1 = prng(U32.mul(U32.add(U32.mul(sd, 12), 1), 2654435761))
-  a2 = prng(U32.mul(U32.add(U32.mul(sd, 12), 2), 2654435761))
-  a3 = prng(U32.mul(U32.add(U32.mul(sd, 12), 3), 2654435761))
-  b1 = prng(U32.mul(U32.add(U32.mul(sd, 12), 5), 2654435761))
-  b2 = prng(U32.mul(U32.add(U32.mul(sd, 12), 6), 2654435761))
-  b3 = prng(U32.mul(U32.add(U32.mul(sd, 12), 7), 2654435761))
-  c1 = prng(U32.mul(U32.add(U32.mul(sd, 12), 9), 2654435761))
-  c2 = prng(U32.mul(U32.add(U32.mul(sd, 12), 10), 2654435761))
-  c3 = prng(U32.mul(U32.add(U32.mul(sd, 12), 11), 2654435761))
-  +x0 = F32.sub(F32.div(U32.to_f32(U32.and(a1, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  +y0 = F32.sub(F32.div(U32.to_f32(U32.and(a2, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  z0 = F32.sub(F32.div(U32.to_f32(U32.and(a3, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  +x1 = F32.sub(F32.div(U32.to_f32(U32.and(b1, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  +y1 = F32.sub(F32.div(U32.to_f32(U32.and(b2, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  z1 = F32.sub(F32.div(U32.to_f32(U32.and(b3, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  +x2 = F32.sub(F32.div(U32.to_f32(U32.and(c1, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  +y2 = F32.sub(F32.div(U32.to_f32(U32.and(c2, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  z2 = F32.sub(F32.div(U32.to_f32(U32.and(c3, 65535)), U32.to_f32(32768)), U32.to_f32(1))
-  loop3(st, x0, y0, z0, x1, y1, z1, x2, y2, z2,
-    F32.mul(y0, fl(1, 10)), F32.sub(0.0, F32.mul(x0, fl(1, 10))), 0.0,
-    F32.mul(y1, fl(1, 10)), F32.sub(0.0, F32.mul(x1, fl(1, 10))), 0.0,
-    F32.mul(y2, fl(1, 10)), F32.sub(0.0, F32.mul(x2, fl(1, 10))), 0.0, 1.0, 1.0, 1.0)
+def drift(+pos: Array<F32>, +vel: Array<F32>, +i: U32, +n: U32) -> Array<F32>:
+  if i == n:
+    pos
+  else:
+    drift(Array.set(pos, i, F32.add(Array.get(pos, i), F32.mul(Array.get(vel, i), fl(1, 1000)))), vel, i + 1, n)
 
-def chunk(j: Nat, +st: Nat, acc: U32) -> U32:
-  match j:
-    case 0n: acc
-    case 1n++p: chunk(p, st, U32.add(acc, sim(U32.from_nat(p), st)))
+def step(+s: U32, +pos: Array<F32>, vel: Array<F32>) -> U32:
+  if s == 0:
+    F32.to_u32(F32.mul(F32.add(F32.add(Array.get(pos, 0), Array.get(pos, 3)), F32.add(Array.get(pos, 6), 8.0)), 1000.0))
+  else:
+    +v1 = pair_acc(pos, vel, 0, 3)
+    +v2 = pair_acc(pos, v1, 0, 6)
+    +v3 = pair_acc(pos, v2, 3, 6)
+    step(s - 1, drift(pos, v3, 0, 9), v3)
+
+def init_pos(p: Array<F32>, +sd: U32, +i: U32) -> Array<F32>:
+  if i == 9:
+    p
+  else:
+    r = prng(U32.mul(U32.add(U32.mul(sd, 12), i + 1), 2654435761))
+    v = F32.sub(F32.div(U32.to_f32(U32.and(r, 65535)), 32768.0), 1.0)
+    init_pos(Array.set(p, i, v), sd, i + 1)
+
+def sim(sd: U32, st: U32) -> U32:
+  +pos = init_pos(Array.alloc(9, 0.0), sd, 0)
+  vel = Array.alloc(9, 0.0)
+  step(st, pos, vel)
+
+def chunk(+j: U32, +st: U32, acc: U32) -> U32:
+  if j == 0:
+    acc
+  else:
+    +p = j - 1
+    chunk(p, st, U32.add(acc, sim(p, st)))
 
 def main() -> IO(Unit):
-  IO.print("N-Body (16x300) = " ++ U32.show(chunk(16n, 300n, 0)))
+  IO.print("N-Body (16x300) = " ++ U32.show(chunk(16, 300, 0)))
 `,
-  "Editdist": `import Base
-type Dp is Type:
-  Dp{a: Array<U32>, b: Array<U32>, prev: Array<U32>, cur: Array<U32>}
-
-def b2u(b: Bool) -> U32:
-  match b:
-    case False{}: 0
-    case True{}: 1
-
-def prng(+x: U32) -> U32:
-  +b = U32.xor(x, U32.shln(x, 13n))
-  +d = U32.xor(b, U32.shrn(b, 17n))
-  U32.xor(d, U32.shln(d, 5n))
+  "Editdist": `def prng(+x: U32) -> U32:
+  +b = U32.xor(x, U32.shl(x, 13))
+  +d = U32.xor(b, U32.shr(b, 17))
+  U32.xor(d, U32.shl(d, 5))
 
 def umin(+x: U32, +y: U32) -> U32:
-  Bool.pick(U32, U32.is_lt(x, y), x, y)
+  if x < y: x else: y
 
-def gen(+j: Nat, +k: U32, +s: U32, x: Array<U32>) -> Array<U32>:
-  match j:
-    case 0n: x
-    case 1n+q:
-      +s2 = prng(s)
-      gen(q, U32.inc(k), s2, Array.set(U32, x, k, U32.and(s2, 3)))
+def cost_eq(a: U32, b: U32) -> U32:
+  if a == b: 0 else: 1
 
-def init(+j: Nat, +k: U32, x: Array<U32>) -> Array<U32>:
-  match j:
-    case 0n: x
-    case 1n+q: init(q, U32.inc(k), Array.set(U32, x, k, k))
+def gen(+j: U32, +n: U32, +s: U32, x: Array<U32>) -> Array<U32>:
+  if j == n:
+    x
+  else:
+    +s2 = prng(s)
+    gen(j + 1, n, s2, Array.set(x, j, U32.and(s2, 3)))
 
-def cell4(+j: U32, cost: U32, diag: U32, up: U32, a: Array<U32>, b: Array<U32>, prev: Array<U32>, r: Array<U32> & U32) -> Dp:
-  (cur, left) = r
-  v = umin(umin(U32.inc(up), U32.inc(left)), U32.add(diag, cost))
-  Dp{a, b, prev, Array.set(U32, cur, U32.inc(j), v)}
+def init_row(x: Array<U32>, +i: U32, +n: U32) -> Array<U32>:
+  if i == n:
+    x
+  else:
+    init_row(Array.set(x, i, i), i + 1, n)
 
-def cell3(+j: U32, cost: U32, diag: U32, a: Array<U32>, b: Array<U32>, cur: Array<U32>, r: Array<U32> & U32) -> Dp:
-  (prev, up) = r
-  cell4(j, cost, diag, up, a, b, prev, Array.get(U32, cur, j))
+def dp_row(+j: U32, +n: U32, +ai: U32, +b: Array<U32>, +prev: Array<U32>, +cur: Array<U32>) -> Array<U32>:
+  if j == n:
+    cur
+  else:
+    c = cost_eq(ai, Array.get(b, j))
+    v = umin(umin(Array.get(prev, j + 1) + 1, Array.get(cur, j) + 1), Array.get(prev, j) + c)
+    dp_row(j + 1, n, ai, b, prev, Array.set(cur, j + 1, v))
 
-def cell2(+j: U32, cost: U32, a: Array<U32>, b: Array<U32>, cur: Array<U32>, r: Array<U32> & U32) -> Dp:
-  (prev, diag) = r
-  cell3(j, cost, diag, a, b, cur, Array.get(U32, prev, U32.inc(j)))
+def dp_go(+i: U32, +n: U32, +a: Array<U32>, +b: Array<U32>, +prev: Array<U32>, cur: Array<U32>) -> U32:
+  if i == n:
+    Array.get(prev, n)
+  else:
+    cur2 = dp_row(0, n, Array.get(a, i), b, prev, Array.set(cur, 0, i + 1))
+    dp_go(i + 1, n, a, b, cur2, prev)
 
-def cell1(+j: U32, ai: U32, a: Array<U32>, prev: Array<U32>, cur: Array<U32>, r: Array<U32> & U32) -> Dp:
-  (b, bj) = r
-  cell2(j, b2u(U32.is_ne(ai, bj)), a, b, cur, Array.get(U32, prev, j))
-
-def cell(+j: U32, ai: U32, st: Dp) -> Dp:
-  Dp{a, b, prev, cur} = st
-  cell1(j, ai, a, prev, cur, Array.get(U32, b, j))
-
-def row(+n: Nat, +j: U32, +ai: U32, st: Dp) -> Dp:
-  match n:
-    case 0n:
-      Dp{a, b, prev, cur} = st
-      Dp{a, b, cur, prev}
-    case 1n+q: row(q, U32.inc(j), ai, cell(j, ai, st))
-
-def dp1(+i: U32, b: Array<U32>, prev: Array<U32>, cur: Array<U32>, r: Array<U32> & U32) -> Dp:
-  (a, ai) = r
-  row(64n, 0, ai, Dp{a, b, prev, Array.set(U32, cur, 0, U32.inc(i))})
-
-def dp_go(+n: Nat, +i: U32, st: Dp) -> Dp:
-  match n:
-    case 0n: st
-    case 1n+q:
-      Dp{a, b, prev, cur} = st
-      dp_go(q, U32.inc(i), dp1(i, b, prev, cur, Array.get(U32, a, i)))
-
-def finish(r: Array<U32> & U32) -> U32:
-  (_, v) = r
-  v
-
-def pair_dist(+idx: U32) -> U32:
-  +s1 = prng(U32.mul(U32.add(idx, 1), 2654435761))
+def pair_dist(idx: U32) -> U32:
+  +s1 = prng(U32.mul(idx + 1, 2654435761))
   s2 = prng(U32.mul(s1, 1597334677))
-  a = gen(64n, 0, s1, Array.new(U32, 6n, 0))
-  b = gen(64n, 0, s2, Array.new(U32, 6n, 0))
-  prev = init(65n, 0, Array.new(U32, 7n, 0))
-  cur = Array.new(U32, 7n, 0)
-  Dp{_, _, pf, _} = dp_go(64n, 0, Dp{a, b, prev, cur})
-  finish(Array.get(U32, pf, 64))
+  a = gen(0, 64, s1, Array.alloc(64, 0))
+  b = gen(0, 64, s2, Array.alloc(64, 0))
+  prev = init_row(Array.alloc(65, 0), 0, 65)
+  cur = Array.alloc(65, 0)
+  dp_go(0, 64, a, b, prev, cur)
 
 def main() -> IO(Unit):
   IO.print("Editdist (64x64) = " ++ U32.show(pair_dist(0)))
 `,
-  "Queens": `import Base
-def queens_go(fuel: Nat, +row: U32, +all: U32, +cols: U32, +d1: U32, +d2: U32, +avail: U32, +acc: U32) -> U32:
-  match fuel row avail:
-    case 0n _ _: acc
-    case _ 0 _: 1
-    case _ _ 0: acc
-    case 1n++f +r +a:
-      +bit = U32.and(a, U32.sub(0, a))
-      +nc = U32.or(cols, bit)
-      +nd1 = U32.shln(U32.or(d1, bit), 1n)
-      +nd2 = U32.shrn(U32.or(d2, bit), 1n)
-      +nav = U32.and(all, U32.not(U32.or(nc, U32.or(nd1, nd2))))
-      sub = queens_go(f, U32.sub(r, 1), all, nc, nd1, nd2, nav, 0)
-      queens_go(f, r, all, cols, d1, d2, U32.xor(a, bit), U32.add(acc, sub))
+  "Queens": `def q_step(+row: U32, +mask: U32, +cols: U32, +d1: U32, +d2: U32, +avail: U32, acc: U32) -> U32:
+  if avail == 0:
+    acc
+  else:
+    +bit = U32.and(avail, U32.sub(0, avail))
+    +nc = U32.or(cols, bit)
+    +nd1 = U32.shl(U32.or(d1, bit), 1)
+    +nd2 = U32.shr(U32.or(d2, bit), 1)
+    nav = U32.and(mask, U32.xor(U32.or(nc, U32.or(nd1, nd2)), 4294967295))
+    sub = queens_go(row - 1, mask, nc, nd1, nd2, nav, 0)
+    q_step(row, mask, cols, d1, d2, U32.xor(avail, bit), acc + sub)
+
+def queens_go(+row: U32, mask: U32, cols: U32, d1: U32, d2: U32, avail: U32, acc: U32) -> U32:
+  if row == 0:
+    1
+  else:
+    q_step(row, mask, cols, d1, d2, avail, acc)
 
 def main() -> IO(Unit):
-  IO.print("8-Queens solutions = " ++ U32.show(queens_go(U32.to_nat(65536), 8, 255, 0, 0, 0, 255, 0)))
+  IO.print("8-Queens solutions = " ++ U32.show(queens_go(8, 255, 0, 0, 0, 255, 0)))
 `,
-  "Mandelbrot Canvas": `import Base
-def mand_iter(n: Nat, esc: Bool, +cr: F32, +ci: F32, +zr: F32, +zi: F32, +it: U32) -> U32:
-  match n esc:
-    case _ True{}: it
-    case 0n False{}: 0
-    case 1n+p False{}:
-      +zr2 = F32.mul(zr, zr)
-      +zi2 = F32.mul(zi, zi)
-      mand_iter(p, F32.is_gt(F32.add(zr2, zi2), 4.0), cr, ci,
-        F32.add(F32.sub(zr2, zi2), cr), F32.add(F32.mul(F32.mul(2.0, zr), zi), ci), U32.add(it, 1))
+  "Mandelbrot Canvas": `type Str is Data:
+  SNil{}
+  SCon{h: U32, t: Str}
 
-def pal_char(+it: U32) -> Char:
-  Bool.pick(Char, U32.is_zero(it), '.',
-    Bool.pick(Char, U32.is_le(it, 10), Char.from_u32(U32.add(47, it)),
-      Bool.pick(Char, U32.is_le(it, 36), Char.from_u32(U32.add(54, it)),
-        Char.from_u32(U32.add(60, U32.min(it, 62))))))
+def umin(+a: U32, +b: U32) -> U32:
+  if a < b: a else: b
 
-def mand_row(nx: Nat, +x: U32, +ci: F32, acc: String) -> String:
-  match nx:
-    case 0n: String.reverse(acc)
-    case 1n+p:
-      cr = F32.sub(F32.div(F32.mul(U32.to_f32(x), 3.2), 320.0), 2.2)
-      ch = pal_char(mand_iter(62n, False{}, cr, ci, 0.0, 0.0, 0))
-      mand_row(p, U32.add(x, 1), ci, SCon{ch, acc})
+def str_rev(s: Str, acc: Str) -> Str:
+  match s:
+    case SNil{}: acc
+    case SCon{c, t}: str_rev(t, SCon{c, acc})
 
-def mand_rows(ny: Nat, +y: U32) -> IO(Unit):
-  match ny:
-    case 0n: IO.pure(Unit, Unit{})
-    case 1n+p:
-      ci = F32.sub(F32.div(F32.mul(U32.to_f32(y), 2.0), 200.0), 1.0)
-      IO.bind(Unit, Unit, IO.print(mand_row(320n, 0, ci, "")), _ => mand_rows(p, U32.add(y, 1)))
+def mand_step(n: U32, +cr: F32, +ci: F32, +zr: F32, +zi: F32, +it: U32) -> U32:
+  +zr2 = F32.mul(zr, zr)
+  +zi2 = F32.mul(zi, zi)
+  if F32.is_gt(F32.add(zr2, zi2), 4.0):
+    it
+  else:
+    mand_iter(n, cr, ci, F32.add(F32.sub(zr2, zi2), cr), F32.add(F32.mul(F32.mul(2.0, zr), zi), ci), it + 1)
+
+def mand_iter(+n: U32, cr: F32, ci: F32, zr: F32, zi: F32, it: U32) -> U32:
+  if n == 0:
+    0
+  else:
+    mand_step(n - 1, cr, ci, zr, zi, it)
+
+def pal_hi(+it: U32) -> U32:
+  if it <= 36: 54 + it else: 60 + umin(it, 62)
+
+def pal_mid(+it: U32) -> U32:
+  if it <= 10: 47 + it else: pal_hi(it)
+
+def pal_char(+it: U32) -> U32:
+  if it == 0: 46 else: pal_mid(it)
+
+def mand_row(+x: U32, +ci: F32, acc: Str) -> Str:
+  if x == 320:
+    str_rev(acc, SNil{})
+  else:
+    cr = F32.sub(F32.div(F32.mul(U32.to_f32(x), 3.2), 320.0), 2.2)
+    ch = pal_char(mand_iter(62, cr, ci, 0.0, 0.0, 0))
+    mand_row(x + 1, ci, SCon{ch, acc})
+
+def mand_rows(+y: U32) -> IO(Unit):
+  if y == 200:
+    IO.done(Unit{})
+  else:
+    ci = F32.sub(F32.div(F32.mul(U32.to_f32(y), 2.0), 200.0), 1.0)
+    IO.bind(IO.print(mand_row(0, ci, SNil{})), _ => mand_rows(y + 1))
 
 def main() -> IO(Unit):
-  IO.bind(Unit, Unit, IO.print("BEND_CANVAS 320 200"), _ => mand_rows(200n, 0))
+  IO.bind(IO.print("BEND_CANVAS 320 200"), _ => mand_rows(0))
 `,
-  "Raytrace Canvas": `import Base
-type Hit is Data:
-  Sky{}
-  S1{}
-  S2{}
-  S3{}
-  Flr{}
+  "Raytrace Canvas": `type Str is Data:
+  SNil{}
+  SCon{h: U32, t: Str}
 
-def ch64(+v: U32) -> Char:
-  Char.from_u32(U32.add(48, U32.min(v, 63)))
+def umin(+a: U32, +b: U32) -> U32:
+  if a < b: a else: b
 
-def fclamp(+x: F32) -> F32:
-  F32.min(1.0, F32.max(0.0, x))
+def fmin(+a: F32, +b: F32) -> F32:
+  if F32.is_lt(a, b): a else: b
 
-def to63(+x: F32) -> U32:
+def fmax(+a: F32, +b: F32) -> F32:
+  if F32.is_gt(a, b): a else: b
+
+def fsel(c: U32, a: F32, b: F32) -> F32:
+  if c != 0: a else: b
+
+def str_rev(s: Str, acc: Str) -> Str:
+  match s:
+    case SNil{}: acc
+    case SCon{c, t}: str_rev(t, SCon{c, acc})
+
+def ch64(v: U32) -> U32:
+  48 + umin(v, 63)
+
+def fclamp(x: F32) -> F32:
+  fmin(1.0, fmax(0.0, x))
+
+def to63(x: F32) -> U32:
   F32.to_u32(F32.mul(fclamp(x), 63.0))
 
-def sph_t(+ox: F32, +oy: F32, +oz: F32, +dx: F32, +dy: F32, +dz: F32,
-          +cx: F32, +cy: F32, +cz: F32, +r: F32) -> F32:
+def sph_t(ox: F32, oy: F32, oz: F32, dx: F32, dy: F32, dz: F32,
+          cx: F32, cy: F32, cz: F32, +r: F32) -> F32:
   +lx = F32.sub(ox, cx)
   +ly = F32.sub(oy, cy)
   +lz = F32.sub(oz, cz)
   +b = F32.add(F32.add(F32.mul(lx, dx), F32.mul(ly, dy)), F32.mul(lz, dz))
-  +c = F32.sub(F32.add(F32.add(F32.mul(lx, lx), F32.mul(ly, ly)), F32.mul(lz, lz)), F32.mul(r, r))
+  c = F32.sub(F32.add(F32.add(F32.mul(lx, lx), F32.mul(ly, ly)), F32.mul(lz, lz)), F32.mul(r, r))
   +disc = F32.sub(F32.mul(b, b), c)
-  +t = F32.sub(F32.neg(b), F32.sqrt(F32.max(0.0, disc)))
-  Bool.pick(F32, Bool.and(F32.is_ge(disc, 0.0), F32.is_gt(t, 0.001)), t, 1000.0)
+  +t = F32.sub(F32.neg(b), F32.sqrt(fmax(0.0, disc)))
+  ok = U32.and(F32.is_ge(disc, 0.0), F32.is_gt(t, 0.001))
+  fsel(ok, t, 1000.0)
 
-def in_shadow(+px: F32, +py: F32, +pz: F32) -> Bool:
+def in_shadow(+px: F32, +py: F32, +pz: F32) -> U32:
   +lx = 0.57735
   +ly = 0.57735
   +lz = 0.57735
-  +t1 = sph_t(px, py, pz, lx, ly, lz, F32.neg(0.85), 0.0, F32.neg(3.2), 0.75)
-  +t2 = sph_t(px, py, pz, lx, ly, lz, 0.85, F32.neg(0.1), F32.neg(2.8), 0.65)
-  +t3 = sph_t(px, py, pz, lx, ly, lz, 0.0, 0.75, F32.neg(3.8), 0.6)
-  Bool.or(F32.is_lt(t1, 900.0), Bool.or(F32.is_lt(t2, 900.0), F32.is_lt(t3, 900.0)))
+  t1 = sph_t(px, py, pz, lx, ly, lz, F32.neg(0.85), 0.0, F32.neg(3.2), 0.75)
+  t2 = sph_t(px, py, pz, lx, ly, lz, 0.85, F32.neg(0.1), F32.neg(2.8), 0.65)
+  t3 = sph_t(px, py, pz, lx, ly, lz, 0.0, 0.75, F32.neg(3.8), 0.6)
+  U32.or(F32.is_lt(t1, 900.0), U32.or(F32.is_lt(t2, 900.0), F32.is_lt(t3, 900.0)))
 
-def shade(+nx: F32, +ny: F32, +nz: F32, +px: F32, +py: F32, +pz: F32, +dx: F32, +dy: F32, +dz: F32,
-          +ar: F32, +ag: F32, +ab: F32, acc: String) -> String:
+def shade(+nx: F32, +ny: F32, +nz: F32, px: F32, py: F32, pz: F32, dx: F32, dy: F32, dz: F32,
+          ar: F32, ag: F32, ab: F32, acc: Str) -> Str:
   +lx = 0.57735
   +ly = 0.57735
   +lz = 0.57735
   +sh = in_shadow(px, py, pz)
-  +ndotl = F32.max(0.0, F32.add(F32.add(F32.mul(nx, lx), F32.mul(ny, ly)), F32.mul(nz, lz)))
-  +diff = Bool.pick(F32, sh, 0.14, F32.add(0.16, F32.mul(0.84, ndotl)))
+  ndotl = fmax(0.0, F32.add(F32.add(F32.mul(nx, lx), F32.mul(ny, ly)), F32.mul(nz, lz)))
+  +diff = fsel(sh, 0.14, F32.add(0.16, F32.mul(0.84, ndotl)))
   +hx = F32.sub(lx, dx)
   +hy = F32.sub(ly, dy)
   +hz = F32.sub(lz, dz)
-  +hlen = F32.sqrt(F32.add(F32.add(F32.mul(hx, hx), F32.mul(hy, hy)), F32.mul(hz, hz)))
-  +ndoth = F32.max(0.0, F32.div(F32.add(F32.add(F32.mul(nx, hx), F32.mul(ny, hy)), F32.mul(nz, hz)), hlen))
+  hlen = F32.sqrt(F32.add(F32.add(F32.mul(hx, hx), F32.mul(hy, hy)), F32.mul(hz, hz)))
+  +ndoth = fmax(0.0, F32.div(F32.add(F32.add(F32.mul(nx, hx), F32.mul(ny, hy)), F32.mul(nz, hz)), hlen))
   +s2 = F32.mul(ndoth, ndoth)
   +s4 = F32.mul(s2, s2)
-  +s16 = F32.mul(F32.mul(s4, s4), F32.mul(s4, s4))
-  +spec = Bool.pick(F32, sh, 0.0, F32.mul(0.65, s16))
+  +s8 = F32.mul(s4, s4)
+  s16 = F32.mul(s8, s8)
+  +spec = fsel(sh, 0.0, F32.mul(0.65, s16))
   SCon{ch64(to63(F32.add(F32.mul(ab, diff), spec))),
     SCon{ch64(to63(F32.add(F32.mul(ag, diff), spec))),
       SCon{ch64(to63(F32.add(F32.mul(ar, diff), spec))), acc}}}
 
-def trace_hit(hit: Hit, +tm: F32, +dx: F32, +dy: F32, +dz: F32, acc: String) -> String:
-  match hit:
-    case Sky{}:
-      +u = fclamp(F32.add(F32.mul(dy, 1.3), 0.35))
-      SCon{ch64(to63(F32.add(0.22, F32.mul(0.62, u)))),
-        SCon{ch64(to63(F32.add(0.10, F32.mul(0.32, u)))),
-          SCon{ch64(to63(F32.add(0.06, F32.mul(0.14, u)))), acc}}}
-    case S1{}:
-      +px = F32.mul(dx, tm)
-      +py = F32.add(0.25, F32.mul(dy, tm))
-      +pz = F32.mul(dz, tm)
-      shade(F32.div(F32.add(px, 0.85), 0.75), F32.div(py, 0.75), F32.div(F32.add(pz, 3.2), 0.75),
-        px, py, pz, dx, dy, dz, 0.95, 0.24, 0.28, acc)
-    case S2{}:
-      +px = F32.mul(dx, tm)
-      +py = F32.add(0.25, F32.mul(dy, tm))
-      +pz = F32.mul(dz, tm)
-      shade(F32.div(F32.sub(px, 0.85), 0.65), F32.div(F32.add(py, 0.1), 0.65), F32.div(F32.add(pz, 2.8), 0.65),
-        px, py, pz, dx, dy, dz, 0.22, 0.86, 0.52, acc)
-    case S3{}:
-      +px = F32.mul(dx, tm)
-      +py = F32.add(0.25, F32.mul(dy, tm))
-      +pz = F32.mul(dz, tm)
-      shade(F32.div(px, 0.6), F32.div(F32.sub(py, 0.75), 0.6), F32.div(F32.add(pz, 3.8), 0.6),
-        px, py, pz, dx, dy, dz, 0.32, 0.56, 0.98, acc)
-    case Flr{}:
-      +px = F32.mul(dx, tm)
-      +py = F32.add(0.25, F32.mul(dy, tm))
-      +pz = F32.mul(dz, tm)
-      +cx = F32.to_u32(F32.floor(F32.add(F32.mul(px, 1.5), 100.0)))
-      +cz = F32.to_u32(F32.floor(F32.add(F32.mul(pz, 1.5), 100.0)))
-      +chk = U32.is_zero(U32.and(U32.add(cx, cz), 1))
-      +fade = fclamp(F32.div(8.0, F32.add(tm, 4.0)))
-      +c = F32.mul(Bool.pick(F32, chk, 0.85, 0.20), fade)
-      shade(0.0, 1.0, 0.0, px, py, pz, dx, dy, dz, c, c, F32.mul(c, 1.05), acc)
+def trace_flr(+px: F32, py: F32, +pz: F32, tm: F32, dx: F32, dy: F32, dz: F32, acc: Str) -> Str:
+  cx = F32.to_u32(F32.floor(fmax(0.0, F32.add(F32.mul(px, 1.5), 1000.0))))
+  cz = F32.to_u32(F32.floor(fmax(0.0, F32.add(F32.mul(pz, 1.5), 1000.0))))
+  chk = U32.and(cx + cz, 1)
+  fade = fclamp(F32.div(8.0, F32.add(tm, 4.0)))
+  +c = F32.mul(fsel(chk, 0.20, 0.85), fade)
+  shade(0.0, 1.0, 0.0, px, py, pz, dx, dy, dz, c, c, F32.mul(c, 1.05), acc)
 
-def trace(+dx: F32, +dy: F32, +dz: F32, acc: String) -> String:
+def trace_s3(+px: F32, +py: F32, +pz: F32, +tm: F32, t3: F32, dx: F32, dy: F32, dz: F32, acc: Str) -> Str:
+  if F32.is_eq(tm, t3):
+    shade(F32.div(px, 0.6), F32.div(F32.sub(py, 0.75), 0.6), F32.div(F32.add(pz, 3.8), 0.6),
+      px, py, pz, dx, dy, dz, 0.32, 0.56, 0.98, acc)
+  else:
+    trace_flr(px, py, pz, tm, dx, dy, dz, acc)
+
+def trace_s2(+px: F32, +py: F32, +pz: F32, +tm: F32, t2: F32, t3: F32, dx: F32, dy: F32, dz: F32, acc: Str) -> Str:
+  if F32.is_eq(tm, t2):
+    shade(F32.div(F32.sub(px, 0.85), 0.65), F32.div(F32.add(py, 0.1), 0.65), F32.div(F32.add(pz, 2.8), 0.65),
+      px, py, pz, dx, dy, dz, 0.22, 0.86, 0.52, acc)
+  else:
+    trace_s3(px, py, pz, tm, t3, dx, dy, dz, acc)
+
+def trace_hit(+tm: F32, t1: F32, t2: F32, t3: F32, +dx: F32, +dy: F32, +dz: F32, acc: Str) -> Str:
+  +px = F32.mul(dx, tm)
+  +py = F32.add(0.25, F32.mul(dy, tm))
+  +pz = F32.mul(dz, tm)
+  if F32.is_eq(tm, t1):
+    shade(F32.div(F32.add(px, 0.85), 0.75), F32.div(py, 0.75), F32.div(F32.add(pz, 3.2), 0.75),
+      px, py, pz, dx, dy, dz, 0.95, 0.24, 0.28, acc)
+  else:
+    trace_s2(px, py, pz, tm, t2, t3, dx, dy, dz, acc)
+
+def trace(+dx: F32, +dy: F32, +dz: F32, acc: Str) -> Str:
   +t1 = sph_t(0.0, 0.25, 0.0, dx, dy, dz, F32.neg(0.85), 0.0, F32.neg(3.2), 0.75)
   +t2 = sph_t(0.0, 0.25, 0.0, dx, dy, dz, 0.85, F32.neg(0.1), F32.neg(2.8), 0.65)
   +t3 = sph_t(0.0, 0.25, 0.0, dx, dy, dz, 0.0, 0.75, F32.neg(3.8), 0.6)
-  +tf = Bool.pick(F32, F32.is_lt(dy, F32.neg(0.001)), F32.div(F32.neg(1.0), dy), 1000.0)
-  +tm = F32.min(F32.min(t1, t2), F32.min(t3, tf))
-  hit = Bool.pick(Hit, F32.is_gt(tm, 900.0), Sky{},
-    Bool.pick(Hit, F32.is_eq(tm, t1), S1{},
-      Bool.pick(Hit, F32.is_eq(tm, t2), S2{},
-        Bool.pick(Hit, F32.is_eq(tm, t3), S3{}, Flr{}))))
-  trace_hit(hit, tm, dx, dy, dz, acc)
+  tf = fsel(F32.is_lt(dy, F32.neg(0.001)), F32.div(F32.neg(1.0), dy), 1000.0)
+  +tm = fmin(fmin(t1, t2), fmin(t3, tf))
+  if F32.is_gt(tm, 900.0):
+    +u = fclamp(F32.add(F32.mul(dy, 1.3), 0.35))
+    SCon{ch64(to63(F32.add(0.22, F32.mul(0.62, u)))),
+      SCon{ch64(to63(F32.add(0.10, F32.mul(0.32, u)))),
+        SCon{ch64(to63(F32.add(0.06, F32.mul(0.14, u)))), acc}}}
+  else:
+    trace_hit(tm, t1, t2, t3, dx, dy, dz, acc)
 
-def rt_row(nx: Nat, +x: U32, +vy: F32, acc: String) -> String:
-  match nx:
-    case 0n: String.reverse(acc)
-    case 1n+p:
-      +vx = F32.sub(F32.div(F32.mul(U32.to_f32(x), 2.4), 240.0), 1.2)
-      +inv = F32.div(1.0, F32.sqrt(F32.add(F32.add(F32.mul(vx, vx), F32.mul(vy, vy)), 2.25)))
-      rt_row(p, U32.add(x, 1), vy, trace(F32.mul(vx, inv), F32.mul(vy, inv), F32.mul(F32.neg(1.5), inv), acc))
+def rt_row(+x: U32, +vy: F32, acc: Str) -> Str:
+  if x == 240:
+    str_rev(acc, SNil{})
+  else:
+    +vx = F32.sub(F32.div(F32.mul(U32.to_f32(x), 2.4), 240.0), 1.2)
+    +inv = F32.div(1.0, F32.sqrt(F32.add(F32.add(F32.mul(vx, vx), F32.mul(vy, vy)), 2.25)))
+    rt_row(x + 1, vy, trace(F32.mul(vx, inv), F32.mul(vy, inv), F32.mul(F32.neg(1.5), inv), acc))
 
-def rt_rows(ny: Nat, +y: U32) -> IO(Unit):
-  match ny:
-    case 0n: IO.pure(Unit, Unit{})
-    case 1n+p:
-      vy = F32.sub(0.8, F32.div(F32.mul(U32.to_f32(y), 1.6), 160.0))
-      IO.bind(Unit, Unit, IO.print(rt_row(240n, 0, vy, "")), _ => rt_rows(p, U32.add(y, 1)))
+def rt_rows(+y: U32) -> IO(Unit):
+  if y == 160:
+    IO.done(Unit{})
+  else:
+    vy = F32.sub(0.8, F32.div(F32.mul(U32.to_f32(y), 1.6), 160.0))
+    IO.bind(IO.print(rt_row(0, vy, SNil{})), _ => rt_rows(y + 1))
 
 def main() -> IO(Unit):
-  IO.bind(Unit, Unit, IO.print("BEND_CANVAS_RGB 240 160"), _ => rt_rows(160n, 0))
+  IO.bind(IO.print("BEND_CANVAS_RGB 240 160"), _ => rt_rows(0))
 `,
 };
 
@@ -496,7 +467,11 @@ async function decodeEmbeddedGzipBase64(b64) {
 
 function hasWasmSimd128(bytes) {
   for (let i = 0; i < bytes.length - 2; i++) {
-    if (bytes[i] === 0xfd && bytes[i + 2] === 0x01 && bytes[i + 1] >= 0xe3 && bytes[i + 1] <= 0xe7) return true;
+    if (bytes[i] === 0xfd && bytes[i + 2] === 0x01 &&
+        ((bytes[i + 1] >= 0xe0 && bytes[i + 1] <= 0xe7) ||
+         bytes[i + 1] === 0xae || bytes[i + 1] === 0xb1 || bytes[i + 1] === 0xb5)) {
+      return true;
+    }
   }
   return false;
 }

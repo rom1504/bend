@@ -702,8 +702,8 @@ def xri(q:Bool,m:Bool,+b:XB,+o:U32,+k:U32,+e:U32,p:List<&2,X64Inst>,+i:List<&2,X
       +j=zv(f)
       +d=U32.add(e,1)
       xbi(List<&2,X64Inst>,XA,Bool.and(j,Bool.and(xbl(b),xho(Bool,xdx(b,k),_=>_=>x=>x))),p,
-        a=>XA{xko(b,f,e,d,U32.add(e,2),a),U32.add(e,3),xqc(b,"p111_rt_sink",d,e,c=>em(XMovRR{6,f},c),
-        c=>c,i)},a=>XA{xc7(False{},b,Bool.pick(U32,j,f,6),e,d,vh(Bool.not(j),a,t=>gp(b,6,k,t))),
+        a=>XA{xko(b,f,e,d,U32.add(e,2),a),U32.add(e,3),
+          xqc(b,"p111_rt_sink",d,e,c=>em(XMovRR{6,f},c),c=>c,i)},a=>XA{xc7(False{},b,Bool.pick(U32,j,f,6),e,d,vh(Bool.not(j),a,t=>gp(b,6,k,t))),
         U32.add(e,2),xqc(b,"p111_rt_sink",d,e,c=>vx(j,XMovRR{6,f},xqz(b,Bool.pick(U32,j,f,6),e,c)),
         c=>c,i)})
 def xq0(+b:Bool,e:Bool,f:Bool,+c:XB,+g:U32,+h:U32,+i:U32,j:List<&2,X64Inst>,+d:List<&2,X64Inst>)->

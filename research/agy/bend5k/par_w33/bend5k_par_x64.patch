@@ -1,0 +1,635 @@
+diff --git a/selfhost/bend5k/elf.bend b/selfhost/bend5k/elf.bend
+index c6791514..2a605dfb 100644
+--- a/selfhost/bend5k/elf.bend
++++ b/selfhost/bend5k/elf.bend
+@@ -1216,16 +1216,18 @@ def b5k_emit_big(+is_o2: Bool,n_segs: U32,+ir_fns: List<&2,IrFn>,ir_ctors: List<
+   ba = edg(is_o2,x64_build_fn_map_go(ir_fns,RVEmpty{}),x64_heap_off(statics),ir_fns,
+     BigAcc{tr0,Nil{},0,Nil{}})
+   edg_fin(n_segs,ir_ctors,statics,main_fid,main_pure,effects,show_desc,show_names,ba)
+-def b5k_emit_o2_xfns(p: IrProg) -> List<&2,X64Fn>:
+-  +xf = b5k_codegen_o2(p)
++def b5k_emit_o2_xfns(is_par: Bool,p: IrProg) -> List<&2,X64Fn>:
++  +xf = b5k_codegen_ex(True{},is_par,p)
+   opt_mapl(~X64Fn,~Bool,~X64Fn,~(fast=>f=>rd8(fast,f)),U32.is_gt(b5k_list_len(X64Fn,xf),768),xf)
+-def b5k_emit_small(+is_o2: Bool,+p0: IrProg) -> ElfOut:
++def b5k_emit_small(+is_o2: Bool,is_par: Bool,+p0: IrProg) -> ElfOut:
+   +p = low_if(IrProg,is_o2,_=>b5k_opt(p0),_=>p0)
+-  xfns = low_if(List<&2,X64Fn>,is_o2,_=>b5k_emit_o2_xfns(p),_=>b5k_codegen(p))
++  xfns = low_if(List<&2,X64Fn>,is_o2,_=>b5k_emit_o2_xfns(is_par,p),_=>b5k_codegen(p))
+   edh(p,eci(True{},xfns,TextRes{0,Nil{},Nil{},Nil{},Nil{},bb_new()}))
+-def b5k_emit_elf_stream(+is_o2: Bool,prog: IrProg) -> ElfOut:
++def b5k_emit_elf_stream(+opt_lvl: U32,prog: IrProg) -> ElfOut:
+   IrProg{+ir_fns,+ir_ctors,+statics,+main_fid,+main_pure,+effects,+show_desc,+show_names} = prog
+   +n_segs = b5k_list_len(IrFn,ir_fns)
++  +is_o2 = U32.is_ge(opt_lvl,2)
++  +is_par = U32.is_eq(opt_lvl,3)
+   low_if(ElfOut,U32.is_gt(n_segs,384),_=>b5k_emit_big(is_o2,n_segs,ir_fns,ir_ctors,statics,main_fid,
+-    main_pure,effects,show_desc,show_names),_=>b5k_emit_small(is_o2,
++    main_pure,effects,show_desc,show_names),_=>b5k_emit_small(is_o2,is_par,
+     IrProg{ir_fns,ir_ctors,statics,main_fid,main_pure,effects,show_desc,show_names}))
+diff --git a/selfhost/bend5k/main.bend b/selfhost/bend5k/main.bend
+index 023327ee..39ec4935 100644
+--- a/selfhost/bend5k/main.bend
++++ b/selfhost/bend5k/main.bend
+@@ -79,8 +79,7 @@ def b5k_compile_lower(opt_lvl: U32,stems: List<&2,StemMap>,lr: LowerRes) -> B5kI
+     case LowerRes{True{},_,IrProg{fns,ctors,stats,mfid,mpure,effs,sdesc,snames}}:
+       snames2 = opt_mapl(~String,~List<&2,StemMap>,~String, ~(st => s => b5k_rw_sname_one(st,s)),
+         stems,snames)
+-      B5kOk{b5k_emit_elf_stream(U32.is_ge(opt_lvl,2),IrProg{fns,ctors,stats,mfid,mpure,effs, sdesc,
+-        snames2})}
++      B5kOk{b5k_emit_elf_stream(opt_lvl,IrProg{fns,ctors,stats,mfid,mpure,effs,sdesc,snames2})}
+ def b5k_io_bind(-A: Data,res: B5kIoRes<A>,k: A -> IO(Unit)) -> IO(Unit):
+   match res:
+     case B5kErr{msg}: b5k_die(msg)
+diff --git a/selfhost/bend5k/x64.bend b/selfhost/bend5k/x64.bend
+index c5bf3837..cef5ef75 100644
+--- a/selfhost/bend5k/x64.bend
++++ b/selfhost/bend5k/x64.bend
+@@ -153,6 +153,13 @@ def x64_build_fn_map_go(b:List<&2,IrFn>,m:RaVec<String>)->RaVec<String>: opt_fol
+   String.append("$direct.",a),c))),b,m)
+ def xai(a:RaVec<String>,+b:U32)->String: ra_vec_get(String,9n,String.append("$direct.",
+   b5k_u32_to_str(b)),b,a)
++def x64_par_sym(fn_map: RaVec<String>, +fid: U32) -> String:
++  Bool.pick(String, U32.is_lt(fid, 65536),
++    ra_vec_get(String, 9n, "", U32.add(fid, 65536), fn_map), "")
++def par_u32_in(+x: U32, xs: List<&2, U32>) -> Bool:
++  match xs:
++    case Nil{}: False{}
++    case Con{h, t}: Bool.or(U32.is_eq(x, h), par_u32_in(x, t))
+ def vx(a:Bool,b:X64Inst,+c:List<&2,X64Inst>)->List<&2,X64Inst>: Bool.pick(List<&2,X64Inst>,a,Con{b,
+   c},c)
+ def jn(a:XB,v:U32)->U32:
+@@ -1290,6 +1297,40 @@ def xb7(+c:XB,e:RaVec<String>,f:RaVec<Bool>,+d:IrOp,o:List<&2,IrOp>,+a:RaVec<U32
+   +k=xdd(c)
+   XJ{0n,xig(xbh(c),k,d,a),xmh(xbh(c),c,k,a,d,b),xox(xbh(c),c,k,a,d,l),xql(c,b,d),xmy(c,e,f,xle(c,a,
+     b,m,d,o),a,b,l,h,m,d,i,g,j)}
++def x64_par_store_args(+ctx: XB, args: List<&2, U32>, +off: U32,
++  acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
++  match args:
++    case Nil{}: acc
++    case Con{v, t}:
++      x64_par_store_args(ctx, t, U32.add(off, 8),
++        em(XStore{4, off, 0}, gp(ctx, 0, v, acc)))
++def x64_emit_par_fork2(+ctx: XB, +fn_map: RaVec<String>, +psym: String, +cfid: U32, +d1: U32,
++  +args1: List<&2, U32>, +d2: U32, +args2: List<&2, U32>, +lbl: U32,
++  acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
++  +nargs = b5k_u32_list_len(args1)
++  +bsz = x64_align16(U32.mul(U32.add(nargs, 1), 8))
++  +r1_off = U32.mul(bsz, 2)
++  +r2_off = U32.add(r1_off, 8)
++  +tot = U32.add(r1_off, 16)
++  +seq_lbl = lbl
++  +done_lbl = U32.add(lbl, 1)
++  +dsym = xai(fn_map, cfid)
++  a0 = em(XJcc{4, seq_lbl},
++    em(XTestRR{0, 0}, em(XLoad{0, 0, 0}, em(XLeaRip{0, "b5k_par_budget"}, acc))))
++  a1 = em(XStore{4, bsz, 0}, em(XStore{4, 0, 0}, xbj(ctx, 0, em(XSubRsp{tot}, a0))))
++  a2 = x64_par_store_args(ctx, args2, U32.add(bsz, 8),
++    x64_par_store_args(ctx, args1, 8, a1))
++  a3 = em(XCallSym{"b5k_par_fork2"},
++    em(XAluRI{0, 9, r2_off}, em(XMovRR{9, 4},
++    em(XAluRI{0, 8, r1_off}, em(XMovRR{8, 4},
++    em(XAluRI{0, 1, bsz}, em(XMovRR{1, 4},
++    em(XMovRR{2, 7}, em(XMovRR{6, 4}, em(XLeaRip{7, psym}, a2))))))))))
++  a4 = em(XJmp{done_lbl}, em(XAddRsp{tot},
++    kd(ctx, d2, 0, em(XLoad{0, 4, r2_off},
++    kd(ctx, d1, 0, em(XLoad{0, 4, r1_off}, a3))))))
++  a5 = kd(ctx, d2, 0, xc5(ctx, dsym, args2,
++    kd(ctx, d1, 0, xc5(ctx, dsym, args1, em(XLabel{seq_lbl}, a4)))))
++  em(XLabel{done_lbl}, a5)
+ def xq1(+b:XB,+e:RaVec<String>,+h:RaVec<Bool>,+q:IrOp,+t1:List<&2,IrOp>,+c:RaVec<U32>,+a:RaVec<U32>,
+   +w:RaVec<U32>,+u:U32,+x:RaVec<U32>,+m:List<&2,X64Inst>,+g:List<&2,X64Inst>,+o:U32)->XJ:
+   match q t1:
+@@ -1317,6 +1358,18 @@ def xq1(+b:XB,+e:RaVec<String>,+h:RaVec<Bool>,+q:IrOp,+t1:List<&2,IrOp>,+c:RaVec
+         Bool.or(a8,Bool.and(U32.is_zero(s),Bool.and(z,U32.is_ne(v,2)))))))),_=>XJ{1n,fe(f,d2,c),
+         fe(f,d2,a),fe(f,d2,w),0,XA{kd(b,d2,a9,xg8(b,z,s,iv,dv,a3,n,a9,y,gp(b,a9,Bool.pick(U32,a5,l,
+         r),m))),o,g}},_=>xb7(b,e,h,q,t1,c,a,w,u,x,m,g,o))
++    case ICallDirect{+d1, +cfid1, +args1} Con{ICallDirect{+d2, +cfid2, +args2}, _}:
++      +f = xdd(b)
++      +psym = x64_par_sym(e, cfid1)
++      +ok = Bool.and(Bool.and(xbh(b), U32.is_eq(cfid1, cfid2)),
++        Bool.and(Bool.and(U32.is_ne(d1, d2), U32.is_ne(jn(b, d1), 0)),
++          Bool.and(Bool.not(par_u32_in(d1, args2)), Bool.not(String.eq(psym, "")))))
++      low_if(XJ, ok,
++        _ => XJ{1n, fe(f, d2, fe(f, d1, c)), fe(f, d2, fe(f, d1, a)),
++          fe(f, d2, fe(f, d1, w)), 0,
++          XA{x64_emit_par_fork2(b, e, psym, cfid1, d1, args1, d2, args2, o, m),
++            U32.add(o, 2), g}},
++        _ => xb7(b, e, h, q, t1, c, a, w, u, x, m, g, o))
+     case ICallDirect{+p,+t,+ab} Con{ITake{Con{+d0,Con{+d1,Nil{}}},ac},_}:
+       +f=xdd(b)
+       +r2=xk6(b,t)
+@@ -4899,15 +4952,480 @@ def xk4()->X64Fn:
+     em(XLabel{91},em(XAluRR{7,0,0},em(XLabel{90},em(XJmp{91},em(XMovRI32{0,1},em(XXmmRR{14,0,0},
+     em(XLabel{50},i)))))))))))))))
+   X64Fn{"$v8m_kern",False{},b5k_list_rev(X64Inst,j)}
+-def xjs(+h:RaVec<U32>,+d:RaVec<String>,+a:U32,+c:List<&2,X64Fn>,+b:List<&2,IrFn>,+e:Bool)->List<&2,
+-  X64Fn>: b5k_list_rev(X64Fn,xcf(True{},True{},h,Bool.pick(RaVec<String>,e,ra_vec_set(String,9n,
+-  262143,"$v8m_kern",d),d),a,low_if(X64R2Scan,True{},_=>xl5(b,xqj(b,X1{RVEmpty{},RVEmpty{},RVEmpty{
+-  }})),_=>X64R2Scan{RVEmpty{},RVEmpty{}}),b,Bool.pick(List<&2,X64Fn>,e,Con{xk4(),c},c)))
+-def xjt(e:List<&2,IrFn>,a:U32,i:Xy)->List<&2,X64Fn>:
++type ParCall is Data:
++  ParCall{ok: Bool, bid: U32, dst: U32, args: List<&2, U32>}
++type ParScan is Data:
++  ParScan{cnt: U32, c1: ParCall, c2: ParCall}
++type ParPrep is Data:
++  ParPrep{fns: List<&2, IrFn>, fm: RaVec<String>, acc: List<&2, X64Fn>}
++def par_no_call() -> ParCall: ParCall{False{}, 0, 0, Nil{}}
++def par_is_sc(+vd: Nat, +sc: RaVec<U32>, v: U32) -> Bool:
++  +s = ra_vec_get(U32, vd, 0, v, sc)
++  Bool.and(U32.is_ge(s, 1), U32.is_le(s, 2))
++def par_op_pure(+vd: Nat, +sc: RaVec<U32>, op: IrOp) -> Bool:
++  match op:
++    case IConst{_, _}: True{}
++    case IFlt{_, _}: True{}
++    case ICopy{_, _}: True{}
++    case IBin{_, _, _, _}: True{}
++    case IUn{_, _, _}: True{}
++    case ICmp{_, _, _, _}: True{}
++    case ICallDirect{_, _, _}: True{}
++    case ITag{_, _}: True{}
++    case ILut{_, _, _, _}: True{}
++    case IAlloca{_, _}: True{}
++    case ILoad{_, _, _}: True{}
++    case IStore{_, _, _}: True{}
++    case IKeep{_, src}: par_is_sc(vd, sc, src)
++    case ISink{src}: par_is_sc(vd, sc, src)
++    case IArrOp{_, aop, _}: U32.is_lt(aop, 70)
++    case _: False{}
++def par_term_pure(term: IrTerm) -> Bool:
++  match term:
++    case TFail{_}: False{}
++    case _: True{}
++def par_term_ret_v(term: IrTerm) -> U32:
++  match term:
++    case TRet{v}: v
++    case _: 4294967295
++def par_ops_pure(+vd: Nat, +sc: RaVec<U32>, +r2m: RaVec<U32>, +is_r2: Bool, +rv: U32,
++  ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: True{}
++    case Con{ICallDirect{+d, +cfid, _}, Con{ITake{_, +tsrc}, t}}:
++      +fused = Bool.and(U32.is_eq(d, tsrc),
++        Bool.or(U32.is_ge(cfid, 65536), U32.is_ne(ra_vec_get(U32, 8n, 0, cfid, r2m), 0)))
++      Bool.and(fused, par_ops_pure(vd, sc, r2m, is_r2, rv, t))
++    case Con{ICtor{+dst, _, _}, Nil{}}:
++      Bool.and(is_r2, U32.is_eq(dst, rv))
++    case Con{op, t}:
++      Bool.and(par_op_pure(vd, sc, op), par_ops_pure(vd, sc, r2m, is_r2, rv, t))
++def par_blks_pure(+vd: Nat, +sc: RaVec<U32>, +r2m: RaVec<U32>, +is_r2: Bool,
++  blks: List<&2, IrBlock>) -> Bool:
++  match blks:
++    case Nil{}: True{}
++    case Con{IrBlock{_, ops, +term}, t}:
++      Bool.and(Bool.and(par_ops_pure(vd, sc, r2m, is_r2, par_term_ret_v(term), ops),
++        par_term_pure(term)), par_blks_pure(vd, sc, r2m, is_r2, t))
++def par_def_sc(ds: XC) -> RaVec<U32>:
++  XC{_, sc, _, _, _, _} = ds
++  sc
++def par_fn_local_pure(+r2m: RaVec<U32>, f: IrFn) -> Bool:
++  match f:
++    case IrFn{+fid, _, +ar, +nregs, _, False{}, False{}, +blks}:
++      +vd = ra_vd_of(U32.max(nregs, ar))
++      +sc = par_def_sc(xgg(vd, ar, fid, blks,
++        XC{RVEmpty{}, RVEmpty{}, False{}, False{}, False{}, False{}}))
++      +is_r2 = Bool.and(U32.is_lt(fid, 65536), U32.is_ne(ra_vec_get(U32, 8n, 0, fid, r2m), 0))
++      Bool.and(U32.is_lt(fid, 65536), par_blks_pure(vd, sc, r2m, is_r2, blks))
++    case _: False{}
++def par_init_pure(+r2m: RaVec<U32>, fns: List<&2, IrFn>, +pm: RaVec<Bool>) -> RaVec<Bool>:
++  match fns:
++    case Nil{}: pm
++    case Con{+f, t}:
++      opt_un_fn(RaVec<Bool>, f, +fid => _ => _ => _ => _ => _ => _ => _ =>
++        par_init_pure(r2m, t,
++          Bool.pick(RaVec<Bool>, U32.is_lt(fid, 65536),
++            ra_vec_set(Bool, 8n, fid, par_fn_local_pure(r2m, f), pm), pm)))
++def par_ops_callees_pure(+pm: RaVec<Bool>, ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: True{}
++    case Con{ICallDirect{_, +cfid, _}, t}:
++      +ok = Bool.or(U32.is_ge(cfid, 65536), ra_vec_get(Bool, 8n, False{}, cfid, pm))
++      Bool.and(ok, par_ops_callees_pure(pm, t))
++    case Con{_, t}: par_ops_callees_pure(pm, t)
++def par_term_callees_pure(pm: RaVec<Bool>, term: IrTerm) -> Bool:
++  match term:
++    case TTailCall{+cfid, _}:
++      Bool.or(U32.is_ge(cfid, 65536), ra_vec_get(Bool, 8n, False{}, cfid, pm))
++    case _: True{}
++def par_blks_callees_pure(+pm: RaVec<Bool>, blks: List<&2, IrBlock>) -> Bool:
++  match blks:
++    case Nil{}: True{}
++    case Con{IrBlock{_, ops, term}, t}:
++      Bool.and(Bool.and(par_ops_callees_pure(pm, ops), par_term_callees_pure(pm, term)),
++        par_blks_callees_pure(pm, t))
++def par_pure_pass(+orig: RaVec<Bool>, fns: List<&2, IrFn>, +pm: RaVec<Bool>) -> RaVec<Bool>:
++  match fns:
++    case Nil{}: pm
++    case Con{IrFn{+fid, _, _, _, _, _, _, blks}, t}:
++      +was = Bool.and(U32.is_lt(fid, 65536), ra_vec_get(Bool, 8n, False{}, fid, orig))
++      par_pure_pass(orig, t,
++        Bool.pick(RaVec<Bool>, was,
++          ra_vec_set(Bool, 8n, fid, par_blks_callees_pure(orig, blks), pm), pm))
++def par_pure_fix(n: Nat, +fns: List<&2, IrFn>, +pm: RaVec<Bool>) -> RaVec<Bool>:
++  match n:
++    case 0n: pm
++    case 1n+p: par_pure_fix(p, fns, par_pure_pass(pm, fns, pm))
++def par_scan_ops(+fid: U32, +bid: U32, ops: List<&2, IrOp>, st: ParScan) -> ParScan:
++  match ops st:
++    case Nil{} _: st
++    case Con{ICallDirect{+dst, +cfid, +args}, +t} ParScan{+cnt, +c1, +c2}:
++      Bool.pick(ParScan, U32.is_eq(cfid, fid),
++        par_scan_ops(fid, bid, t,
++          ParScan{U32.add(cnt, 1),
++            Bool.pick(ParCall, U32.is_zero(cnt), ParCall{True{}, bid, dst, args}, c1),
++            Bool.pick(ParCall, U32.is_eq(cnt, 1), ParCall{True{}, bid, dst, args}, c2)}),
++        par_scan_ops(fid, bid, t, ParScan{cnt, c1, c2}))
++    case Con{_, t} _: par_scan_ops(fid, bid, t, st)
++def par_scan_blks(+fid: U32, blks: List<&2, IrBlock>, st: ParScan) -> ParScan:
++  match blks:
++    case Nil{}: st
++    case Con{IrBlock{bid, ops, _}, t}: par_scan_blks(fid, t, par_scan_ops(fid, bid, ops, st))
++def par_d1_used_before(+d1: U32, +d2: U32, ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: False{}
++    case Con{ICallDirect{+dst, _, +args}, t}:
++      Bool.pick(Bool, U32.is_eq(dst, d2), par_u32_in(d1, args),
++        Bool.or(par_u32_in(d1, args), par_d1_used_before(d1, d2, t)))
++    case Con{op, t}:
++      Bool.or(par_u32_in(d1, opt_op_uses_list(op)), par_d1_used_before(d1, d2, t))
++def par_d1_used_any(+d1: U32, ops: List<&2, IrOp>, term: IrTerm) -> Bool:
++  match ops:
++    case Nil{}: par_u32_in(d1, opt_term_uses_list(term))
++    case Con{op, t}:
++      Bool.or(par_u32_in(d1, opt_op_uses_list(op)), par_d1_used_any(d1, t, term))
++def par_d1_safe(+b2: U32, +d1: U32, +d2: U32, blks: List<&2, IrBlock>) -> Bool:
++  match blks:
++    case Nil{}: True{}
++    case Con{IrBlock{+bid, +ops, term}, t}:
++      Bool.and(
++        Bool.pick(Bool, U32.is_eq(bid, b2), Bool.not(par_d1_used_before(d1, d2, ops)),
++          Bool.not(par_d1_used_any(d1, ops, term))),
++        par_d1_safe(b2, d1, d2, t))
++def par_inc_defs(+vd: Nat, vs: List<&2, U32>, +dc: RaVec<U32>) -> RaVec<U32>:
++  match vs:
++    case Nil{}: dc
++    case Con{+v, t}:
++      par_inc_defs(vd, t, ra_vec_set(U32, vd, v, U32.add(ra_vec_get(U32, vd, 0, v, dc), 1), dc))
++def par_count_defs_ops(+vd: Nat, ops: List<&2, IrOp>, dc: RaVec<U32>) -> RaVec<U32>:
++  match ops:
++    case Nil{}: dc
++    case Con{op, t}: par_count_defs_ops(vd, t, par_inc_defs(vd, opt_op_dsts(op), dc))
++def par_count_defs(+vd: Nat, blks: List<&2, IrBlock>, dc: RaVec<U32>) -> RaVec<U32>:
++  match blks:
++    case Nil{}: dc
++    case Con{IrBlock{_, ops, _}, t}: par_count_defs(vd, t, par_count_defs_ops(vd, ops, dc))
++def par_args_ssa(+vd: Nat, +ar: U32, +dc: RaVec<U32>, args: List<&2, U32>) -> Bool:
++  match args:
++    case Nil{}: True{}
++    case Con{+v, t}:
++      +c = ra_vec_get(U32, vd, 0, v, dc)
++      Bool.and(Bool.pick(Bool, U32.is_lt(v, ar), U32.is_zero(c), U32.is_eq(c, 1)),
++        par_args_ssa(vd, ar, dc, t))
++def par_blk_term(+bid: U32, blks: List<&2, IrBlock>) -> IrTerm:
++  match blks:
++    case Nil{}: TFail{0}
++    case Con{IrBlock{+id, _, term}, t}:
++      Bool.pick(IrTerm, U32.is_eq(id, bid), term, par_blk_term(bid, t))
++def par_is_jmp_to(+dst: U32, term: IrTerm) -> Bool:
++  match term:
++    case TJmp{tgt}: U32.is_eq(tgt, dst)
++    case _: False{}
++def par_cfg_ok_br(+b2: U32, +blks: List<&2, IrBlock>, term: IrTerm) -> Bool:
++  match term:
++    case TBr{_, bt, be}:
++      Bool.and(par_is_jmp_to(b2, par_blk_term(bt, blks)),
++        par_is_jmp_to(b2, par_blk_term(be, blks)))
++    case _: False{}
++def par_cfg_ok(+b1: U32, +b2: U32, +blks: List<&2, IrBlock>) -> Bool:
++  Bool.pick(Bool, U32.is_eq(b1, b2), True{}, par_cfg_ok_br(b2, blks, par_blk_term(b1, blks)))
++def par_rm_c1(+d1: U32, ops: List<&2, IrOp>) -> List<&2, IrOp>:
++  match ops:
++    case Nil{}: Nil{}
++    case Con{ICallDirect{+dst, fid, args}, +t}:
++      Bool.pick(List<&2, IrOp>, U32.is_eq(dst, d1), par_rm_c1(d1, t),
++        Con{ICallDirect{dst, fid, args}, par_rm_c1(d1, t)})
++    case Con{op, t}: Con{op, par_rm_c1(d1, t)}
++def par_ins_c1(+c1op: IrOp, +d2: U32, ops: List<&2, IrOp>) -> List<&2, IrOp>:
++  match ops:
++    case Nil{}: Nil{}
++    case Con{ICallDirect{+dst, +fid, +args}, +t}:
++      Bool.pick(List<&2, IrOp>, U32.is_eq(dst, d2),
++        Con{c1op, Con{ICallDirect{dst, fid, args}, t}},
++        Con{ICallDirect{dst, fid, args}, par_ins_c1(c1op, d2, t)})
++    case Con{op, t}: Con{op, par_ins_c1(c1op, d2, t)}
++def par_rewrite_blks(+b1: U32, +b2: U32, +d1: U32, +d2: U32, +c1op: IrOp,
++  blks: List<&2, IrBlock>) -> List<&2, IrBlock>:
++  match blks:
++    case Nil{}: Nil{}
++    case Con{IrBlock{+bid, +ops, term}, t}:
++      +o1 = Bool.pick(List<&2, IrOp>, U32.is_eq(bid, b1), par_rm_c1(d1, ops), ops)
++      o2 = Bool.pick(List<&2, IrOp>, U32.is_eq(bid, b2), par_ins_c1(c1op, d2, o1), o1)
++      Con{IrBlock{bid, o2, term}, par_rewrite_blks(b1, b2, d1, d2, c1op, t)}
++def x64_par_thunk_push(n: Nat, +idx: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
++  match n:
++    case 0n: acc
++    case 1n+p:
++      x64_par_thunk_push(p, U32.sub(idx, 1),
++        em(XPush{0}, em(XLoad{0, 10, U32.mul(idx, 8)}, acc)))
++def x64_emit_par_thunk(+name: String, +ar: U32) -> X64Fn:
++  +extra = Bool.pick(U32, U32.is_gt(ar, 5), U32.sub(ar, 5), 0)
++  +odd = U32.is_eq(U32.and(extra, 1), 1)
++  a0 = em(XMovRR{10, 7}, em(XMovRR{5, 4}, em(XPush{5}, Nil{})))
++  a1 = x64_par_thunk_push(U32.to_nat(extra), ar, vx(odd, XSubRsp{8}, a0))
++  a2 = vx(U32.is_ge(ar, 5), XLoad{9, 10, 40},
++    vx(U32.is_ge(ar, 4), XLoad{8, 10, 32},
++    vx(U32.is_ge(ar, 3), XLoad{1, 10, 24},
++    vx(U32.is_ge(ar, 2), XLoad{2, 10, 16},
++    vx(U32.is_ge(ar, 1), XLoad{6, 10, 8}, a1)))))
++  a3 = em(XRet{}, em(XPop{5}, em(XMovRR{4, 5},
++    em(XCallSym{String.append("$direct.", name)}, em(XLoad{7, 10, 0}, a2)))))
++  X64Fn{String.append("$par.", name), False{}, b5k_list_rev(X64Inst, a3)}
++def par_try_fn_hit(+fid: U32, +name: String, +ar: U32, nregs: U32, esc: Bool, eff: Bool,
++  is_m: Bool, blks: List<&2, IrBlock>, b1: U32, b2: U32, +d1: U32, d2: U32,
++  args1: List<&2, U32>, fm: RaVec<String>, acc: List<&2, X64Fn>) -> ParPrep:
++  blks2 = par_rewrite_blks(b1, b2, d1, d2, ICallDirect{d1, fid, args1}, blks)
++  psym = String.append("$par.", name)
++  ParPrep{Con{IrFn{fid, name, ar, nregs, esc, eff, is_m, blks2}, Nil{}},
++    ra_vec_set(String, 9n, U32.add(fid, 65536), psym, fm),
++    Con{x64_emit_par_thunk(name, ar), acc}}
++def par_try_fn_scan(+fid: U32, +name: String, +ar: U32, +nregs: U32, +esc: Bool, +eff: Bool,
++  +is_m: Bool, +blks: List<&2, IrBlock>, +fm: RaVec<String>, +acc: List<&2, X64Fn>,
++  sc: ParScan) -> ParPrep:
++  match sc:
++    case ParScan{2, ParCall{True{}, +b1, +d1, +args1}, ParCall{True{}, +b2, +d2, +args2}}:
++      +vd = ra_vd_of(U32.max(nregs, ar))
++      +dc = par_count_defs(vd, blks, RVEmpty{})
++      +ok = Bool.and(Bool.and(U32.is_ne(d1, d2), Bool.not(par_u32_in(d1, args2))),
++        Bool.and(Bool.and(par_d1_safe(b2, d1, d2, blks), par_args_ssa(vd, ar, dc, args1)),
++          par_cfg_ok(b1, b2, blks)))
++      low_if(ParPrep, ok,
++        _ => par_try_fn_hit(fid, name, ar, nregs, esc, eff, is_m, blks, b1, b2, d1, d2,
++          args1, fm, acc),
++        _ => ParPrep{Con{IrFn{fid, name, ar, nregs, esc, eff, is_m, blks}, Nil{}}, fm, acc})
++    case _: ParPrep{Con{IrFn{fid, name, ar, nregs, esc, eff, is_m, blks}, Nil{}}, fm, acc}
++def par_try_fn(+r2m: RaVec<U32>, +pm: RaVec<Bool>, f: IrFn, +fm: RaVec<String>,
++  +acc: List<&2, X64Fn>) -> ParPrep:
++  match f:
++    case IrFn{+fid, +name, +ar, +nregs, +esc, +eff, +is_m, +blks}:
++      +is_p = Bool.and(Bool.and(U32.is_lt(fid, 65536), U32.is_le(ar, 12)),
++        Bool.and(U32.is_zero(ra_vec_get(U32, 8n, 0, fid, r2m)),
++          ra_vec_get(Bool, 8n, False{}, fid, pm)))
++      low_if(ParPrep, is_p, _ =>
++        par_try_fn_scan(fid, name, ar, nregs, esc, eff, is_m, blks, fm, acc,
++          par_scan_blks(fid, blks, ParScan{0, par_no_call(), par_no_call()})),
++        _ => ParPrep{Con{IrFn{fid, name, ar, nregs, esc, eff, is_m, blks}, Nil{}}, fm, acc})
++type PForRet is Data:
++  PForRet{cnt: U32, r0: U32, r1: U32, r2: U32}
++def pfor_no_ret() -> PForRet: PForRet{0, 0, 0, 0}
++def pfor_op_arr_pure(+vd: Nat, +sc: RaVec<U32>, op: IrOp) -> Bool:
++  match op:
++    case IArrOp{_, +aop, _}:
++      Bool.or(U32.is_lt(aop, 70),
++        Bool.and(U32.is_ge(aop, 72), Bool.and(U32.is_le(aop, 81), U32.is_ne(aop, 74))))
++    case _: par_op_pure(vd, sc, op)
++def pfor_ops_pure(+vd: Nat, +sc: RaVec<U32>, +r2m: RaVec<U32>, +is_r2: Bool, +rv: U32,
++  ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: True{}
++    case Con{ICallDirect{+d, +cfid, _}, Con{ITake{_, +tsrc}, t}}:
++      +fused = Bool.and(U32.is_eq(d, tsrc),
++        Bool.or(U32.is_ge(cfid, 65536), U32.is_ne(ra_vec_get(U32, 8n, 0, cfid, r2m), 0)))
++      Bool.and(fused, pfor_ops_pure(vd, sc, r2m, is_r2, rv, t))
++    case Con{ICtor{+dst, _, _}, Nil{}}: Bool.and(is_r2, U32.is_eq(dst, rv))
++    case Con{op, t}:
++      Bool.and(pfor_op_arr_pure(vd, sc, op), pfor_ops_pure(vd, sc, r2m, is_r2, rv, t))
++def pfor_blks_pure(+vd: Nat, +sc: RaVec<U32>, +r2m: RaVec<U32>, +is_r2: Bool,
++  blks: List<&2, IrBlock>) -> Bool:
++  match blks:
++    case Nil{}: True{}
++    case Con{IrBlock{_, ops, +term}, t}:
++      Bool.and(Bool.and(pfor_ops_pure(vd, sc, r2m, is_r2, par_term_ret_v(term), ops),
++        par_term_pure(term)), pfor_blks_pure(vd, sc, r2m, is_r2, t))
++def pfor_fn_local_pure(+r2m: RaVec<U32>, f: IrFn) -> Bool:
++  match f:
++    case IrFn{+fid, _, +ar, +nregs, _, False{}, False{}, +blks}:
++      +vd = ra_vd_of(U32.max(nregs, ar))
++      +sc = par_def_sc(xgg(vd, ar, fid, blks,
++        XC{RVEmpty{}, RVEmpty{}, False{}, False{}, False{}, False{}}))
++      +is_r2 = Bool.and(U32.is_lt(fid, 65536), U32.is_ne(ra_vec_get(U32, 8n, 0, fid, r2m), 0))
++      Bool.and(U32.is_lt(fid, 65536), pfor_blks_pure(vd, sc, r2m, is_r2, blks))
++    case _: False{}
++def pfor_init_pure(+r2m: RaVec<U32>, fns: List<&2, IrFn>, +pm: RaVec<Bool>) -> RaVec<Bool>:
++  match fns:
++    case Nil{}: pm
++    case Con{+f, t}:
++      opt_un_fn(RaVec<Bool>, f, +fid => _ => _ => _ => _ => _ => _ => _ =>
++        pfor_init_pure(r2m, t,
++          Bool.pick(RaVec<Bool>, U32.is_lt(fid, 65536),
++            ra_vec_set(Bool, 8n, fid, pfor_fn_local_pure(r2m, f), pm), pm)))
++def pfor_exit_ret(+ar: U32, ops: List<&2, IrOp>, term: IrTerm) -> PForRet:
++  match ops term:
++    case Nil{} TRet{+v}:
++      Bool.pick(PForRet, U32.is_lt(v, ar), PForRet{1, v, 0, 0}, pfor_no_ret())
++    case Con{ICtor{+d, _, Con{+v0, Con{+v1, Nil{}}}}, Nil{}} TRet{+rv}:
++      Bool.pick(PForRet,
++        Bool.and(U32.is_eq(d, rv), Bool.and(U32.is_lt(v0, ar), U32.is_lt(v1, ar))),
++        PForRet{2, v0, v1, 0}, pfor_no_ret())
++    case Con{ICtor{+d, _, Con{+v0, Con{+v1, Con{+v2, Nil{}}}}}, Nil{}} TRet{+rv}:
++      Bool.pick(PForRet,
++        Bool.and(U32.is_eq(d, rv),
++          Bool.and(U32.is_lt(v0, ar), Bool.and(U32.is_lt(v1, ar), U32.is_lt(v2, ar)))),
++        PForRet{3, v0, v1, v2}, pfor_no_ret())
++    case _ _: pfor_no_ret()
++def pfor_find_exit(+ar: U32, +ebid: U32, blks: List<&2, IrBlock>) -> PForRet:
++  match blks:
++    case Nil{}: pfor_no_ret()
++    case Con{IrBlock{+id, ops, term}, t}:
++      Bool.pick(PForRet, U32.is_eq(id, ebid),
++        pfor_exit_ret(ar, ops, term), pfor_find_exit(ar, ebid, t))
++def pfor_has_call_shl(+shv: U32, ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: False{}
++    case Con{ICallDirect{_, _, args}, t}:
++      Bool.or(par_u32_in(shv, args), pfor_has_call_shl(shv, t))
++    case Con{_, t}: pfor_has_call_shl(shv, t)
++def pfor_has_shl_i(ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: False{}
++    case Con{IBin{dst, 8, 1, _}, +t}: Bool.or(pfor_has_call_shl(dst, t), pfor_has_shl_i(t))
++    case Con{_, t}: pfor_has_shl_i(t)
++def pfor_has_dec0(+dst: U32, ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: False{}
++    case Con{IBin{+d, +op, 0, _}, t}:
++      Bool.or(Bool.and(U32.is_eq(d, dst), Bool.or(U32.is_eq(op, 1), U32.is_eq(op, 15))),
++        pfor_has_dec0(dst, t))
++    case Con{_, t}: pfor_has_dec0(dst, t)
++def pfor_has_inc1(+dst: U32, ops: List<&2, IrOp>) -> Bool:
++  match ops:
++    case Nil{}: False{}
++    case Con{IBin{+d, 0, 1, _}, t}: Bool.or(U32.is_eq(d, dst), pfor_has_inc1(dst, t))
++    case Con{_, t}: pfor_has_inc1(dst, t)
++def pfor_body_ok(+fid: U32, +bbid: U32, blks: List<&2, IrBlock>) -> Bool:
++  match blks:
++    case Nil{}: False{}
++    case Con{IrBlock{+id, +ops, TTailCall{+tfid, Con{t0, Con{t1, _}}}}, t}:
++      Bool.pick(Bool, U32.is_eq(id, bbid),
++        Bool.and(U32.is_eq(tfid, fid),
++          Bool.and(pfor_has_shl_i(ops),
++            Bool.and(pfor_has_dec0(t0, ops), pfor_has_inc1(t1, ops)))),
++        pfor_body_ok(fid, bbid, t))
++    case Con{_, t}: pfor_body_ok(fid, bbid, t)
++def pfor_match_hdr(+fid: U32, +ar: U32, +blks: List<&2, IrBlock>) -> PForRet:
++  match blks:
++    case Con{IrBlock{0, Con{ICmp{+cd, 0, 0, _}, Nil{}}, TBr{+bc, +ebid, +bbid}}, _}:
++      Bool.pick(PForRet, Bool.and(U32.is_eq(cd, bc), pfor_body_ok(fid, bbid, blks)),
++        pfor_find_exit(ar, ebid, blks), pfor_no_ret())
++    case Con{IrBlock{0, Con{IConst{+cz, 0}, Con{ICmp{+cd, 0, 0, +cr}, Nil{}}},
++      TBr{+bc, +ebid, +bbid}}, _}:
++      Bool.pick(PForRet,
++        Bool.and(Bool.and(U32.is_eq(cz, cr), U32.is_eq(cd, bc)), pfor_body_ok(fid, bbid, blks)),
++        pfor_find_exit(ar, ebid, blks), pfor_no_ret())
++    case _: pfor_no_ret()
++def x64_pfor_push_extra(n: Nat, +idx: U32, acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
++  match n:
++    case 0n: acc
++    case 1n+p:
++      x64_pfor_push_extra(p, U32.sub(idx, 1),
++        em(XPush{0}, em(XLoad{0, 10, U32.mul(idx, 8)}, acc)))
++def x64_emit_pfor_worker(+name: String, +ar: U32) -> X64Fn:
++  +extra = Bool.pick(U32, U32.is_gt(ar, 5), U32.sub(ar, 5), 0)
++  +odd = U32.is_eq(U32.and(extra, 1), 1)
++  a0 = em(XMovRR{11, 6}, em(XMovRR{10, 7}, em(XMovRR{5, 4}, em(XPush{5}, Nil{}))))
++  a1 = em(XMovRR{6, 2}, em(XAluRR{1, 2, 11}, a0))
++  a2 = x64_pfor_push_extra(U32.to_nat(extra), ar, vx(odd, XSubRsp{8}, a1))
++  a3 = vx(U32.is_ge(ar, 5), XLoad{9, 10, 40},
++    vx(U32.is_ge(ar, 4), XLoad{8, 10, 32},
++    vx(U32.is_ge(ar, 3), XLoad{1, 10, 24}, a2)))
++  a4 = em(XAluRR{0, 2, 11}, em(XLoad{2, 10, 16}, a3))
++  a5 = em(XRet{}, em(XPop{5}, em(XMovRR{4, 5},
++    em(XCallSym{String.append("$direct.pseq.", name)}, em(XLoad{7, 10, 0}, a4)))))
++  X64Fn{String.append("$pfor.", name), False{}, b5k_list_rev(X64Inst, a5)}
++def x64_pfor_copy_stk(n: Nat, +src_off: U32, +dst_off: U32,
++  acc: List<&2, X64Inst>) -> List<&2, X64Inst>:
++  match n:
++    case 0n: acc
++    case 1n+p:
++      x64_pfor_copy_stk(p, U32.add(src_off, 8), U32.add(dst_off, 8),
++        em(XStore{4, dst_off, 0}, em(XLoad{0, 5, src_off}, acc)))
++def x64_emit_pfor_wrap(+name: String, +ar: U32, ret: PForRet) -> X64Fn:
++  PForRet{+rcnt, +r0, +r1, +r2} = ret
++  +seq_sym = String.append("$direct.pseq.", name)
++  +tot = x64_align16(U32.mul(U32.add(ar, 1), 8))
++  +extra = Bool.pick(U32, U32.is_gt(ar, 5), U32.sub(ar, 5), 0)
++  a0 = em(XJcc{2, 1}, em(XCmpRI{6, 8},
++    em(XJcc{4, 1}, em(XTestRR{0, 0},
++    em(XLoad{0, 0, 0}, em(XLeaRip{0, "b5k_par_budget"}, Nil{}))))))
++  a1 = em(XStore{4, 16, 2}, em(XStore{4, 8, 6}, em(XStore{4, 0, 7},
++    em(XSubRsp{tot}, em(XMovRR{5, 4}, em(XPush{5}, a0))))))
++  a2 = vx(U32.is_ge(ar, 5), XStore{4, 40, 9},
++    vx(U32.is_ge(ar, 4), XStore{4, 32, 8},
++    vx(U32.is_ge(ar, 3), XStore{4, 24, 1}, a1)))
++  a3 = x64_pfor_copy_stk(U32.to_nat(extra), 16, 48, a2)
++  a4 = em(XCallSym{"b5k_par_for"},
++    em(XMovRI32{1, 0}, em(XLoad{2, 4, 8},
++    em(XMovRR{6, 4}, em(XLeaRip{7, String.append("$pfor.", name)}, a3)))))
++  a5 = vx(U32.is_ge(rcnt, 3), XLoad{1, 4, U32.mul(U32.add(r2, 1), 8)},
++    vx(U32.is_ge(rcnt, 2), XLoad{2, 4, U32.mul(U32.add(r1, 1), 8)},
++    em(XLoad{0, 4, U32.mul(U32.add(r0, 1), 8)}, a4)))
++  a6 = em(XJmpSym{seq_sym}, em(XLabel{1},
++    em(XRet{}, em(XPop{5}, em(XMovRR{4, 5}, a5)))))
++  X64Fn{String.append("$direct.", name), True{}, b5k_list_rev(X64Inst, a6)}
++def pfor_try_fn_ret(+fid: U32, +name: String, +ar: U32, +nregs: U32, +esc: Bool, +eff: Bool,
++  +is_m: Bool, +blks: List<&2, IrBlock>, fm: RaVec<String>, acc: List<&2, X64Fn>,
++  ret: PForRet) -> ParPrep:
++  match ret:
++    case PForRet{0, _, _, _}:
++      ParPrep{Con{IrFn{fid, name, ar, nregs, esc, eff, is_m, blks}, Nil{}}, fm, acc}
++    case PForRet{+rc, +r0, +r1, +r2}:
++      ParPrep{Con{IrFn{fid, String.append("pseq.", name), ar, nregs, esc, eff, is_m, blks},
++        Nil{}}, fm,
++        Con{x64_emit_pfor_wrap(name, ar, PForRet{rc, r0, r1, r2}),
++          Con{x64_emit_pfor_worker(name, ar), acc}}}
++def pfor_try_fn(+apm: RaVec<Bool>, f: IrFn, +fm: RaVec<String>,
++  +acc: List<&2, X64Fn>) -> ParPrep:
++  match f:
++    case IrFn{+fid, +name, +ar, +nregs, +esc, +eff, +is_m, +blks}:
++      +is_ap = Bool.and(Bool.and(U32.is_lt(fid, 65536),
++        Bool.and(U32.is_ge(ar, 3), U32.is_le(ar, 12))),
++        ra_vec_get(Bool, 8n, False{}, fid, apm))
++      low_if(ParPrep, is_ap, _ =>
++        pfor_try_fn_ret(fid, name, ar, nregs, esc, eff, is_m, blks, fm, acc,
++          pfor_match_hdr(fid, ar, blks)),
++        _ => ParPrep{Con{IrFn{fid, name, ar, nregs, esc, eff, is_m, blks}, Nil{}}, fm, acc})
++def par_prep_one_pfor(+apm: RaVec<Bool>, p1: ParPrep) -> ParPrep:
++  match p1:
++    case ParPrep{Con{f1, Nil{}}, fm1, acc1}: pfor_try_fn(apm, f1, fm1, acc1)
++    case _: p1
++def par_prep_merge(out: List<&2, IrFn>, p: ParPrep) -> ParPrep:
++  ParPrep{fs, fm, acc} = p
++  ParPrep{b5k_list_app(IrFn, fs, out), fm, acc}
++def par_prep_step(+r2m: RaVec<U32>, +pm: RaVec<Bool>, +apm: RaVec<Bool>, f: IrFn,
++  st: ParPrep) -> ParPrep:
++  ParPrep{out, fm, acc} = st
++  par_prep_merge(out, par_prep_one_pfor(apm, par_try_fn(r2m, pm, f, fm, acc)))
++def par_prep_loop(+r2m: RaVec<U32>, +pm: RaVec<Bool>, +apm: RaVec<Bool>, fns: List<&2, IrFn>,
++  st: ParPrep) -> ParPrep:
++  match fns:
++    case Nil{}:
++      ParPrep{out, fm, acc} = st
++      ParPrep{b5k_list_rev(IrFn, out), fm, acc}
++    case Con{f, t}: par_prep_loop(r2m, pm, apm, t, par_prep_step(r2m, pm, apm, f, st))
++def par_prep_prog(+r2s: X64R2Scan, +fns: List<&2, IrFn>, fm: RaVec<String>,
++  acc: List<&2, X64Fn>) -> ParPrep:
++  X64R2Scan{+r2m, _} = r2s
++  +pm = par_pure_fix(8n, fns, par_init_pure(r2m, fns, RVEmpty{}))
++  +apm = par_pure_fix(8n, fns, pfor_init_pure(r2m, fns, RVEmpty{}))
++  par_prep_loop(r2m, pm, apm, fns, ParPrep{Nil{}, fm, acc})
++def x64_codegen_o2_par(vm: RaVec<U32>, heap_off: U32, r2s: X64R2Scan,
++  pp: ParPrep) -> List<&2, X64Fn>:
++  ParPrep{fns2, fm2, acc2} = pp
++  b5k_list_rev(X64Fn, xcf(True{}, True{}, vm, fm2, heap_off, r2s, fns2, acc2))
++def xjs(+is_par: Bool,+h:RaVec<U32>,+d:RaVec<String>,+a:U32,+c:List<&2,X64Fn>,+b:List<&2,IrFn>,
++  +e:Bool)->List<&2,X64Fn>:
++  +fm2 = Bool.pick(RaVec<String>,e,ra_vec_set(String,9n,262143,"$v8m_kern",d),d)
++  +acc2 = Bool.pick(List<&2,X64Fn>,e,Con{xk4(),c},c)
++  +r2s = xl5(b,xqj(b,X1{RVEmpty{},RVEmpty{},RVEmpty{}}))
++  low_if(List<&2,X64Fn>,is_par,
++    _=>x64_codegen_o2_par(h,a,r2s,par_prep_prog(r2s,b,fm2,acc2)),
++    _=>b5k_list_rev(X64Fn,xcf(True{},True{},h,fm2,a,r2s,b,acc2)))
++def xjt(is_par: Bool,e:List<&2,IrFn>,a:U32,i:Xy)->List<&2,X64Fn>:
+   Xy{j,g,c}=i
+   +b=e
+   ra_un_pair(List<&2,IrFn>,Bool,List<&2,X64Fn>,xgu(opt_foldl0(~IrFn,~RaVec<Xh>,~(f=>m=>xqx(xmp(f),
+-    m)),b,RVEmpty{}),b,Nil{},False{}),d=>h=>xjs(j,g,a,c,d,h))
++    m)),b,RVEmpty{}),b,Nil{},False{}),d=>h=>xjs(is_par,j,g,a,c,d,h))
+ def xra(+k:U32)->U32: Bool.pick(U32,U32.is_zero(k),6,Bool.pick(U32,U32.is_eq(k,1),8,Bool.pick(U32,
+   U32.is_eq(k,2),9,Bool.pick(U32,U32.is_eq(k,3),10,Bool.pick(U32,U32.is_eq(k,4),11,1)))))
+ def xgw(+a:Bool,c:List<&2,Xo>,+k:U32,b:List<&2,X64Inst>)->List<&2,X64Inst>:
+@@ -4977,18 +5495,19 @@ def xom(m:XP,l:Xy)->Xy:
+     case XP{True{},f,b,o,a,g,p,q,h,i,j,r,c,d,e} Xy{s,t,k}: Xy{s,t,Con{xmr(XP{True{},f,b,o,a,g,p,q,h,
+       i,j,r,c,d,e}),k}}
+     case _ _: l
+-def xjw(b:Bool,+c:List<&2,IrFn>,d:RaVec<String>,a:U32)->List<&2,X64Fn>:
++def xjw(b:Bool,is_par:Bool,+c:List<&2,IrFn>,d:RaVec<String>,a:U32)->List<&2,X64Fn>:
+   match b:
+-    case True{}: xjt(c,a,opt_foldl0(~IrFn,~Xy,~(+f=>s=>xom(xol(f),xpf(xpd(f),s))),c,Xy{RVEmpty{},d,
+-      Con{x64_make_apply_stub(),Con{x64_make_main_stub(),Nil{}}}}))
++    case True{}: xjt(is_par,c,a,opt_foldl0(~IrFn,~Xy,~(+f=>s=>xom(xol(f),xpf(xpd(f),s))),c,
++      Xy{RVEmpty{},d,Con{x64_make_apply_stub(),Con{x64_make_main_stub(),Nil{}}}}))
+     case False{}: b5k_list_rev(X64Fn,xcf(True{},False{},RVEmpty{},d,a,X64R2Scan{RVEmpty{},RVEmpty{
+       }},c,Con{x64_make_apply_stub(),Con{x64_make_main_stub(),Nil{}}}))
+-def xnk(c:Bool,d:IrProg)->List<&2,X64Fn>:
++def xnk(c:Bool,is_par:Bool,d:IrProg)->List<&2,X64Fn>:
+   match c d:
+-    case True{} IrProg{+b,_,a,_,_,_,_,_}: xjw(U32.is_le(b5k_list_len(IrFn,b),384),b,
++    case True{} IrProg{+b,_,a,_,_,_,_,_}: xjw(U32.is_le(b5k_list_len(IrFn,b),384),is_par,b,
+       x64_build_fn_map_go(b,RVEmpty{}),x64_heap_off(a))
+     case False{} IrProg{+b,_,a,_,_,_,_,_}: b5k_list_rev(X64Fn,xcf(False{},False{},RVEmpty{},
+       x64_build_fn_map_go(b,RVEmpty{}),x64_heap_off(a),X64R2Scan{RVEmpty{},RVEmpty{}},b,
+       Con{x64_make_apply_stub(),Con{x64_make_main_stub(),Nil{}}}))
+-def b5k_codegen(a:IrProg)->List<&2,X64Fn>: xnk(False{},a)
+-def b5k_codegen_o2(a:IrProg)->List<&2,X64Fn>: xnk(True{},a)
++def b5k_codegen(a:IrProg)->List<&2,X64Fn>: xnk(False{},False{},a)
++def b5k_codegen_o2(a:IrProg)->List<&2,X64Fn>: xnk(True{},False{},a)
++def b5k_codegen_ex(is_o2:Bool,is_par:Bool,a:IrProg)->List<&2,X64Fn>: xnk(is_o2,is_par,a)

@@ -1,0 +1,554 @@
+diff --git a/selfhost/bend5k/elf.bend b/selfhost/bend5k/elf.bend
+index c6791514..b284af49 100644
+--- a/selfhost/bend5k/elf.bend
++++ b/selfhost/bend5k/elf.bend
+@@ -1229,3 +1229,171 @@ def b5k_emit_elf_stream(+is_o2: Bool,prog: IrProg) -> ElfOut:
+   low_if(ElfOut,U32.is_gt(n_segs,384),_=>b5k_emit_big(is_o2,n_segs,ir_fns,ir_ctors,statics,main_fid,
+     main_pure,effects,show_desc,show_names),_=>b5k_emit_small(is_o2,
+     IrProg{ir_fns,ir_ctors,statics,main_fid,main_pure,effects,show_desc,show_names}))
++# Parallel Backend Slice Compilation & Deterministic Merge (-j N)
++def elf_drop_fns(n: Nat,xs: List<&2,IrFn>) -> List<&2,IrFn>:
++  match n xs:
++    case 0n _: xs
++    case _ Nil{}: Nil{}
++    case 1n+p Con{_,t}: elf_drop_fns(p,t)
++def elf_take_fns(n: Nat,xs: List<&2,IrFn>,acc: List<&2,IrFn>) -> List<&2,IrFn>:
++  match n xs:
++    case 0n _: b5k_list_rev(IrFn,acc)
++    case _ Nil{}: b5k_list_rev(IrFn,acc)
++    case 1n+p Con{h,t}: elf_take_fns(p,t,Con{h,acc})
++def elf_fn_slice(fns: List<&2,IrFn>,start: U32,count: U32) -> List<&2,IrFn>:
++  elf_take_fns(U32.to_nat(count),elf_drop_fns(U32.to_nat(start),fns),Nil{})
++def elf_big_stubs(is_o2: Bool) -> TextRes:
++  +tr_e: TextRes = TextRes{0,Nil{},Nil{},Nil{},Nil{},bb_new()}
++  low_if(TextRes,is_o2,_=>ech(False{},rd8(True{},x64_make_apply_stub()),
++    ech(False{},rd8(True{},x64_make_main_stub()),tr_e)),_=>
++    ech(False{},x64_make_apply_stub(),ech(False{},x64_make_main_stub(),tr_e)))
++def elf_big_tr(ba: BigAcc) -> TextRes:
++  BigAcc{tr,_,_,_} = ba
++  tr
++def elf_compile_slice(is_o2: Bool,fm0: RaVec<String>,heap_off: U32,slice: List<&2,IrFn>,
++  tr0: TextRes) -> TextRes:
++  elf_big_tr(edg(is_o2,fm0,heap_off,slice,BigAcc{tr0,Nil{},0,Nil{}}))
++def elf_ser_u32_bs(v: U32) -> List<&2,U32>:
++  bb_to_bytes(bb_emit_u32(bb_new(),v))
++def elf_ser_str_go(s: String,b: ByteBuf) -> ByteBuf:
++  match s:
++    case SNil{}: b
++    case SCon{Chr{c},t}: elf_ser_str_go(t,bb_emit_u8(b,c))
++def elf_str_len_u32(s: String,acc: U32) -> U32:
++  match s:
++    case SNil{}: acc
++    case SCon{_,t}: elf_str_len_u32(t,U32.add(acc,1))
++def elf_ser_str(+s: String,b: ByteBuf) -> ByteBuf:
++  elf_ser_str_go(s,bb_emit_u32(b,elf_str_len_u32(s,0)))
++def elf_ser_bytes(xs: List<&2,U32>,b: ByteBuf) -> ByteBuf:
++  match xs:
++    case Nil{}: b
++    case Con{h,t}: elf_ser_bytes(t,bb_emit_u8(b,h))
++def elf_ser_rels(rs: List<&2,ElfReloc>,b: ByteBuf) -> ByteBuf:
++  match rs:
++    case Nil{}: b
++    case Con{ElfReloc{off,sym,rt,add},t}:
++      elf_ser_rels(t,elf_ser_str(sym,bb_emit_u32(bb_emit_u32(bb_emit_u32(b,off),rt),add)))
++def elf_ser_syms(ss: List<&2,ElfSym>,b: ByteBuf) -> ByteBuf:
++  match ss:
++    case Nil{}: b
++    case Con{ElfSym{nm,inf,sh,val,sz},t}:
++      b1 = bb_emit_u32(bb_emit_u32(bb_emit_u32(bb_emit_u32(b,inf),sh),val),sz)
++      elf_ser_syms(t,elf_ser_str(nm,b1))
++def elf_ser_meta(tr: TextRes) -> List<&2,U32>:
++  TextRes{_,_,+rels,+ls,+gs,+luts} = tr
++  b0 = elf_ser_bytes(bb_to_bytes(luts),bb_emit_u32(bb_new(),bb_len(luts)))
++  b1 = elf_ser_rels(rels,bb_emit_u32(b0,b5k_list_len(ElfReloc,rels)))
++  b2 = elf_ser_syms(ls,bb_emit_u32(b1,b5k_list_len(ElfSym,ls)))
++  +b3 = elf_ser_syms(gs,bb_emit_u32(b2,b5k_list_len(ElfSym,gs)))
++  b5k_list_app(U32,elf_ser_u32_bs(bb_len(b3)),bb_to_bytes(b3))
++def elf_deser_u32(bs: List<&2,U32>) -> U32 & List<&2,U32>:
++  match bs:
++    case Con{b0,Con{b1,Con{b2,Con{b3,t}}}}: (ebz(b0,b1,b2,b3),t)
++    case rest: (0,rest)
++def elf_deser_bytes(n: Nat,bs: List<&2,U32>,b: ByteBuf) -> ByteBuf & List<&2,U32>:
++  match n bs:
++    case 0n _: (b,bs)
++    case _ Nil{}: (b,Nil{})
++    case 1n+p Con{h,t}: elf_deser_bytes(p,t,bb_emit_u8(b,h))
++type StrRest is Data:
++  StrRest{s: String,rest: List<&2,U32>}
++def elf_sr_s(sr: StrRest) -> String:
++  StrRest{s,_} = sr
++  s
++def elf_sr_r(sr: StrRest) -> List<&2,U32>:
++  StrRest{_,r} = sr
++  r
++def elf_deser_str_go(n: Nat,bs: List<&2,U32>,acc: String) -> StrRest:
++  match n bs:
++    case 0n _: StrRest{String.reverse(acc),bs}
++    case _ Nil{}: StrRest{String.reverse(acc),Nil{}}
++    case 1n+p Con{h,t}: elf_deser_str_go(p,t,SCon{Chr{h},acc})
++type U32Rest is Data:
++  U32Rest{v: U32,rest: List<&2,U32>}
++def elf_ur_v(ur: U32Rest) -> U32:
++  U32Rest{v,_} = ur
++  v
++def elf_ur_r(ur: U32Rest) -> List<&2,U32>:
++  U32Rest{_,r} = ur
++  r
++def elf_take_u32(bs: List<&2,U32>) -> U32Rest:
++  match bs:
++    case Con{b0,Con{b1,Con{b2,Con{b3,t}}}}: U32Rest{ebz(b0,b1,b2,b3),t}
++    case rest: U32Rest{0,rest}
++def elf_deser_rels(n: Nat,+boff: U32,+blut: U32,bs: List<&2,U32>,
++  acc: List<&2,ElfReloc>) -> List<&2,ElfReloc> & List<&2,U32>:
++  match n:
++    case 0n: (b5k_list_rev(ElfReloc,acc),bs)
++    case 1n+p:
++      +u0 = elf_take_u32(bs)
++      +u1 = elf_take_u32(elf_ur_r(u0))
++      +u2 = elf_take_u32(elf_ur_r(u1))
++      +u3 = elf_take_u32(elf_ur_r(u2))
++      +off = elf_ur_v(u0)
++      +rt = elf_ur_v(u1)
++      +add = elf_ur_v(u2)
++      +sr = elf_deser_str_go(U32.to_nat(elf_ur_v(u3)),elf_ur_r(u3),SNil{})
++      +sym = elf_sr_s(sr)
++      add2 = u32_sel(Bool.and(String.eq(sym,".rodata"),U32.is_eq(rt,2)),
++        U32.add(add,blut),add)
++      elf_deser_rels(p,boff,blut,elf_sr_r(sr),Con{ElfReloc{U32.add(off,boff),sym,rt,add2},acc})
++def elf_deser_syms(n: Nat,+boff: U32,bs: List<&2,U32>,
++  acc: List<&2,ElfSym>) -> List<&2,ElfSym> & List<&2,U32>:
++  match n:
++    case 0n: (b5k_list_rev(ElfSym,acc),bs)
++    case 1n+p:
++      +u0 = elf_take_u32(bs)
++      +u1 = elf_take_u32(elf_ur_r(u0))
++      +u2 = elf_take_u32(elf_ur_r(u1))
++      +u3 = elf_take_u32(elf_ur_r(u2))
++      +u4 = elf_take_u32(elf_ur_r(u3))
++      +sr = elf_deser_str_go(U32.to_nat(elf_ur_v(u4)),elf_ur_r(u4),SNil{})
++      elf_deser_syms(p,boff,elf_sr_r(sr),
++        Con{ElfSym{elf_sr_s(sr),elf_ur_v(u0),elf_ur_v(u1),U32.add(elf_ur_v(u2),boff),
++          elf_ur_v(u3)},acc})
++def elf_merge_slice_k(+boff: U32,slice_off: U32,chunks: List<&2,PChunk>,
++  slice_chunks: List<&2,PChunk>,rels: List<&2,ElfReloc>,s_rels: List<&2,ElfReloc>,
++  ls: List<&2,ElfSym>,gs: List<&2,ElfSym>,luts2: ByteBuf,r3: List<&2,U32>) -> TextRes:
++  ra_un_pair(U32,List<&2,U32>,TextRes,elf_deser_u32(r3),
++    n_ls=>r4=>ra_un_pair(List<&2,ElfSym>,List<&2,U32>,TextRes,
++      elf_deser_syms(U32.to_nat(n_ls),boff,r4,Nil{}),
++    s_ls=>r5=>ra_un_pair(U32,List<&2,U32>,TextRes,elf_deser_u32(r5),
++    n_gs=>r6=>ra_un_pair(List<&2,ElfSym>,List<&2,U32>,TextRes,
++      elf_deser_syms(U32.to_nat(n_gs),boff,r6,Nil{}),
++    s_gs=>_=>TextRes{U32.add(boff,slice_off),b5k_list_app(PChunk,chunks,slice_chunks),
++      b5k_list_app(ElfReloc,rels,s_rels),b5k_list_app(ElfSym,s_ls,ls),
++      b5k_list_app(ElfSym,s_gs,gs),luts2}))))
++def elf_merge_slice(acc: TextRes,slice_off: U32,+slice_chunks: List<&2,PChunk>,
++  meta_bs: List<&2,U32>) -> TextRes:
++  TextRes{+boff0,chunks,rels,ls,gs,+luts} = acc
++  +pad = eb7(boff0)
++  +boff = U32.add(boff0,pad)
++  sc2 = Bool.pick(List<&2,PChunk>,U32.is_zero(pad),slice_chunks,
++    Con{PChunk{pad,PBNil{},Nil{}},slice_chunks})
++  +blut = bb_len(luts)
++  ra_un_pair(U32,List<&2,U32>,TextRes,elf_deser_u32(meta_bs),
++    lut_n=>r0=>ra_un_pair(ByteBuf,List<&2,U32>,TextRes,elf_deser_bytes(U32.to_nat(lut_n),r0,luts),
++    luts2=>r1=>ra_un_pair(U32,List<&2,U32>,TextRes,elf_deser_u32(r1),
++    n_rels=>r2=>ra_un_pair(List<&2,ElfReloc>,List<&2,U32>,TextRes,
++      elf_deser_rels(U32.to_nat(n_rels),boff,blut,r2,Nil{}),
++    s_rels=>r3=>elf_merge_slice_k(boff,slice_off,chunks,sc2,rels,s_rels,ls,gs,luts2,r3)))))
++type BigMeta is Data:
++  BigMeta{ar_fwd: List<&2,U32>,max_ar: U32,seg_fids: List<&2,U32>}
++def elf_big_meta_go(fns: List<&2,IrFn>,ar_rev: List<&2,U32>,max_ar: U32,
++  fids_rev: List<&2,U32>) -> BigMeta:
++  match fns:
++    case Nil{}: BigMeta{b5k_list_rev(U32,ar_rev),max_ar,b5k_list_rev(U32,fids_rev)}
++    case Con{IrFn{fid,_,+ar,_,_,_,_,_},t}:
++      elf_big_meta_go(t,Con{ar,ar_rev},U32.max(max_ar,ar),Con{fid,fids_rev})
++def elf_big_finish_k(n_segs: U32,ir_ctors: List<&2,IrCtor>,statics: List<&2,U32>,main_fid: U32,
++  main_pure: Bool,effects: List<&2,String>,show_desc: List<&2,U32>,show_names: List<&2,String>,
++  tr: TextRes,bm: BigMeta) -> ElfOut:
++  BigMeta{ar_fwd,max_ar,seg_fids} = bm
++  edg_fin(n_segs,ir_ctors,statics,main_fid,main_pure,effects,show_desc,show_names,
++    BigAcc{tr,ar_fwd,max_ar,seg_fids})
++def elf_big_finish(n_segs: U32,ir_fns: List<&2,IrFn>,ir_ctors: List<&2,IrCtor>,
++  statics: List<&2,U32>,main_fid: U32,main_pure: Bool,effects: List<&2,String>,
++  show_desc: List<&2,U32>,show_names: List<&2,String>,tr: TextRes) -> ElfOut:
++  elf_big_finish_k(n_segs,ir_ctors,statics,main_fid,main_pure,effects,show_desc,show_names,tr,
++    elf_big_meta_go(ir_fns,Nil{},0,Nil{}))
+diff --git a/selfhost/bend5k/main.bend b/selfhost/bend5k/main.bend
+index 023327ee..7f6af204 100644
+--- a/selfhost/bend5k/main.bend
++++ b/selfhost/bend5k/main.bend
+@@ -8,7 +8,7 @@ type B5kIoRes<-A: Data> is Data:
+ def b5k_clone(s: String) -> String: String.reverse(String.reverse(s))
+ def b5k_die(msg: String) -> IO(Unit): IO.bind(Unit,Unit,IO.print_err(msg),u => IO.exit(1))
+ def b5k_usage() -> IO(Unit):
+-  b5k_die("usage: bend5k [-O0|-O2|--par|--check-only|--manifest|--base-cache <p>] " ++
++  b5k_die("usage: bend5k [-O0|-O2|--par|-j N|--check-only|--manifest|--base-cache <p>] " ++
+     "<src|manifest> [<base>] <out.o>")
+ def b5k_close_res(-A: Data,f: File,r: B5kIoRes<A>) -> IO(B5kIoRes<A>):
+   IO.bind(Unit,B5kIoRes<A>,File.close(f),u => IO.pure(B5kIoRes<A>,r))
+@@ -94,6 +94,173 @@ def b5k_run_res(check_only: Bool,out_path: String,res: B5kIoRes<ElfOut>) -> IO(U
+     IO.print("CHECK OK (bend5k 1-pass: scope, arity, affine, head-types; " ++
+     "no BendTT kernel proof)"),_ => IO.bind(B5kIoRes<Unit>,Unit,b5k_write_elf(out_path,out), r =>
+     b5k_io_bind(Unit,r,_ => IO.pure(Unit,Unit{})))))
++# Deterministic Parallel Backend Workers (-j N / --jobs N via pure-Bend SYS_fork+SYS_pipe+SYS_wait4)
++def b5k_parse_u32_go(s: String,acc: U32) -> U32:
++  match s:
++    case SNil{}: acc
++    case SCon{Chr{+c},t}:
++      Bool.pick(U32,Bool.and(U32.is_ge(c,48),U32.is_le(c,57)),
++        b5k_parse_u32_go(t,U32.add(U32.mul(acc,10),U32.sub(c,48))),1)
++def b5k_parse_jobs(s: String) -> U32:
++  +v = b5k_parse_u32_go(s,0)
++  u32_sel(U32.is_lt(v,1),1,u32_sel(U32.is_gt(v,16),16,v))
++def b5k_rev_files(xs: List<&1,File>,acc: List<&1,File>) -> List<&1,File>:
++  match xs:
++    case Nil{}: acc
++    case Con{f,t}: b5k_rev_files(t,Con{f,acc})
++def b5k_close_files(xs: List<&1,File>) -> IO(Unit):
++  match xs:
++    case Nil{}: IO.pure(Unit,Unit{})
++    case Con{f,t}: IO.bind(Unit,Unit,File.close(f),_ => b5k_close_files(t))
++def b5k_par_write_tr(f: File,tr: TextRes) -> IO(Unit):
++  TextRes{+off,chunks,rels,ls,gs,luts} = tr
++  meta = elf_ser_meta(TextRes{off,Nil{},rels,ls,gs,luts})
++  IO.bind(B5kIoRes<Unit>,Unit,
++    b5k_write_bs("__b5k_fork__",f,elf_ser_u32_bs(off),f1 =>
++      b5k_write_chunks("__b5k_fork__",chunks,f1,f2 =>
++        b5k_write_bs("__b5k_fork__",f2,meta,f3 => b5k_close_res(Unit,f3,B5kOk{Unit{}})))),
++    _ => IO.exit(0))
++def b5k_par_rc_step(+rem: U32,+want: U32,acc: List<&2,PChunk>,
++  k: File -> List<&2,PChunk> -> IO(Unit),
++  go: U32 -> File -> List<&2,PChunk> -> (File -> List<&2,PChunk> -> IO(Unit)) -> IO(Unit),
++  got: File & Result<&1,&1,U32 & String,List<&2,U32>>) -> IO(Unit):
++  match got:
++    case (f2,Done{bs}): go(U32.sub(rem,want))(f2)(Con{PChunk{0,PBNil{},bs},acc})(k)
++    case (f2,Fail{(_,msg)}):
++      IO.bind(Unit,Unit,File.close(f2),_ => b5k_die("worker read failed: " ++ msg))
++def b5k_par_rc_go(done: Bool,+rem: U32,f: File,acc: List<&2,PChunk>,
++  k: File -> List<&2,PChunk> -> IO(Unit),
++  go: U32 -> File -> List<&2,PChunk> -> (File -> List<&2,PChunk> -> IO(Unit)) -> IO(Unit))
++  -> IO(Unit):
++  match done:
++    case True{}: k(f)(b5k_list_rev(PChunk,acc))
++    case False{}:
++      +want = u32_sel(U32.is_gt(rem,65536),65536,rem)
++      IO.bind(File & Result<&1,&1,U32 & String,List<&2,U32>>,Unit,File.read_bytes(f,want),
++        got => b5k_par_rc_step(rem,want,acc,k,go,got))
++def b5k_par_read_chunks(fuel: Nat,+rem: U32,f: File,acc: List<&2,PChunk>,
++  k: File -> List<&2,PChunk> -> IO(Unit)) -> IO(Unit):
++  match fuel:
++    case 0n: k(f)(b5k_list_rev(PChunk,acc))
++    case 1n+p:
++      b5k_par_rc_go(U32.is_zero(rem),rem,f,acc,k,
++        r => ff => ac => kk => b5k_par_read_chunks(p,r,ff,ac,kk))
++def b5k_par_u32_fst(bs: List<&2,U32>) -> U32:
++  ra_un_pair(U32,List<&2,U32>,U32,elf_deser_u32(bs),v=>_=>v)
++def b5k_par_col_g3(rest: List<&1,File>,acc: TextRes,soff: U32,schunks: List<&2,PChunk>,
++  k: TextRes -> IO(Unit),
++  go: TextRes -> (TextRes -> IO(Unit)) -> IO(Unit),
++  g3: File & Result<&1,&1,U32 & String,List<&2,U32>>) -> IO(Unit):
++  match g3:
++    case (f4,Fail{(_,msg)}):
++      IO.bind(Unit,Unit,File.close(f4),_ =>
++        IO.bind(Unit,Unit,b5k_close_files(rest),_ => b5k_die("worker meta: " ++ msg)))
++    case (f4,Done{mbs}):
++      IO.bind(Unit,Unit,File.close(f4),_ => go(elf_merge_slice(acc,soff,schunks,mbs))(k))
++def b5k_par_col_g2(rest: List<&1,File>,acc: TextRes,soff: U32,schunks: List<&2,PChunk>,
++  k: TextRes -> IO(Unit),
++  go: TextRes -> (TextRes -> IO(Unit)) -> IO(Unit),
++  g2: File & Result<&1,&1,U32 & String,List<&2,U32>>) -> IO(Unit):
++  match g2:
++    case (f3,Fail{(_,msg)}):
++      IO.bind(Unit,Unit,File.close(f3),_ =>
++        IO.bind(Unit,Unit,b5k_close_files(rest),_ => b5k_die("worker mhdr: " ++ msg)))
++    case (f3,Done{mhdr}):
++      IO.bind(File & Result<&1,&1,U32 & String,List<&2,U32>>,Unit,
++        File.read_bytes(f3,b5k_par_u32_fst(mhdr)),
++        g3 => b5k_par_col_g3(rest,acc,soff,schunks,k,go,g3))
++def b5k_par_col_g1(rest: List<&1,File>,acc: TextRes,k: TextRes -> IO(Unit),
++  go: TextRes -> (TextRes -> IO(Unit)) -> IO(Unit),
++  g1: File & Result<&1,&1,U32 & String,List<&2,U32>>) -> IO(Unit):
++  match g1:
++    case (f1,Fail{(_,msg)}):
++      IO.bind(Unit,Unit,File.close(f1),_ =>
++        IO.bind(Unit,Unit,b5k_close_files(rest),_ => b5k_die("worker hdr: " ++ msg)))
++    case (f1,Done{hdr}):
++      +soff = b5k_par_u32_fst(hdr)
++      b5k_par_read_chunks(U32.to_nat(4096),soff,f1,Nil{},f2 => schunks =>
++        IO.bind(File & Result<&1,&1,U32 & String,List<&2,U32>>,Unit,File.read_bytes(f2,4),
++          g2 => b5k_par_col_g2(rest,acc,soff,schunks,k,go,g2)))
++def b5k_par_collect(fuel: Nat,pipes: List<&1,File>,acc: TextRes,
++  k: TextRes -> IO(Unit)) -> IO(Unit):
++  match fuel pipes:
++    case 0n Nil{}: k(acc)
++    case 0n ps: IO.bind(Unit,Unit,b5k_close_files(ps),_ => k(acc))
++    case _ Nil{}: k(acc)
++    case 1n+p Con{f,rest}:
++      IO.bind(File & Result<&1,&1,U32 & String,List<&2,U32>>,Unit,File.read_bytes(f,4),
++        g1 => b5k_par_col_g1(Nil{},acc,k,ac => kk => b5k_par_collect(p,rest,ac,kk),g1))
++def b5k_par_sp_done(+jobs: U32,+is_o2: Bool,+out_path: String,+prog: IrProg,
++  pipes: List<&1,File>) -> IO(Unit):
++  IrProg{+ir_fns,+ir_ctors,+statics,+main_fid,+main_pure,+effects,+show_desc,+show_names} = prog
++  +n_segs = b5k_list_len(IrFn,ir_fns)
++  b5k_par_collect(U32.to_nat(jobs),pipes,
++    elf_compile_slice(is_o2,x64_build_fn_map_go(ir_fns,RVEmpty{}),x64_heap_off(statics),
++      elf_fn_slice(ir_fns,0,U32.div(n_segs,jobs)),elf_big_stubs(is_o2)),
++    tr_all => b5k_run_res(False{},out_path,B5kOk{elf_big_finish(n_segs,ir_fns,ir_ctors,statics,
++      main_fid,main_pure,effects,show_desc,show_names,tr_all)}))
++def b5k_par_sp_got(+k_idx: U32,+jobs: U32,+n_segs: U32,+is_o2: Bool,+fm0: RaVec<String>,
++  +heap_off: U32,+ir_fns: List<&2,IrFn>,+out_path: String,+prog: IrProg,pipes: List<&1,File>,
++  go: U32 -> List<&1,File> -> IO(Unit),
++  got: File & Result<&1,&1,U32 & String,U32>) -> IO(Unit):
++  match got:
++    case (f2,Fail{_}):
++      IO.bind(Unit,Unit,File.close(f2),_ =>
++        IO.bind(Unit,Unit,b5k_close_files(pipes),_ =>
++          b5k_run_res(False{},out_path,B5kOk{b5k_emit_elf_stream(is_o2,prog)})))
++    case (f2,Done{0}):
++      +st = U32.div(U32.mul(k_idx,n_segs),jobs)
++      +en = U32.div(U32.mul(U32.add(k_idx,1),n_segs),jobs)
++      tr = elf_compile_slice(is_o2,fm0,heap_off,elf_fn_slice(ir_fns,st,U32.sub(en,st)),
++        TextRes{0,Nil{},Nil{},Nil{},Nil{},bb_new()})
++      IO.bind(Unit,Unit,b5k_close_files(pipes),_ => b5k_par_write_tr(f2,tr))
++    case (f2,Done{_}): go(U32.add(k_idx,1))(Con{f2,pipes})
++def b5k_par_sp_res(+k_idx: U32,+jobs: U32,+n_segs: U32,+is_o2: Bool,+fm0: RaVec<String>,
++  +heap_off: U32,+ir_fns: List<&2,IrFn>,+out_path: String,+prog: IrProg,pipes: List<&1,File>,
++  go: U32 -> List<&1,File> -> IO(Unit),
++  res: Result<&1,&1,U32 & String,File>) -> IO(Unit):
++  match res:
++    case Fail{_}:
++      IO.bind(Unit,Unit,b5k_close_files(pipes),_ =>
++        b5k_run_res(False{},out_path,B5kOk{b5k_emit_elf_stream(is_o2,prog)}))
++    case Done{f}:
++      IO.bind(File & Result<&1,&1,U32 & String,U32>,Unit,File.size(f),
++        got => b5k_par_sp_got(k_idx,jobs,n_segs,is_o2,fm0,heap_off,ir_fns,out_path,prog,
++          pipes,go,got))
++def b5k_par_sp_step(done: Bool,+k_idx: U32,+jobs: U32,+n_segs: U32,+is_o2: Bool,+fm0: RaVec<String>,
++  +heap_off: U32,+ir_fns: List<&2,IrFn>,+out_path: String,+prog: IrProg,pipes: List<&1,File>,
++  go: U32 -> List<&1,File> -> IO(Unit)) -> IO(Unit):
++  match done:
++    case True{}: b5k_par_sp_done(jobs,is_o2,out_path,prog,b5k_rev_files(pipes,Nil{}))
++    case False{}:
++      IO.bind(Result<&1,&1,U32 & String,File>,Unit,File.open("__b5k_fork__","r"),
++        res => b5k_par_sp_res(k_idx,jobs,n_segs,is_o2,fm0,heap_off,ir_fns,out_path,prog,
++          pipes,go,res))
++def b5k_par_spawn(fuel: Nat,+k_idx: U32,+jobs: U32,+n_segs: U32,+is_o2: Bool,+fm0: RaVec<String>,
++  +heap_off: U32,+ir_fns: List<&2,IrFn>,+out_path: String,+prog: IrProg,
++  pipes: List<&1,File>) -> IO(Unit):
++  match fuel:
++    case 0n: b5k_par_sp_done(jobs,is_o2,out_path,prog,b5k_rev_files(pipes,Nil{}))
++    case 1n+p:
++      b5k_par_sp_step(U32.is_ge(k_idx,jobs),k_idx,jobs,n_segs,is_o2,fm0,heap_off,ir_fns,
++        out_path,prog,pipes,
++        ki => ps => b5k_par_spawn(p,ki,jobs,n_segs,is_o2,fm0,heap_off,ir_fns,out_path,prog,ps))
++def b5k_run_par_prog(+jobs: U32,+is_o2: Bool,+out_path: String,+prog: IrProg) -> IO(Unit):
++  IrProg{+ir_fns,_,+statics,_,_,_,_,_} = prog
++  +n_segs = b5k_list_len(IrFn,ir_fns)
++  b5k_if_io(Bool.and(U32.is_gt(jobs,1),U32.is_gt(n_segs,384)),_ =>
++    b5k_par_spawn(U32.to_nat(jobs),1,jobs,n_segs,is_o2,x64_build_fn_map_go(ir_fns,RVEmpty{}),
++      x64_heap_off(statics),ir_fns,out_path,prog,Nil{}),
++    _ => b5k_run_res(False{},out_path,B5kOk{b5k_emit_elf_stream(is_o2,prog)}))
++def b5k_run_lower(+jobs: U32,opt_lvl: U32,stems: List<&2,StemMap>,out_path: String,
++  lr: LowerRes) -> IO(Unit):
++  match lr:
++    case LowerRes{False{},err,_}: b5k_die(err)
++    case LowerRes{True{},_,IrProg{fns,ctors,stats,mfid,mpure,effs,sdesc,snames}}:
++      snames2 = opt_mapl(~String,~List<&2,StemMap>,~String,~(st => s => b5k_rw_sname_one(st,s)),
++        stems,snames)
++      b5k_run_par_prog(jobs,U32.is_ge(opt_lvl,2),out_path,
++        IrProg{fns,ctors,stats,mfid,mpure,effs,sdesc,snames2})
+ # Local Relative Multi-File Import Loader (./ and ../)
+ type ImpReq is Data:
+   ImpReq{dir: String,rel: String,alias: String}
+@@ -374,45 +541,46 @@ def b5k_check_alias_shadow_defs(+msyms: SymTab,+syms: SymTab,+ts: List<&2,TypeDe
+ def b5k_check_alias_shadow(msyms: SymTab,bk: Book) -> String:
+   Book{ts,ds,_,syms} = bk
+   b5k_check_alias_shadow_defs(msyms,syms,ts,ds)
+-def b5k_rebuild_cache(+opt_lvl: U32,+stems: List<&2,StemMap>,+out_path: String,+bcache: String,
+-  +book: Book) -> IO(Unit):
++def b5k_rebuild_cache(+jobs: U32,+opt_lvl: U32,+stems: List<&2,StemMap>,+out_path: String,
++  +bcache: String,+book: Book) -> IO(Unit):
+   +tab = pre_build_tab()
+   IO.bind(B5kIoRes<Unit>,Unit,b5k_write_str(bcache,pre_serialize_tab(tab)),_ =>
+-    b5k_run_res(False{},out_path,b5k_compile_lower(opt_lvl,stems,
+-    b5k_lower_with_pre(book,pre_select_src(tab,b5k_book_syms(book))))))
+-def b5k_run_cached(+opt_lvl: U32,+stems: List<&2,StemMap>,+out_path: String,+bcache: String,
+-  +book: Book,res: B5kIoRes<String>) -> IO(Unit):
++    b5k_run_lower(jobs,opt_lvl,stems,out_path,
++    b5k_lower_with_pre(book,pre_select_src(tab,b5k_book_syms(book)))))
++def b5k_run_cached(+jobs: U32,+opt_lvl: U32,+stems: List<&2,StemMap>,+out_path: String,
++  +bcache: String,+book: Book,res: B5kIoRes<String>) -> IO(Unit):
+   match res:
+     case B5kOk{+ctxt}:
+       b5k_if_io(String.starts_with(ctxt,"B5K_BASE_CACHE_V1\n"),_ =>
+-        b5k_run_res(False{},out_path,b5k_compile_lower(opt_lvl,stems,
++        b5k_run_lower(jobs,opt_lvl,stems,out_path,
+         b5k_lower_with_pre(book,pre_select_src(pre_deserialize_tab(b5k_clone(ctxt)),
+-        b5k_book_syms(book))))),_ => b5k_rebuild_cache(opt_lvl,stems,out_path,bcache,book))
+-    case B5kErr{_}: b5k_rebuild_cache(opt_lvl,stems,out_path,bcache,book)
+-def b5k_finish_book(+opt_lvl: U32,check_only: Bool,+stems: List<&2,StemMap>,+out_path: String,
+-  +bcache: String,cr: CheckRes) -> IO(Unit):
++        b5k_book_syms(book)))),_ => b5k_rebuild_cache(jobs,opt_lvl,stems,out_path,bcache,book))
++    case B5kErr{_}: b5k_rebuild_cache(jobs,opt_lvl,stems,out_path,bcache,book)
++def b5k_finish_book(+jobs: U32,+opt_lvl: U32,check_only: Bool,+stems: List<&2,StemMap>,
++  +out_path: String,+bcache: String,cr: CheckRes) -> IO(Unit):
+   match check_only cr:
+     case _ CheckRes{False{},err,_}: b5k_die(err)
+     case True{} CheckRes{True{},_,_}:
+       b5k_run_res(True{},out_path,B5kOk{ElfOut{bb_new(),Nil{},0,Nil{}}})
+     case False{} CheckRes{True{},_,+book}: b5k_if_io(String.is_empty(bcache),_ =>
+-      b5k_run_res(False{},out_path, b5k_compile_lower(opt_lvl,stems,b5k_lower(book))),_ =>
++      b5k_run_lower(jobs,opt_lvl,stems,out_path,b5k_lower(book)),_ =>
+       IO.bind(B5kIoRes<String>,Unit,b5k_read_file(bcache),r =>
+-      b5k_run_cached(opt_lvl,stems,out_path,bcache,book,r)))
++      b5k_run_cached(jobs,opt_lvl,stems,out_path,bcache,book,r)))
+ def b5k_load_imports(fuel: Nat,reqs: List<&2,ImpReq>,+seen: List<&2,String>,+stems: List<&2,
+-  StemMap>,+bk: Book,+has_base: Bool,+opt_lvl: U32,+check_only: Bool,+out_path: String,
++  StemMap>,+bk: Book,+has_base: Bool,+jobs: U32,+opt_lvl: U32,+check_only: Bool,+out_path: String,
+   +bcache: String) -> IO(Unit):
+   match fuel reqs:
+-    case 0n _: b5k_finish_book(opt_lvl,check_only,stems,out_path,bcache,b5k_check_ex(has_base,bk))
++    case 0n _:
++      b5k_finish_book(jobs,opt_lvl,check_only,stems,out_path,bcache,b5k_check_ex(has_base,bk))
+     case _ Nil{}:
+-      b5k_finish_book(opt_lvl,check_only,stems,out_path,bcache,b5k_check_ex(has_base,bk))
++      b5k_finish_book(jobs,opt_lvl,check_only,stems,out_path,bcache,b5k_check_ex(has_base,bk))
+     case 1n++p Con{ImpReq{dir,+rel,+alias},+rest}:
+       +full = b5k_imp_full(dir,rel)
+       b5k_if_io(Bool.not(String.ends_with(rel,".bend")),_ =>
+         b5k_die("import: expected a .bend file: " ++ rel),_ =>
+         b5k_if_io(b5k_chk_str_match(False{},seen,alias),_ =>
+-        b5k_load_imports(p,rest,seen,stems,bk,has_base,opt_lvl,check_only,out_path,bcache), _ =>
+-        IO.bind(B5kIoRes<String>,Unit,b5k_read_file(full),r =>
++        b5k_load_imports(p,rest,seen,stems,bk,has_base,jobs,opt_lvl,check_only,out_path,bcache),
++        _ => IO.bind(B5kIoRes<String>,Unit,b5k_read_file(full),r =>
+         b5k_io_bind(String,r,+src => b5k_parse_bind(b5k_parse(b5k_clone(src),b5k_book_syms(bk)),
+         +imp_bk => b5k_if_io(String.is_empty(b5k_check_base_shadow(b5k_has_base_go(U32.to_nat(2048),
+         src),imp_bk)),_ => b5k_if_io(String.is_empty(b5k_check_alias_shadow(b5k_book_syms(bk),
+@@ -420,19 +588,19 @@ def b5k_load_imports(fuel: Nat,reqs: List<&2,ImpReq>,+seen: List<&2,String>,+ste
+         b5k_load_imports(p,b5k_list_app(ImpReq,b5k_scan_imp_go(U32.to_nat(2048),b5k_dir_of(full),
+         b5k_clone(src),Nil{}),rest),Con{alias,seen}, Con{StemMap{alias ++ ".",b5k_stem_of(rel) ++
+         "."},stems}, b5k_merge_imp_book(alias,imp_bk,bk),
+-        Bool.or(has_base, b5k_has_base_go(U32.to_nat(2048),src)),opt_lvl,check_only,out_path,
++        Bool.or(has_base, b5k_has_base_go(U32.to_nat(2048),src)),jobs,opt_lvl,check_only,out_path,
+         bcache),_ => b5k_die("import: alias shadows Base declaration: " ++ alias)),_ =>
+         b5k_die(b5k_check_base_shadow(b5k_has_base_go(U32.to_nat(2048),src),imp_bk))))))))
+-def b5k_run_src_k(opt_lvl: U32,check_only: Bool,out_path: String,bcache: String,+reqs: List<&2,
+-  ImpReq>,+has_base: Bool,+bk: Book) -> IO(Unit):
++def b5k_run_src_k(jobs: U32,opt_lvl: U32,check_only: Bool,out_path: String,bcache: String,
++  +reqs: List<&2,ImpReq>,+has_base: Bool,+bk: Book) -> IO(Unit):
+   +berr = b5k_check_base_shadow(has_base,bk)
+   +ierr = Bool.pick(String,String.is_empty(berr),b5k_check_top_imps(has_base,reqs,Nil{},bk), berr)
+-  b5k_if_io(String.is_empty(ierr),_ => b5k_load_imports(32n,reqs,Nil{},Nil{},bk,has_base, opt_lvl,
+-    check_only,out_path,bcache),_ => b5k_die(ierr))
+-def b5k_run_src(opt_lvl: U32,check_only: Bool,src_path: String,out_path: String,bcache: String,
+-  +src2: String) -> IO(Unit):
++  b5k_if_io(String.is_empty(ierr),_ => b5k_load_imports(32n,reqs,Nil{},Nil{},bk,has_base,jobs,
++    opt_lvl,check_only,out_path,bcache),_ => b5k_die(ierr))
++def b5k_run_src(jobs: U32,opt_lvl: U32,check_only: Bool,src_path: String,out_path: String,
++  bcache: String,+src2: String) -> IO(Unit):
+   has_base = b5k_has_base_go(U32.to_nat(2048),src2)
+-  b5k_parse_bind(b5k_parse(src2,symtab_new()),bk => b5k_run_src_k(opt_lvl,check_only,out_path,
++  b5k_parse_bind(b5k_parse(src2,symtab_new()),bk => b5k_run_src_k(jobs,opt_lvl,check_only,out_path,
+     bcache,b5k_scan_imp_go(U32.to_nat(2048),b5k_dir_of(src_path),src2,Nil{}),has_base,bk))
+ # Native Multi-File Manifest Loader (0 Python bundler, O(N) reverse-fold concat)
+ def b5k_man_line(+dir: String,s: String,acc: List<&2,String>) -> List<&2,String>:
+@@ -447,57 +615,60 @@ def b5k_scan_man(fuel: Nat,+dir: String,+s: String,acc: List<&2,String>) -> List
+     case 0n _: acc
+     case _ SNil{}: acc
+     case 1n+p _: b5k_scan_man(p,dir,b5k_skip_line(s),b5k_man_line(dir,b5k_skip_sp(s),acc))
+-def b5k_load_man(opt_lvl: U32,check_only: Bool,+man_path: String,+out_path: String, +bcache: String,
+-  paths: List<&2,String>,+acc: String) -> IO(Unit):
++def b5k_load_man(jobs: U32,opt_lvl: U32,check_only: Bool,+man_path: String,+out_path: String,
++  +bcache: String,paths: List<&2,String>,+acc: String) -> IO(Unit):
+   match paths:
+     case Nil{}:
+       src = Bool.pick(String,b5k_has_base_go(64n,acc),acc,"import Base\n" ++ acc)
+-      b5k_run_src(opt_lvl,check_only,man_path,out_path,bcache,src)
++      b5k_run_src(jobs,opt_lvl,check_only,man_path,out_path,bcache,src)
+     case Con{p,rest}: IO.bind(B5kIoRes<String>,Unit,b5k_read_file(p),r =>
+-      b5k_io_bind(String,r,s => b5k_load_man(opt_lvl,check_only,man_path,out_path,bcache, rest,
+-      pre_srev_app(String.reverse(s),SCon{Chr{10},acc}))))
+-def b5k_run_man_k(opt_lvl: U32,check_only: Bool,+man_path: String,out_path: String, bcache: String,
+-  paths: List<&2,String>) -> IO(Unit):
++      b5k_io_bind(String,r,s => b5k_load_man(jobs,opt_lvl,check_only,man_path,out_path,bcache,
++      rest,pre_srev_app(String.reverse(s),SCon{Chr{10},acc}))))
++def b5k_run_man_k(jobs: U32,opt_lvl: U32,check_only: Bool,+man_path: String,out_path: String,
++  bcache: String,paths: List<&2,String>) -> IO(Unit):
+   match paths:
+     case Nil{}: b5k_die("manifest: no modules listed: " ++ man_path)
+-    case xs: b5k_load_man(opt_lvl,check_only,man_path,out_path,bcache,xs,SNil{})
+-def b5k_run_driver_k(opt_lvl: U32,check_only: Bool,is_man: Bool,+src_path: String, out_path: String,
+-  bcache: String,+s: String) -> IO(Unit):
++    case xs: b5k_load_man(jobs,opt_lvl,check_only,man_path,out_path,bcache,xs,SNil{})
++def b5k_run_driver_k(jobs: U32,opt_lvl: U32,check_only: Bool,is_man: Bool,+src_path: String,
++  out_path: String,bcache: String,+s: String) -> IO(Unit):
+   match is_man:
+-    case True{}: b5k_run_man_k(opt_lvl,check_only,src_path,out_path,bcache,
++    case True{}: b5k_run_man_k(jobs,opt_lvl,check_only,src_path,out_path,bcache,
+       b5k_scan_man(U32.to_nat(256),b5k_dir_of(src_path),s,Nil{}))
+-    case False{}: b5k_run_src(opt_lvl,check_only,src_path,out_path,bcache,s)
+-def b5k_run_driver(+opt_lvl: U32,+check_only: Bool,is_man: Bool,+src_path: String,
++    case False{}: b5k_run_src(jobs,opt_lvl,check_only,src_path,out_path,bcache,s)
++def b5k_run_driver(+jobs: U32,+opt_lvl: U32,+check_only: Bool,is_man: Bool,+src_path: String,
+   +out_path: String,+bcache: String) -> IO(Unit):
+   IO.bind(B5kIoRes<String>,Unit,b5k_read_file(src_path),r =>
+-    b5k_io_bind(String,r,src => b5k_run_driver_k(opt_lvl,check_only,is_man,src_path,out_path,
++    b5k_io_bind(String,r,src => b5k_run_driver_k(jobs,opt_lvl,check_only,is_man,src_path,out_path,
+     bcache,b5k_clone(src))))
+-def b5k_dispatch_pos(opt_lvl: U32,check_only: Bool,is_man: Bool,bcache: String,a1: String,
++def b5k_dispatch_pos(jobs: U32,opt_lvl: U32,check_only: Bool,is_man: Bool,bcache: String,a1: String,
+   rest: List<&2,String>) -> IO(Unit):
+   match check_only rest:
+-    case True{} Nil{}: b5k_run_driver(opt_lvl,True{},is_man,a1,"",bcache)
++    case True{} Nil{}: b5k_run_driver(jobs,opt_lvl,True{},is_man,a1,"",bcache)
+     case False{} Con{a2,Nil{}}:
+-      b5k_run_driver(opt_lvl,False{},is_man,a1,b5k_clone(a2),bcache)
++      b5k_run_driver(jobs,opt_lvl,False{},is_man,a1,b5k_clone(a2),bcache)
+     case False{} Con{_,Con{a3,Nil{}}}:
+-      b5k_run_driver(opt_lvl,False{},is_man,a1,b5k_clone(a3),bcache)
++      b5k_run_driver(jobs,opt_lvl,False{},is_man,a1,b5k_clone(a3),bcache)
+     case _ _: b5k_usage()
+-def b5k_parse_flags(fuel: Nat,+opt_lvl: U32,+chk: Bool,+is_man: Bool,+bcache: String, args: List<&2,
+-  String>) -> IO(Unit):
++def b5k_parse_flags(fuel: Nat,+jobs: U32,+opt_lvl: U32,+chk: Bool,+is_man: Bool,+bcache: String,
++  args: List<&2,String>) -> IO(Unit):
+   match fuel args:
+     case 1n++p Con{+s1,Con{+s2,+more}}:
+       +tl: List<&2,String> = Con{s2,more}
+       +o2_lvl = u32_sel(U32.is_eq(opt_lvl,3),3,2)
+-      b5k_if_io(String.eq(s1,"-O2"),_ => b5k_parse_flags(p,o2_lvl,chk,is_man,bcache,tl),_ =>
+-        b5k_if_io(String.eq(s1,"-O0"),_ => b5k_parse_flags(p,0,chk,is_man,bcache,tl),_ =>
+-        b5k_if_io(String.eq(s1,"--par"),_ => b5k_parse_flags(p,3,chk,is_man,bcache,tl),_ =>
+-        b5k_if_io(String.eq(s1,"--check-only"),_ => b5k_parse_flags(p,opt_lvl,True{},is_man, bcache,
+-        tl),_ => b5k_if_io(String.eq(s1,"--manifest"),_ =>
+-        b5k_parse_flags(p,opt_lvl,chk,True{},bcache,tl),_ =>
+-        b5k_if_io(String.eq(s1,"--opt"),_ => b5k_parse_flags(p,
++      b5k_if_io(String.eq(s1,"-O2"),_ => b5k_parse_flags(p,jobs,o2_lvl,chk,is_man,bcache,tl),_ =>
++        b5k_if_io(String.eq(s1,"-O0"),_ => b5k_parse_flags(p,jobs,0,chk,is_man,bcache,tl),_ =>
++        b5k_if_io(String.eq(s1,"--par"),_ => b5k_parse_flags(p,jobs,3,chk,is_man,bcache,tl),_ =>
++        b5k_if_io(String.eq(s1,"--check-only"),_ => b5k_parse_flags(p,jobs,opt_lvl,True{},is_man,
++        bcache,tl),_ => b5k_if_io(String.eq(s1,"--manifest"),_ =>
++        b5k_parse_flags(p,jobs,opt_lvl,chk,True{},bcache,tl),_ =>
++        b5k_if_io(String.eq(s1,"--opt"),_ => b5k_parse_flags(p,jobs,
+         u32_sel(String.eq(s2,"O2"),o2_lvl,0),chk,is_man,bcache,more),_ =>
+-        b5k_if_io(String.eq(s1,"--base-cache"),_ => b5k_parse_flags(p,opt_lvl,chk,is_man,s2, more),
+-        _ => b5k_dispatch_pos(opt_lvl,chk,is_man,bcache,s1,tl))))))))
+-    case 1n+_ Con{a1,Nil{}}: b5k_dispatch_pos(opt_lvl,chk,is_man,bcache,a1,Nil{})
++        b5k_if_io(Bool.or(String.eq(s1,"-j"),String.eq(s1,"--jobs")),_ =>
++        b5k_parse_flags(p,b5k_parse_jobs(s2),opt_lvl,chk,is_man,bcache,more),_ =>
++        b5k_if_io(String.eq(s1,"--base-cache"),_ =>
++        b5k_parse_flags(p,jobs,opt_lvl,chk,is_man,s2,more),_ =>
++        b5k_dispatch_pos(jobs,opt_lvl,chk,is_man,bcache,s1,tl)))))))))
++    case 1n+_ Con{a1,Nil{}}: b5k_dispatch_pos(jobs,opt_lvl,chk,is_man,bcache,a1,Nil{})
+     case _ _: b5k_usage()
+ def b5k_clone_args(xs: List<String>) -> List<&2,String>:
+   match xs:
+@@ -506,5 +677,5 @@ def b5k_clone_args(xs: List<String>) -> List<&2,String>:
+ def b5k_main_args(argv: List<String>) -> IO(Unit):
+   match argv:
+     case Nil{}: b5k_usage()
+-    case Con{_,rest}: b5k_parse_flags(16n,0,False{},False{},"",b5k_clone_args(rest))
++    case Con{_,rest}: b5k_parse_flags(16n,1,0,False{},False{},"",b5k_clone_args(rest))
+ def main() -> IO(Unit): IO.bind(List<String>,Unit,IO.args(),argv => b5k_main_args(argv))

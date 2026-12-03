@@ -24,10 +24,13 @@ from pathlib import Path
 B5K_DIR = Path(__file__).resolve().parent
 REPO_ROOT = B5K_DIR.parents[1]
 PAR_RT_SRC = B5K_DIR / "runtime_par.c"
-PAR_PATCH = REPO_ROOT / "research/agy/bend5k/par_w29/bend5k_par.patch"
+RT_X64_SRC = B5K_DIR / "rt_x64.bend"
+LD_X64_SRC = B5K_DIR / "ld_x64.bend"
+PAR_PATCH = REPO_ROOT / "research/agy/bend5k/par_w33/bend5k_par_x64.patch"
 DEFAULT_BEND5K = Path("/home/ai/bend2_agy/selfhost/build/agy/bend5k/bend5k_o2")
 DEFAULT_RT_AGY = Path("/home/ai/bend2_agy/selfhost/build/agy/unified/runtime-agy.o")
 CC = "/usr/bin/x86_64-linux-gnu-gcc-10"
+LD = "ld"
 
 C_UNIT_HARNESS = r"""
 #include <stdint.h>
@@ -211,7 +214,51 @@ def test_patched_compiler(tmp: Path, par_obj: Path, bend5k: Path, rt_agy: Path) 
     ]:
         assert out == out_o2, f"Output mismatch for {label}: got {out!r}, expected {out_o2!r}"
 
-    print(f"[3/3] Patched bend5k -O2 vs -O2 --par PASS (0 par syms in -O2; 1T/4T bit-identical stdout={out_o2!r})")
+    print(f"[3/4] Patched bend5k -O2 vs -O2 --par (C runtime_par.c) PASS (0 par syms in -O2; 1T/4T bit-identical stdout={out_o2!r})")
+
+    # Mode C: 100% Pure-Bend Zero-C (--zero-c rt_x64.bend + ld_x64.bend, zero libc, zero libpthread)
+    rt_gen_o = tmp / "rt_x64_gen.o"
+    rt_gen_exe = tmp / "rt_x64_gen"
+    rt_zc_o = tmp / "rt_x64_zeroc.o"
+    run_cmd([str(bend5k), "-O2", str(RT_X64_SRC), str(rt_gen_o)])
+    run_cmd([CC, "-no-pie", str(rt_gen_o), str(rt_agy), "-pthread", "-lm", "-o", str(rt_gen_exe)])
+    run_cmd([str(rt_gen_exe), "--zero-c", str(rt_zc_o)])
+
+    ld_o = tmp / "ld_x64.o"
+    ld_exe = tmp / "ld_x64"
+    run_cmd([str(bend5k), "-O2", str(LD_X64_SRC), str(ld_o)])
+    run_cmd([LD, "-static", str(ld_o), str(rt_zc_o), "-o", str(ld_exe)])
+
+    zc_par_exe = tmp / "prog_par_zeroc"
+    run_cmd([str(ld_exe), str(par_prog_o), str(rt_zc_o), "-o", str(zc_par_exe)])
+
+    r_ldd = subprocess.run(["ldd", str(zc_par_exe)], capture_output=True, text=True)
+    ldd_txt = (r_ldd.stdout + r_ldd.stderr).lower()
+    assert "not a dynamic executable" in ldd_txt or "statically linked" in ldd_txt, (
+        f"Expected static zero-libc binary, ldd said: {ldd_txt}"
+    )
+    r_elf = subprocess.run(["readelf", "-d", str(zc_par_exe)], capture_output=True, text=True)
+    assert "NEEDED" not in r_elf.stdout, f"Unexpected NEEDED in zero-c --par binary:\n{r_elf.stdout}"
+
+    zc_def = run_cmd([str(zc_par_exe)], env=base_env).stdout.strip()
+    zc_1t = run_cmd([str(zc_par_exe)], env={**base_env, "BEND_THREADS": "1"}).stdout.strip()
+    zc_4t = run_cmd([str(zc_par_exe)], env={**base_env, "BEND_THREADS": "4"}).stdout.strip()
+    zc_cli = run_cmd([str(zc_par_exe), "--threads", "4"], env=base_env).stdout.strip()
+    zc_cli_eq = run_cmd([str(zc_par_exe), "--threads=2"], env=base_env).stdout.strip()
+
+    for label, out in [
+        ("zero-c default(1T)", zc_def),
+        ("zero-c BEND_THREADS=1", zc_1t),
+        ("zero-c BEND_THREADS=4", zc_4t),
+        ("zero-c --threads 4", zc_cli),
+        ("zero-c --threads=2", zc_cli_eq),
+    ]:
+        assert out == out_o2, f"Zero-C output mismatch for {label}: got {out!r}, expected {out_o2!r}"
+
+    print(
+        f"[4/4] Pure-Bend --par --zero-c + ld_x64 PASS "
+        f"(static 0-libc 0-libpthread; 1T/2T/4T bit-identical stdout={out_o2!r})"
+    )
 
 
 def main() -> int:

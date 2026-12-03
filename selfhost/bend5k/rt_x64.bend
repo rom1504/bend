@@ -137,6 +137,9 @@ type Inst is Data:
   IJmpSym{sym: String}
   ICallReg{r: U32}
   ICmpxchg32{b: U32, s: U32}
+  ICmpxchg64{b: U32, s: U32}
+  IXadd64{b: U32, s: U32}
+  IXchg32{b: U32, s: U32}
   ISse{op: U32, a: U32, b: U32}
   IRaw{n: U32, w: U32}
 
@@ -185,7 +188,8 @@ def modrm(md: U32, reg: U32, rm: U32) -> U32:
 def sib(sc: U32, idx: U32, base: U32) -> U32:
   U32.or(U32.shln(sc, 6n), U32.or(U32.shln(U32.and(idx, 7), 3n), U32.and(base, 7)))
 
-def b_disp_go(is_z: Bool, is_i8: Bool, is_rsp: Bool, buf: Buf, +reg: U32, +b7: U32, +disp: U32) -> Buf:
+def b_disp_go(is_z: Bool, is_i8: Bool, is_rsp: Bool, buf: Buf, +reg: U32, +b7: U32,
+  +disp: U32) -> Buf:
   match is_z is_i8:
     case True{} _:
       b0 = b_u8(buf, modrm(0, reg, b7))
@@ -267,7 +271,8 @@ def lbl_find(ls: List<&2, LblEnt>, +id: U32) -> U32:
     case Nil{}: 0
     case Con{LblEnt{k, v}, t}: Bool.pick(U32, U32.is_eq(k, id), v, lbl_find(t, id))
 
-def enc_inst(inst: Inst, ls: List<&2, LblEnt>, +buf: Buf, rels: List<&2, Reloc>) -> Buf & List<&2, Reloc>:
+def enc_inst(inst: Inst, ls: List<&2, LblEnt>, +buf: Buf,
+  rels: List<&2, Reloc>) -> Buf & List<&2, Reloc>:
   match inst:
     case ILbl{_}: (buf, rels)
     case IGlb{_, _}: (buf, rels)
@@ -275,14 +280,16 @@ def enc_inst(inst: Inst, ls: List<&2, LblEnt>, +buf: Buf, rels: List<&2, Reloc>)
     case IPop{+r}: (b_u8(b_rex(buf, False{}, 0, 0, r), U32.add(88, U32.and(r, 7))), rels)
     case IRet{}: (b_u8(buf, 195), rels)
     case IMovRR{w, +d, +s}: (b_u8(b_u8(b_rex(buf, w, s, 0, d), 137), modrm(3, s, d)), rels)
-    case IMov32{+d, imm}: (b_u32(b_u8(b_rex(buf, False{}, 0, 0, d), U32.add(184, U32.and(d, 7))), imm), rels)
+    case IMov32{+d, imm}:
+      (b_u32(b_u8(b_rex(buf, False{}, 0, 0, d), U32.add(184, U32.and(d, 7))), imm), rels)
     case IMov64{+d, lo, hi}:
       (b_u64(b_u8(b_rex(buf, True{}, 0, 0, d), U32.add(184, U32.and(d, 7))), lo, hi), rels)
     case ILd64{+d, +b, disp}: (b_disp(b_u8(b_rex(buf, True{}, d, 0, b), 139), d, b, disp), rels)
     case ISt64{+b, disp, +s}: (b_disp(b_u8(b_rex(buf, True{}, s, 0, b), 137), s, b, disp), rels)
     case ILd32{+d, +b, disp}: (b_disp(b_u8(b_rex(buf, False{}, d, 0, b), 139), d, b, disp), rels)
     case ISt32{+b, disp, +s}: (b_disp(b_u8(b_rex(buf, False{}, s, 0, b), 137), s, b, disp), rels)
-    case ILd8{+d, +b, disp}: (b_disp(b_u8(b_u8(b_rex(buf, False{}, d, 0, b), 15), 182), d, b, disp), rels)
+    case ILd8{+d, +b, disp}:
+      (b_disp(b_u8(b_u8(b_rex(buf, False{}, d, 0, b), 15), 182), d, b, disp), rels)
     case ISt8{+b, disp, +s}:
       b0 = b_if(Bool.or(U32.is_ge(s, 4), U32.is_ge(b, 8)), buf,
         x => b_rex_force(x, False{}, s, 0, b), x => x)
@@ -310,7 +317,8 @@ def enc_inst(inst: Inst, ls: List<&2, LblEnt>, +buf: Buf, rels: List<&2, Reloc>)
       (b_u8(b_u8(b_rex(buf, w, s, 0, d), alu_rr_opc(op)), modrm(3, s, d)), rels)
     case IAluRI{op, w, d, imm}: (b_alu_ri(buf, op, w, d, imm), rels)
     case ITestRR{w, +a, +b}: (b_u8(b_u8(b_rex(buf, w, b, 0, a), 133), modrm(3, b, a)), rels)
-    case ITestRI{+d, imm}: (b_u32(b_u8(b_u8(b_rex(buf, False{}, 0, 0, d), 247), modrm(3, 0, d)), imm), rels)
+    case ITestRI{+d, imm}:
+      (b_u32(b_u8(b_u8(b_rex(buf, False{}, 0, 0, d), 247), modrm(3, 0, d)), imm), rels)
     case IShI{op, w, +d, amt}:
       (b_u8(b_u8(b_u8(b_rex(buf, w, 0, 0, d), 193), modrm(3, op, d)), amt), rels)
     case IShCL{op, w, +d}:
@@ -351,6 +359,15 @@ def enc_inst(inst: Inst, ls: List<&2, LblEnt>, +buf: Buf, rels: List<&2, Reloc>)
     case ICmpxchg32{+b, +s}:
       b0 = b_u8(b_u8(b_rex(b_u8(buf, 240), False{}, s, 0, b), 15), 177)
       (b_disp(b0, s, b, 0), rels)
+    case ICmpxchg64{+b, +s}:
+      b0 = b_u8(b_u8(b_rex(b_u8(buf, 240), True{}, s, 0, b), 15), 177)
+      (b_disp(b0, s, b, 0), rels)
+    case IXadd64{+b, +s}:
+      b0 = b_u8(b_u8(b_rex(b_u8(buf, 240), True{}, s, 0, b), 15), 193)
+      (b_disp(b0, s, b, 0), rels)
+    case IXchg32{+b, +s}:
+      b0 = b_u8(b_rex(buf, False{}, s, 0, b), 135)
+      (b_disp(b0, s, b, 0), rels)
     case ISse{op, a, b}: (b_sse(buf, op, a, b), rels)
     case IRaw{n, w}: (b_raw(buf, n, w), rels)
 
@@ -364,13 +381,16 @@ def un_pair(-A: Data, -B: Data, -R: Type, p: A & B, k: A -> B -> R) -> R:
 def pass1_go(xs: List<&2, Inst>, st: Pass1Res) -> Pass1Res:
   match xs st:
     case Nil{} Pass1Res{off, ls, ss}: Pass1Res{off, ls, l_rev(SymDef, ss)}
-    case Con{ILbl{id}, t} Pass1Res{+off, ls, ss}: pass1_go(t, Pass1Res{off, Con{LblEnt{id, off}, ls}, ss})
-    case Con{IGlb{nm, g}, t} Pass1Res{+off, ls, ss}: pass1_go(t, Pass1Res{off, ls, Con{SymDef{nm, g, off}, ss}})
+    case Con{ILbl{id}, t} Pass1Res{+off, ls, ss}:
+      pass1_go(t, Pass1Res{off, Con{LblEnt{id, off}, ls}, ss})
+    case Con{IGlb{nm, g}, t} Pass1Res{+off, ls, ss}:
+      pass1_go(t, Pass1Res{off, ls, Con{SymDef{nm, g, off}, ss}})
     case Con{i, t} Pass1Res{off, ls, ss}:
       un_pair(Buf, List<&2, Reloc>, Pass1Res, enc_inst(i, Nil{}, Buf{off, Nil{}}, Nil{}),
         b0 => _ => pass1_go(t, Pass1Res{b_len(b0), ls, ss}))
 
-def pass2_go(xs: List<&2, Inst>, +ls: List<&2, LblEnt>, buf: Buf, rels: List<&2, Reloc>) -> Buf & List<&2, Reloc>:
+def pass2_go(xs: List<&2, Inst>, +ls: List<&2, LblEnt>, buf: Buf,
+  rels: List<&2, Reloc>) -> Buf & List<&2, Reloc>:
   match xs:
     case Nil{}: (buf, l_rev(Reloc, rels))
     case Con{i, t}:
@@ -404,27 +424,48 @@ def ro_add_list(xs: List<&2, String>, +b: Buf, acc: List<&2, U32>) -> Buf & List
       ro_add_list(t, b_cstr(b, s), Con{off, acc})
 
 def build_rodata_fin(+b2: Buf, co: List<&2, U32>, eo: List<&2, U32>) -> RoData:
-  +o_exit = b_len(b2); +b3 = b_cstr(b2, "Exit")
-  +o_prts = b_len(b3); +b4 = b_cstr(b3, "+RTS")
-  +o_mrts = b_len(b4); +b5 = b_cstr(b4, "-RTS")
-  +o_drts = b_len(b5); +b6 = b_cstr(b5, "--RTS")
-  +o_mr = b_len(b6); +b7 = b_cstr(b6, "r")
-  +o_mrp = b_len(b7); +b8 = b_cstr(b7, "r+")
-  +o_mw = b_len(b8); +b9 = b_cstr(b8, "w")
-  +o_ma = b_len(b9); +b10 = b_cstr(b9, "a")
-  +o_mx = b_len(b10); +b11 = b_cstr(b10, "x")
-  +o_mwx = b_len(b11); +b11x = b_cstr(b11, "wx")
-  +o_eq = b_len(b11x); +b12 = b_cstr(b11x, "{==}")
-  +o_cm = b_len(b12); +b13 = b_cstr(b12, ", ")
-  +o_con = b_len(b13); +b14 = b_cstr(b13, "Con")
-  +o_nil = b_len(b14); +b15 = b_cstr(b14, "Nil")
-  +o_tup = b_len(b15); +b16 = b_cstr(b15, "Tuple")
-  +o_hex = b_len(b16); +b17 = b_cstr(b16, "0123456789abcdef")
-  +o_eh = b_len(b17); +b18 = b_cstr(b17, "heap exhausted")
-  +o_ef = b_len(b18); +b19 = b_cstr(b18, "runtime failure")
-  +o_ex = b_len(b19); +b20 = b_cstr(b19, "exit code must be in 0..255")
-  +o_ee = b_len(b20); +b21 = b_cstr(b20, "unsupported IO effect")
-  +o_eo = b_len(b21); b22 = b_cstr(b21, "unknown primitive op")
+  +o_exit = b_len(b2)
+  +b3 = b_cstr(b2, "Exit")
+  +o_prts = b_len(b3)
+  +b4 = b_cstr(b3, "+RTS")
+  +o_mrts = b_len(b4)
+  +b5 = b_cstr(b4, "-RTS")
+  +o_drts = b_len(b5)
+  +b6 = b_cstr(b5, "--RTS")
+  +o_mr = b_len(b6)
+  +b7 = b_cstr(b6, "r")
+  +o_mrp = b_len(b7)
+  +b8 = b_cstr(b7, "r+")
+  +o_mw = b_len(b8)
+  +b9 = b_cstr(b8, "w")
+  +o_ma = b_len(b9)
+  +b10 = b_cstr(b9, "a")
+  +o_mx = b_len(b10)
+  +b11 = b_cstr(b10, "x")
+  +o_mwx = b_len(b11)
+  +b11x = b_cstr(b11, "wx")
+  +o_eq = b_len(b11x)
+  +b12 = b_cstr(b11x, "{==}")
+  +o_cm = b_len(b12)
+  +b13 = b_cstr(b12, ", ")
+  +o_con = b_len(b13)
+  +b14 = b_cstr(b13, "Con")
+  +o_nil = b_len(b14)
+  +b15 = b_cstr(b14, "Nil")
+  +o_tup = b_len(b15)
+  +b16 = b_cstr(b15, "Tuple")
+  +o_hex = b_len(b16)
+  +b17 = b_cstr(b16, "0123456789abcdef")
+  +o_eh = b_len(b17)
+  +b18 = b_cstr(b17, "heap exhausted")
+  +o_ef = b_len(b18)
+  +b19 = b_cstr(b18, "runtime failure")
+  +o_ex = b_len(b19)
+  +b20 = b_cstr(b19, "exit code must be in 0..255")
+  +o_ee = b_len(b20)
+  +b21 = b_cstr(b20, "unsupported IO effect")
+  +o_eo = b_len(b21)
+  b22 = b_cstr(b21, "unknown primitive op")
   RoData{b22, co, eo, o_exit, o_prts, o_mrts, o_drts, o_mr, o_mrp, o_mw, o_ma, o_mx, o_mwx,
     o_eq, o_cm, o_con, o_nil, o_tup, o_hex, o_eh, o_ef, o_ex, o_ee, o_eo}
 
@@ -3055,7 +3096,8 @@ def emit_show_arr(a: Asm, o_cm: U32) -> Asm:
 # L_SHOW_VAL (131): rdi = mem, esi = d, rdx = w_ptr, ecx = chain
 def emit_show_val(a: Asm, ro: RoData) -> Asm:
   Asm{r_a, +nl_a} = a
-  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, +o_eq, +o_cm, +o_con, +o_nil, +o_tup, _, _, _, _, _, _} = ro
+  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, +o_eq, +o_cm, +o_con, +o_nil, +o_tup,
+    _, _, _, _, _, _} = ro
   +l_tail = nl_a
   +l_c1 = U32.add(nl_a, 1)
   +l_c2 = U32.add(nl_a, 2)
@@ -4370,10 +4412,12 @@ def emit_rt_op_nat_arr(a: Asm, l_nat: U32, +l_ret: U32, o_eo: U32) -> Asm:
   _c1 = ems(_c0_a_, [
     ILbl{l_68}, IAluRI{7, False{}, 15, 68}, IJcc{5, l_69},
     ILd64{9, 14, 8}, ITestRR{True{}, 8, 8}, ISetCC{5, 8},
-    ITestRR{True{}, 9, 9}, ISetCC{5, 9}, IMovRR{False{}, 0, 8}, IAluRR{1, False{}, 0, 9}, IJmp{l_ret},
+    ITestRR{True{}, 9, 9}, ISetCC{5, 9}, IMovRR{False{}, 0, 8},
+    IAluRR{1, False{}, 0, 9}, IJmp{l_ret},
     ILbl{l_69}, IAluRI{7, False{}, 15, 69}, IJcc{5, l_70},
     ILd64{9, 14, 8}, ITestRR{True{}, 8, 8}, ISetCC{5, 8},
-    ITestRR{True{}, 9, 9}, ISetCC{5, 9}, IMovRR{False{}, 0, 8}, IAluRR{6, False{}, 0, 9}, IJmp{l_ret},
+    ITestRR{True{}, 9, 9}, ISetCC{5, 9}, IMovRR{False{}, 0, 8},
+    IAluRR{6, False{}, 0, 9}, IJmp{l_ret},
     ILbl{l_70}, IAluRI{7, False{}, 15, 70}, IJcc{5, l_71},
     ILd64{9, 14, 8}, ITestRR{True{}, 9, 9}, IJcc{4, l_dm0},
     IMovRR{True{}, 0, 8}, IMov32{2, 0}, IUnary{6, True{}, 9},
@@ -4537,7 +4581,8 @@ def emit_bind_cids(a: Asm, offs: List<&2, U32>, bss_off: U32) -> Asm:
 # Jumps to l_loop after setting [rsp+8] = result item.
 def emit_io_eff_dispatch(a: Asm, ro: RoData, +l_loop: U32) -> Asm:
   Asm{r_a, +nl_a} = a
-  RoData{_, _, _, _, _, _, _, +o_mr, +o_mrp, +o_mw, +o_ma, +o_mx, +o_mwx, _, _, _, _, _, _, _, _, _, +o_ee, _} = ro
+  RoData{_, _, _, _, _, _, _, +o_mr, +o_mrp, +o_mw, +o_ma, +o_mx, +o_mwx,
+    _, _, _, _, _, _, _, _, _, +o_ee, _} = ro
   +l_e1 = nl_a
   +l_e2 = U32.add(nl_a, 1)
   +l_e3 = U32.add(nl_a, 2)
@@ -4799,7 +4844,8 @@ def emit_io_eff_dispatch(a: Asm, ro: RoData, +l_loop: U32) -> Asm:
 # 15. p111_rt_main(edi=argc, rsi=argv, rdx=program) -> eax=exit_code
 def emit_rt_main(a: Asm, +ro: RoData) -> Asm:
   Asm{r_a, +nl_a} = a
-  RoData{_, co, eo, +o_exit, +o_prts, +o_mrts, +o_drts, _, _, _, _, _, _, _, _, _, _, _, _, +o_eh, _, +o_ex, _, _} = ro
+  RoData{_, co, eo, +o_exit, +o_prts, +o_mrts, +o_drts, _, _, _, _, _, _, _, _, _, _, _,
+    _, +o_eh, _, +o_ex, _, _} = ro
   +l_arg_lp = nl_a
   +l_arg_lit = U32.add(nl_a, 1)
   +l_arg_chk = U32.add(nl_a, 2)
@@ -5160,22 +5206,44 @@ def emit_rt_main(a: Asm, +ro: RoData) -> Asm:
 
 type ZcRo is Data:
   ZcRo{buf: Buf, o_pfx: U32, o_rterr: U32, o_e2: U32, o_e5: U32, o_e9: U32,
-    o_e12: U32, o_e13: U32, o_e17: U32, o_e21: U32, o_e22: U32, o_e75: U32, o_edef: U32}
+    o_e12: U32, o_e13: U32, o_e17: U32, o_e21: U32, o_e22: U32, o_e75: U32,
+    o_edef: U32, o_bth: U32, o_th: U32, o_theq: U32, o_fork: U32}
 
 def build_zc_ro(+b0: Buf) -> ZcRo:
-  +o_pfx = b_len(b0); +b1 = b_cstr(b0, "bend: ")
-  +o_rterr = b_len(b1); +b2 = b_cstr(b1, "runtime error")
-  +o_e2 = b_len(b2); +b3 = b_cstr(b2, "No such file or directory")
-  +o_e5 = b_len(b3); +b4 = b_cstr(b3, "Input/output error")
-  +o_e9 = b_len(b4); +b5 = b_cstr(b4, "Bad file descriptor")
-  +o_e12 = b_len(b5); +b6 = b_cstr(b5, "Cannot allocate memory")
-  +o_e13 = b_len(b6); +b7 = b_cstr(b6, "Permission denied")
-  +o_e17 = b_len(b7); +b8 = b_cstr(b7, "File exists")
-  +o_e21 = b_len(b8); +b9 = b_cstr(b8, "Is a directory")
-  +o_e22 = b_len(b9); +b10 = b_cstr(b9, "Invalid argument")
-  +o_e75 = b_len(b10); +b11 = b_cstr(b10, "Value too large")
-  +o_edef = b_len(b11); b12 = b_cstr(b11, "OS error")
-  ZcRo{b12, o_pfx, o_rterr, o_e2, o_e5, o_e9, o_e12, o_e13, o_e17, o_e21, o_e22, o_e75, o_edef}
+  +o_pfx = b_len(b0)
+  +b1 = b_cstr(b0, "bend: ")
+  +o_rterr = b_len(b1)
+  +b2 = b_cstr(b1, "runtime error")
+  +o_e2 = b_len(b2)
+  +b3 = b_cstr(b2, "No such file or directory")
+  +o_e5 = b_len(b3)
+  +b4 = b_cstr(b3, "Input/output error")
+  +o_e9 = b_len(b4)
+  +b5 = b_cstr(b4, "Bad file descriptor")
+  +o_e12 = b_len(b5)
+  +b6 = b_cstr(b5, "Cannot allocate memory")
+  +o_e13 = b_len(b6)
+  +b7 = b_cstr(b6, "Permission denied")
+  +o_e17 = b_len(b7)
+  +b8 = b_cstr(b7, "File exists")
+  +o_e21 = b_len(b8)
+  +b9 = b_cstr(b8, "Is a directory")
+  +o_e22 = b_len(b9)
+  +b10 = b_cstr(b9, "Invalid argument")
+  +o_e75 = b_len(b10)
+  +b11 = b_cstr(b10, "Value too large")
+  +o_edef = b_len(b11)
+  +b12 = b_cstr(b11, "OS error")
+  +o_bth = b_len(b12)
+  +b13 = b_cstr(b12, "BEND_THREADS=")
+  +o_th = b_len(b13)
+  +b14 = b_cstr(b13, "--threads")
+  +o_theq = b_len(b14)
+  +b15 = b_cstr(b14, "--threads=")
+  +o_fork = b_len(b15)
+  b16 = b_cstr(b15, "__b5k_fork__")
+  ZcRo{b16, o_pfx, o_rterr, o_e2, o_e5, o_e9, o_e12, o_e13, o_e17, o_e21, o_e22,
+    o_e75, o_edef, o_bth, o_th, o_theq, o_fork}
 
 # _start: Linux x86-64 ELF entry point (0 libc, 0 crt1.o)
 def emit_zc_start(a: Asm) -> Asm:
@@ -5184,7 +5252,16 @@ def emit_zc_start(a: Asm) -> Asm:
     IMov32{5, 0},
     ILd64{7, 4, 0},
     ILea{6, 4, 8},
+    IMovRR{True{}, 2, 7},
+    IAluRI{0, True{}, 2, 1},
+    IShI{4, True{}, 2, 3},
+    IAluRR{0, True{}, 2, 6},
     IAluRI{4, True{}, 4, 4294967280},
+    IMovRR{True{}, 12, 7},
+    IMovRR{True{}, 13, 6},
+    ICallSym{"b5k_par_init"},
+    IMovRR{True{}, 7, 12},
+    IMovRR{True{}, 6, 13},
     ICallSym{"main"},
     IMovRR{False{}, 7, 0},
     IMov32{0, 231},
@@ -5245,7 +5322,7 @@ def emit_zc_mem(a: Asm) -> Asm:
   ])
 
 # b5k_os_write_fd, b5k_os_open, b5k_os_read_fd, b5k_os_fsize, b5k_os_close
-def emit_zc_io(a: Asm) -> Asm:
+def emit_zc_io(a: Asm, o_fork: U32) -> Asm:
   Asm{r_a, +nl_a} = a
   +l_wlp = nl_a
   +l_wtr = U32.add(nl_a, 1)
@@ -5261,9 +5338,19 @@ def emit_zc_io(a: Asm) -> Asm:
   +l_rrt = U32.add(nl_a, 11)
   +l_fsr = U32.add(nl_a, 12)
   +l_oret = U32.add(nl_a, 13)
-  a_: Asm = Asm{r_a, U32.add(nl_a, 14)}
+  +l_fork = U32.add(nl_a, 14)
+  +l_fk_ch = U32.add(nl_a, 15)
+  +l_fk_err = U32.add(nl_a, 16)
+  +l_fk_ret = U32.add(nl_a, 17)
+  +l_fs_p = U32.add(nl_a, 18)
+  +l_fs_norm = U32.add(nl_a, 19)
+  +l_cl_norm = U32.add(nl_a, 20)
+  +l_cl_done = U32.add(nl_a, 21)
+  +l_cl_w = U32.add(nl_a, 22)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 23)}
   c0 = ems(a_, [
     IGlb{"b5k_os_write_fd", True{}},
+    IAluRI{4, False{}, 7, 65535},
     IMovRR{True{}, 8, 6},
     IMovRR{True{}, 9, 2},
     IMov32{10, 0},
@@ -5294,6 +5381,16 @@ def emit_zc_io(a: Asm) -> Asm:
     ILbl{l_wrt},
     IRet{},
     IGlb{"b5k_os_open", True{}},
+    IMovRR{True{}, 8, 7},
+    IMovRR{False{}, 9, 6},
+    IMovRR{False{}, 10, 2},
+    ILeaRip{6, ".rodata", o_fork},
+    ICallLbl{109},
+    ITestRR{False{}, 0, 0},
+    IJcc{5, l_fork},
+    IMovRR{True{}, 7, 8},
+    IMovRR{False{}, 6, 9},
+    IMovRR{False{}, 2, 10},
     IMovRR{False{}, 10, 2},
     IMovRR{False{}, 2, 6},
     IMovRR{True{}, 6, 7},
@@ -5315,8 +5412,53 @@ def emit_zc_io(a: Asm) -> Asm:
     IMovRR{True{}, 0, 8},
     ILbl{l_oret},
     IRet{},
+    ILbl{l_fork},
+    IAluRI{5, True{}, 4, 16},
+    IMovRR{True{}, 7, 4},
+    IMov32{0, 22},
+    IRaw{2, 1295},
+    ITestRR{True{}, 0, 0},
+    IJcc{8, l_fk_ret},
+    IMov32{0, 57},
+    IRaw{2, 1295},
+    ITestRR{True{}, 0, 0},
+    IJcc{8, l_fk_err},
+    IJcc{4, l_fk_ch},
+    IMovRR{True{}, 8, 0},
+    ILd32{7, 4, 4},
+    IMov32{0, 3},
+    IRaw{2, 1295},
+    ILd32{0, 4, 0},
+    IMovRR{False{}, 9, 0},
+    IAluRI{4, False{}, 9, 63},
+    ILeaRip{10, ".bss", 26688},
+    IStIdx32{10, 9, 2, 8},
+    IAluRI{1, False{}, 0, 536870912},
+    IAluRI{0, True{}, 4, 16},
+    IRet{},
+    ILbl{l_fk_ch},
+    ILd32{7, 4, 0},
+    IMov32{0, 3},
+    IRaw{2, 1295},
+    ILd32{0, 4, 4},
+    IAluRI{1, False{}, 0, 1073741824},
+    IAluRI{0, True{}, 4, 16},
+    IRet{},
+    ILbl{l_fk_err},
+    IMovRR{True{}, 8, 0},
+    ILd32{7, 4, 0},
+    IMov32{0, 3},
+    IRaw{2, 1295},
+    ILd32{7, 4, 4},
+    IMov32{0, 3},
+    IRaw{2, 1295},
+    IMovRR{True{}, 0, 8},
+    ILbl{l_fk_ret},
+    IAluRI{0, True{}, 4, 16},
+    IRet{},
     IGlb{"b5k_os_read_fd", True{}},
     IPush{3},
+    IAluRI{4, False{}, 7, 65535},
     IMovRR{True{}, 8, 6},
     IMovRR{True{}, 9, 2},
     IMovRR{False{}, 3, 1},
@@ -5361,6 +5503,16 @@ def emit_zc_io(a: Asm) -> Asm:
     IPop{3},
     IRet{},
     IGlb{"b5k_os_fsize", True{}},
+    ITestRI{7, 1073741824},
+    IJcc{4, l_fs_p},
+    IMov32{0, 0},
+    IRet{},
+    ILbl{l_fs_p},
+    ITestRI{7, 536870912},
+    IJcc{4, l_fs_norm},
+    IMov32{0, 1},
+    IRet{},
+    ILbl{l_fs_norm},
     IAluRI{5, True{}, 4, 160},
     IMovRR{True{}, 6, 4},
     IMov32{0, 5},
@@ -5376,6 +5528,34 @@ def emit_zc_io(a: Asm) -> Asm:
     IAluRI{0, True{}, 4, 160},
     IRet{},
     IGlb{"b5k_os_close", True{}},
+    ITestRI{7, 536870912},
+    IJcc{4, l_cl_norm},
+    IAluRI{4, False{}, 7, 65535},
+    IMovRR{False{}, 8, 7},
+    IMov32{0, 3},
+    IRaw{2, 1295},
+    IAluRI{4, False{}, 8, 63},
+    ILeaRip{9, ".bss", 26688},
+    ILdIdx32{7, 9, 8, 2},
+    IMov32{10, 0},
+    IStIdx32{9, 8, 2, 10},
+    ITestRR{False{}, 7, 7},
+    IJcc{4, l_cl_done},
+    IAluRI{5, True{}, 4, 16},
+    ILbl{l_cl_w},
+    IMovRR{True{}, 6, 4},
+    IMov32{2, 0},
+    IMov32{10, 0},
+    IMov32{0, 61},
+    IRaw{2, 1295},
+    IAluRI{7, True{}, 0, 4294967292},
+    IJcc{4, l_cl_w},
+    IAluRI{0, True{}, 4, 16},
+    ILbl{l_cl_done},
+    IMov32{0, 0},
+    IRet{},
+    ILbl{l_cl_norm},
+    IAluRI{4, False{}, 7, 65535},
     IMov32{0, 3},
     IRaw{2, 1295},
     IRet{}
@@ -5384,7 +5564,8 @@ def emit_zc_io(a: Asm) -> Asm:
 # b5k_os_now_ms, b5k_os_exit, b5k_os_fail, b5k_os_strerror
 def emit_zc_misc(a: Asm, zro: ZcRo) -> Asm:
   Asm{r_a, +nl_a} = a
-  ZcRo{_, +o_pfx, +o_rterr, +o_e2, +o_e5, +o_e9, +o_e12, +o_e13, +o_e17, +o_e21, +o_e22, +o_e75, +o_edef} = zro
+  ZcRo{_, +o_pfx, +o_rterr, +o_e2, +o_e5, +o_e9, +o_e12, +o_e13, +o_e17, +o_e21, +o_e22,
+    +o_e75, +o_edef, _, _, _, _} = zro
   +l_fhas = nl_a
   +l_s5 = U32.add(nl_a, 1)
   +l_s9 = U32.add(nl_a, 2)
@@ -5932,19 +6113,416 @@ def emit_zc_f32_parse(a: Asm) -> Asm:
     IPop{15}, IPop{14}, IPop{13}, IPop{12}, IPop{3}, IMov32{0, 0}, IRet{}
   ])
 
-def emit_zc_all(a: Asm, zro: ZcRo) -> Asm:
+# --- 9c. Zero-C Pure-Bend Multi-Core Thread Pool (SYS_clone + SYS_futex) ---
+# BSS layout (24576..26943):
+#   24576: b5k_par_budget(u64, global)  24584: g_nthreads(u32)  24588: g_pool_started(u32)
+#   24592: g_mu(u32)  24596: g_work_seq(u32)  24600: g_done_seq(u32)
+#   24604: g_head(u32)  24608: g_tail(u32)  24612: g_count(u32)
+#   24640..26687: g_ring[256] (u64* each)  26688..26943: g_fork_pids[64] (u32 each)
+
+def emit_zc_par_core(a: Asm) -> Asm:
+  Asm{r_a, +nl_a} = a
+  +l_ml_lp = nl_a
+  +l_ml_dn = U32.add(nl_a, 1)
+  +l_mu_dn = U32.add(nl_a, 2)
+  +l_ex_nr = U32.add(nl_a, 3)
+  +l_wk_lp = U32.add(nl_a, 4)
+  +l_wk_sl = U32.add(nl_a, 5)
+  +l_pi_lp = U32.add(nl_a, 6)
+  +l_pi_nx = U32.add(nl_a, 7)
+  +l_pi_dn = U32.add(nl_a, 8)
+  +l_pi_ul = U32.add(nl_a, 9)
+  +l_pi_rt = U32.add(nl_a, 10)
+  +l_pf_lp = U32.add(nl_a, 11)
+  +l_pf_dn = U32.add(nl_a, 12)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 13)}
+  c0 = ems(a_, [
+    ILbl{200},
+    IMov32{0, 0}, IMov32{1, 1}, ICmpxchg32{7, 1}, IJcc{4, l_ml_dn},
+    ILbl{l_ml_lp},
+    IMov32{1, 2}, IXchg32{7, 1}, ITestRR{False{}, 1, 1}, IJcc{4, l_ml_dn},
+    IMov32{6, 128}, IMov32{2, 2}, IMov32{10, 0}, IMov32{0, 202}, IRaw{2, 1295},
+    IJmp{l_ml_lp},
+    ILbl{l_ml_dn}, IRet{},
+    ILbl{201},
+    IMov32{0, 0}, IXchg32{7, 0}, IAluRI{7, False{}, 0, 1}, IJcc{4, l_mu_dn},
+    IMov32{6, 129}, IMov32{2, 1}, IMov32{0, 202}, IRaw{2, 1295},
+    ILbl{l_mu_dn}, IRet{},
+    ILbl{202},
+    IPush{3}, IMovRR{True{}, 3, 7},
+    ILd64{0, 3, 0}, ILd64{7, 3, 8}, ICallReg{0},
+    ILd64{1, 3, 16}, ITestRR{True{}, 1, 1}, IJcc{4, l_ex_nr},
+    ISt64{1, 0, 0},
+    ILbl{l_ex_nr},
+    IMov32{0, 1}, ISt32{3, 24, 0}, IPop{3}, IRet{}
+  ])
+  c1 = ems(c0, [
+    ILbl{l_wk_lp},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{8, ".bss", 24612}, ILd32{0, 8, 0},
+    ITestRR{False{}, 0, 0}, IJcc{4, l_wk_sl},
+    ILeaRip{9, ".bss", 24604}, ILd32{1, 9, 0},
+    ILeaRip{10, ".bss", 24640}, ILdIdx64{3, 10, 1, 3},
+    IAluRI{0, False{}, 1, 1}, IAluRI{4, False{}, 1, 255}, ISt32{9, 0, 1},
+    IAluRI{5, False{}, 0, 1}, ISt32{8, 0, 0},
+    ICallLbl{201},
+    IMovRR{True{}, 7, 3}, ICallLbl{202},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{8, ".bss", 24600}, ILd32{0, 8, 0}, IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    ICallLbl{201},
+    ILeaRip{7, ".bss", 24600}, IMov32{6, 129}, IMov32{2, 2147483647},
+    IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_wk_lp},
+    ILbl{l_wk_sl},
+    ILeaRip{8, ".bss", 24596}, ILd32{3, 8, 0}, ICallLbl{201},
+    ILeaRip{7, ".bss", 24596}, IMov32{6, 128}, IMovRR{False{}, 2, 3},
+    IMov32{10, 0}, IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_wk_lp}
+  ])
+  c2 = ems(c1, [
+    ILbl{203},
+    ILeaRip{0, ".bss", 24588}, ILd32{0, 0, 0},
+    ITestRR{False{}, 0, 0}, IJcc{5, l_pi_rt},
+    IPush{3}, IPush{12}, IPush{13},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{0, ".bss", 24588}, ILd32{0, 0, 0},
+    ITestRR{False{}, 0, 0}, IJcc{5, l_pi_ul},
+    ILeaRip{0, ".bss", 24584}, ILd32{12, 0, 0}, IMov32{3, 1},
+    ILbl{l_pi_lp},
+    IAluRR{7, False{}, 3, 12}, IJcc{3, l_pi_dn},
+    IMov32{7, 0}, IMov32{6, 1048576}, IMov32{2, 3}, IMov32{10, 34},
+    IMov64{8, 4294967295, 4294967295}, IMov32{9, 0}, IMov32{0, 9}, IRaw{2, 1295},
+    IAluRI{7, True{}, 0, 4294963201}, IJcc{3, l_pi_nx},
+    ILea{6, 0, 1048576}, IMov32{7, 69376},
+    IMov32{2, 0}, IMov32{10, 0}, IMov32{8, 0}, IMov32{0, 56}, IRaw{2, 1295},
+    ITestRR{True{}, 0, 0}, IJcc{4, l_wk_lp},
+    ILbl{l_pi_nx},
+    IAluRI{0, False{}, 3, 1}, IJmp{l_pi_lp},
+    ILbl{l_pi_dn},
+    ILeaRip{0, ".bss", 24588}, IMov32{1, 1}, ISt32{0, 0, 1},
+    ILbl{l_pi_ul},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{201},
+    IPop{13}, IPop{12}, IPop{3},
+    ILbl{l_pi_rt}, IRet{}
+  ])
+  ems(c2, [
+    IGlb{"b5k_pfor_worker", True{}},
+    ILbl{204},
+    IPush{3}, IPush{12}, IPush{13},
+    IMovRR{True{}, 3, 7},
+    ILbl{l_pf_lp},
+    ILd64{0, 3, 24}, ILea{8, 3, 32}, IXadd64{8, 0},
+    ILd64{12, 3, 16}, IAluRR{7, True{}, 0, 12}, IJcc{3, l_pf_dn},
+    IMovRR{True{}, 2, 0}, ILd64{8, 3, 24}, IAluRR{0, True{}, 2, 8},
+    IAluRR{7, True{}, 2, 12}, ICmovCC{7, 2, 12},
+    ILd64{7, 3, 8}, IMovRR{True{}, 6, 0}, ILd64{0, 3, 0}, ICallReg{0},
+    IJmp{l_pf_lp},
+    ILbl{l_pf_dn},
+    IMov32{0, 0}, IPop{13}, IPop{12}, IPop{3}, IRet{}
+  ])
+
+def emit_zc_par_init(a: Asm, zro: ZcRo) -> Asm:
+  Asm{r_a, +nl_a} = a
+  ZcRo{_, _, _, _, _, _, _, _, _, _, _, _, _, +o_bth, +o_th, +o_theq, _} = zro
+  +l_nt_ok = nl_a
+  +l_st_g1 = U32.add(nl_a, 1)
+  +l_st_l64 = U32.add(nl_a, 2)
+  +l_st_bd = U32.add(nl_a, 3)
+  +l_st_dn = U32.add(nl_a, 4)
+  +l_px_lp = U32.add(nl_a, 5)
+  +l_px_ok = U32.add(nl_a, 6)
+  +l_px_no = U32.add(nl_a, 7)
+  +l_pd_lp = U32.add(nl_a, 8)
+  +l_pd_ok = U32.add(nl_a, 9)
+  +l_pd_fb = U32.add(nl_a, 10)
+  +l_in_ev = U32.add(nl_a, 11)
+  +l_in_en = U32.add(nl_a, 12)
+  +l_in_ar = U32.add(nl_a, 13)
+  +l_in_al = U32.add(nl_a, 14)
+  +l_in_eq = U32.add(nl_a, 15)
+  +l_in_an = U32.add(nl_a, 16)
+  +l_in_dn = U32.add(nl_a, 17)
+  +l_pfx = U32.add(nl_a, 18)
+  +l_pdec = U32.add(nl_a, 19)
+  +l_pd_nx = U32.add(nl_a, 20)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 21)}
+  c0 = ems(a_, [
+    IGlb{"b5k_par_num_threads", True{}},
+    ILeaRip{8, ".bss", 24584}, ILd32{0, 8, 0},
+    ITestRR{False{}, 0, 0}, IJcc{5, l_nt_ok}, IMov32{0, 1},
+    ILbl{l_nt_ok}, IRet{},
+    IGlb{"b5k_par_set_threads", True{}},
+    ILeaRip{8, ".bss", 24588}, ILd32{0, 8, 0},
+    ITestRR{False{}, 0, 0}, IJcc{5, l_st_dn},
+    IAluRI{7, False{}, 7, 1}, IJcc{13, l_st_g1}, IMov32{7, 1},
+    ILbl{l_st_g1},
+    IAluRI{7, False{}, 7, 64}, IJcc{14, l_st_l64}, IMov32{7, 64},
+    ILbl{l_st_l64},
+    ILeaRip{8, ".bss", 24584}, ISt32{8, 0, 7},
+    IMov32{0, 0}, IAluRI{7, False{}, 7, 1}, IJcc{14, l_st_bd},
+    IMovRR{False{}, 0, 7}, IShI{4, False{}, 0, 3},
+    IAluRI{7, False{}, 0, 240}, IJcc{6, l_st_bd}, IMov32{0, 240},
+    ILbl{l_st_bd},
+    ILeaRip{8, ".bss", 24576}, ISt64{8, 0, 0},
+    ILbl{l_st_dn}, IRet{}
+  ])
+  c1 = ems(c0, [
+    ILbl{l_pfx},
+    ILbl{l_px_lp},
+    ILd8{1, 6, 0}, ITestRR{False{}, 1, 1}, IJcc{4, l_px_ok},
+    ILd8{2, 7, 0}, IAluRR{7, False{}, 1, 2}, IJcc{5, l_px_no},
+    IAluRI{0, True{}, 7, 1}, IAluRI{0, True{}, 6, 1}, IJmp{l_px_lp},
+    ILbl{l_px_ok}, IMovRR{True{}, 0, 7}, IRet{},
+    ILbl{l_px_no}, IMov32{0, 0}, IRet{},
+    ILbl{l_pdec},
+    ITestRR{True{}, 7, 7}, IJcc{4, l_pd_fb},
+    ILd8{1, 7, 0}, ITestRR{False{}, 1, 1}, IJcc{4, l_pd_fb},
+    IMov32{0, 0},
+    ILbl{l_pd_lp},
+    ILd8{1, 7, 0}, ITestRR{False{}, 1, 1}, IJcc{4, l_pd_ok},
+    IAluRI{5, False{}, 1, 48}, IAluRI{7, False{}, 1, 9}, IJcc{7, l_pd_fb},
+    IMov32{2, 10}, IImulRR{False{}, 0, 2}, IAluRR{0, False{}, 0, 1},
+    IAluRI{7, False{}, 0, 64}, IJcc{6, l_pd_nx}, IMov32{0, 64},
+    ILbl{l_pd_nx},
+    IAluRI{0, True{}, 7, 1}, IJmp{l_pd_lp},
+    ILbl{l_pd_ok}, IRet{},
+    ILbl{l_pd_fb}, IMovRR{False{}, 0, 6}, IRet{}
+  ])
+  ems(c1, [
+    IGlb{"b5k_par_init", True{}},
+    IPush{3}, IPush{12}, IPush{13}, IPush{14}, IPush{15},
+    IMovRR{False{}, 12, 7}, IMovRR{True{}, 13, 6}, IMovRR{True{}, 14, 2},
+    IMov32{3, 1},
+    ITestRR{True{}, 14, 14}, IJcc{4, l_in_ar},
+    IMov32{15, 0},
+    ILbl{l_in_ev},
+    ILdIdx64{7, 14, 15, 3}, ITestRR{True{}, 7, 7}, IJcc{4, l_in_ar},
+    ILeaRip{6, ".rodata", o_bth}, ICallLbl{l_pfx},
+    ITestRR{True{}, 0, 0}, IJcc{4, l_in_en},
+    IMovRR{True{}, 7, 0}, IMovRR{False{}, 6, 3}, ICallLbl{l_pdec},
+    IMovRR{False{}, 3, 0},
+    ILbl{l_in_en},
+    IAluRI{0, True{}, 15, 1}, IJmp{l_in_ev},
+    ILbl{l_in_ar},
+    ITestRR{True{}, 13, 13}, IJcc{4, l_in_dn},
+    IMov32{15, 1},
+    ILbl{l_in_al},
+    IAluRR{7, False{}, 15, 12}, IJcc{3, l_in_dn},
+    ILdIdx64{7, 13, 15, 3}, ITestRR{True{}, 7, 7}, IJcc{4, l_in_an},
+    ILeaRip{6, ".rodata", o_th}, ICallLbl{109},
+    ITestRR{False{}, 0, 0}, IJcc{4, l_in_eq},
+    IAluRI{0, True{}, 15, 1}, IAluRR{7, False{}, 15, 12}, IJcc{3, l_in_dn},
+    ILdIdx64{7, 13, 15, 3}, IMovRR{False{}, 6, 3}, ICallLbl{l_pdec},
+    IMovRR{False{}, 3, 0}, IJmp{l_in_an},
+    ILbl{l_in_eq},
+    ILdIdx64{7, 13, 15, 3}, ILeaRip{6, ".rodata", o_theq}, ICallLbl{l_pfx},
+    ITestRR{True{}, 0, 0}, IJcc{4, l_in_an},
+    IMovRR{True{}, 7, 0}, IMovRR{False{}, 6, 3}, ICallLbl{l_pdec},
+    IMovRR{False{}, 3, 0},
+    ILbl{l_in_an},
+    IAluRI{0, True{}, 15, 1}, IJmp{l_in_al},
+    ILbl{l_in_dn},
+    IMovRR{False{}, 7, 3}, ICallSym{"b5k_par_set_threads"},
+    IPop{15}, IPop{14}, IPop{13}, IPop{12}, IPop{3}, IRet{}
+  ])
+
+def emit_zc_par_fork2(a: Asm) -> Asm:
+  Asm{r_a, +nl_a} = a
+  +l_cl_lp = nl_a
+  +l_seq = U32.add(nl_a, 1)
+  +l_p_no = U32.add(nl_a, 2)
+  +l_w_lp = U32.add(nl_a, 3)
+  +l_w_sl = U32.add(nl_a, 4)
+  +l_w_ul = U32.add(nl_a, 5)
+  +l_w_dn = U32.add(nl_a, 6)
+  +l_ep = U32.add(nl_a, 7)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 8)}
+  c0 = ems(a_, [
+    IGlb{"b5k_par_fork2", True{}},
+    IPush{3}, IPush{5}, IPush{12}, IPush{13}, IPush{14}, IPush{15},
+    IAluRI{5, True{}, 4, 40},
+    IMovRR{True{}, 12, 7}, IMovRR{True{}, 13, 6},
+    IMovRR{True{}, 14, 2}, IMovRR{True{}, 15, 1},
+    IMovRR{True{}, 3, 8}, IMovRR{True{}, 5, 9},
+    ILeaRip{8, ".bss", 24584}, ILd32{0, 8, 0},
+    IAluRI{7, False{}, 0, 1}, IJcc{6, l_seq},
+    ILeaRip{8, ".bss", 24576}, ILd64{0, 8, 0},
+    ILbl{l_cl_lp},
+    ITestRR{True{}, 0, 0}, IJcc{4, l_seq},
+    ILea{9, 0, 4294967295}, ICmpxchg64{8, 9}, IJcc{5, l_cl_lp},
+    ICallLbl{203},
+    ISt64{4, 0, 12}, ISt64{4, 8, 13}, ISt64{4, 16, 3},
+    IMov32{0, 0}, ISt64{4, 24, 0},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{8, ".bss", 24612}, ILd32{0, 8, 0},
+    IAluRI{7, False{}, 0, 256}, IJcc{3, l_p_no},
+    ILeaRip{9, ".bss", 24608}, ILd32{1, 9, 0},
+    ILeaRip{10, ".bss", 24640}, IStIdx64{10, 1, 3, 4},
+    IAluRI{0, False{}, 1, 1}, IAluRI{4, False{}, 1, 255}, ISt32{9, 0, 1},
+    IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    ILeaRip{8, ".bss", 24596}, ILd32{0, 8, 0}, IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    ICallLbl{201},
+    ILeaRip{7, ".bss", 24596}, IMov32{6, 129}, IMov32{2, 1},
+    IMov32{0, 202}, IRaw{2, 1295}
+  ])
+  ems(c0, [
+    IMovRR{True{}, 7, 15}, ICallReg{14}, ISt64{5, 0, 0},
+    ILbl{l_w_lp},
+    ILd32{0, 4, 24}, ITestRR{False{}, 0, 0}, IJcc{5, l_w_dn},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILd32{0, 4, 24}, ITestRR{False{}, 0, 0}, IJcc{5, l_w_ul},
+    ILeaRip{8, ".bss", 24612}, ILd32{0, 8, 0},
+    ITestRR{False{}, 0, 0}, IJcc{4, l_w_sl},
+    ILeaRip{9, ".bss", 24608}, ILd32{1, 9, 0},
+    IAluRI{5, False{}, 1, 1}, IAluRI{4, False{}, 1, 255}, ISt32{9, 0, 1},
+    IAluRI{5, False{}, 0, 1}, ISt32{8, 0, 0},
+    ILeaRip{10, ".bss", 24640}, ILdIdx64{12, 10, 1, 3},
+    ICallLbl{201},
+    IMovRR{True{}, 7, 12}, ICallLbl{202},
+    IAluRR{7, True{}, 12, 4}, IJcc{4, l_w_dn},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{8, ".bss", 24600}, ILd32{0, 8, 0}, IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    ICallLbl{201},
+    ILeaRip{7, ".bss", 24600}, IMov32{6, 129}, IMov32{2, 2147483647},
+    IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_w_lp},
+    ILbl{l_w_sl},
+    ILeaRip{8, ".bss", 24600}, ILd32{12, 8, 0}, ICallLbl{201},
+    ILeaRip{7, ".bss", 24600}, IMov32{6, 128}, IMovRR{False{}, 2, 12},
+    IMov32{10, 0}, IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_w_lp},
+    ILbl{l_w_ul},
+    ICallLbl{201},
+    ILbl{l_w_dn},
+    ILeaRip{8, ".bss", 24576}, IMov32{0, 1}, IXadd64{8, 0}, IJmp{l_ep},
+    ILbl{l_p_no},
+    ICallLbl{201},
+    ILeaRip{8, ".bss", 24576}, IMov32{0, 1}, IXadd64{8, 0},
+    ILbl{l_seq},
+    IMovRR{True{}, 7, 13}, ICallReg{12}, ISt64{3, 0, 0},
+    IMovRR{True{}, 7, 15}, ICallReg{14}, ISt64{5, 0, 0},
+    ILbl{l_ep},
+    IAluRI{0, True{}, 4, 40},
+    IPop{15}, IPop{14}, IPop{13}, IPop{12}, IPop{5}, IPop{3}, IRet{}
+  ])
+
+def emit_zc_par_for(a: Asm) -> Asm:
+  Asm{r_a, +nl_a} = a
+  +l_ret0 = nl_a
+  +l_seq = U32.add(nl_a, 1)
+  +l_gok = U32.add(nl_a, 2)
+  +l_gnz = U32.add(nl_a, 3)
+  +l_plp = U32.add(nl_a, 4)
+  +l_pdn = U32.add(nl_a, 5)
+  +l_wfor = U32.add(nl_a, 6)
+  +l_wlp = U32.add(nl_a, 7)
+  +l_wsl = U32.add(nl_a, 8)
+  +l_wul = U32.add(nl_a, 9)
+  +l_wnx = U32.add(nl_a, 10)
+  +l_wdn = U32.add(nl_a, 11)
+  +l_p_nw = U32.add(nl_a, 12)
+  +l_p_go = U32.add(nl_a, 13)
+  a_: Asm = Asm{r_a, U32.add(nl_a, 14)}
+  c0 = ems(a_, [
+    IGlb{"b5k_par_for", True{}},
+    ITestRR{True{}, 2, 2}, IJcc{4, l_ret0},
+    ILeaRip{8, ".bss", 24584}, ILd32{8, 8, 0},
+    IAluRI{7, False{}, 8, 1}, IJcc{6, l_seq},
+    ITestRR{True{}, 1, 1}, IJcc{5, l_gok},
+    IMovRR{True{}, 0, 2}, IMovRR{False{}, 9, 8}, IShI{4, True{}, 9, 2},
+    IMovRR{True{}, 10, 2}, IMov32{2, 0}, IUnary{6, True{}, 9},
+    IMovRR{True{}, 2, 10}, IMovRR{True{}, 1, 0},
+    ITestRR{True{}, 1, 1}, IJcc{5, l_gnz}, IMov32{1, 1},
+    ILbl{l_gnz},
+    ILbl{l_gok},
+    IAluRR{7, True{}, 2, 1}, IJcc{6, l_seq},
+    IPush{3}, IPush{5}, IPush{12}, IPush{13}, IPush{14}, IPush{15},
+    IAluRI{5, True{}, 4, 2104},
+    ISt64{4, 0, 7}, ISt64{4, 8, 6}, ISt64{4, 16, 2}, ISt64{4, 24, 1},
+    IMov32{0, 0}, ISt64{4, 32, 0},
+    IMovRR{False{}, 12, 8}, IAluRI{5, False{}, 12, 1},
+    ICallLbl{203},
+    IMov32{13, 0},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{14, "b5k_pfor_worker", 0},
+    ILbl{l_plp},
+    IAluRR{7, False{}, 13, 12}, IJcc{3, l_pdn},
+    ILeaRip{8, ".bss", 24612}, ILd32{0, 8, 0},
+    IAluRI{7, False{}, 0, 256}, IJcc{3, l_pdn},
+    IMovRR{True{}, 3, 13}, IShI{4, True{}, 3, 5},
+    ILea{5, 4, 48}, IAluRR{0, True{}, 3, 5},
+    ISt64{3, 0, 14}, ISt64{3, 8, 4}, IMov32{1, 0}, ISt64{3, 16, 1}, ISt64{3, 24, 1},
+    ILeaRip{9, ".bss", 24608}, ILd32{1, 9, 0},
+    ILeaRip{10, ".bss", 24640}, IStIdx64{10, 1, 3, 3},
+    IAluRI{0, False{}, 1, 1}, IAluRI{4, False{}, 1, 255}, ISt32{9, 0, 1},
+    IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    IAluRI{0, False{}, 13, 1}, IJmp{l_plp}
+  ])
+  ems(c0, [
+    ILbl{l_pdn},
+    ITestRR{False{}, 13, 13}, IJcc{4, l_p_nw},
+    ILeaRip{8, ".bss", 24596}, ILd32{0, 8, 0}, IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    ICallLbl{201},
+    ILeaRip{7, ".bss", 24596}, IMov32{6, 129}, IMov32{2, 2147483647},
+    IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_p_go},
+    ILbl{l_p_nw},
+    ICallLbl{201},
+    ILbl{l_p_go},
+    IMovRR{True{}, 7, 4}, ICallLbl{204},
+    IMov32{14, 0},
+    ILbl{l_wfor},
+    IAluRR{7, False{}, 14, 13}, IJcc{3, l_wdn},
+    IMovRR{True{}, 3, 14}, IShI{4, True{}, 3, 5},
+    ILea{5, 4, 48}, IAluRR{0, True{}, 3, 5},
+    ILbl{l_wlp},
+    ILd32{0, 3, 24}, ITestRR{False{}, 0, 0}, IJcc{5, l_wnx},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILd32{0, 3, 24}, ITestRR{False{}, 0, 0}, IJcc{5, l_wul},
+    ILeaRip{8, ".bss", 24612}, ILd32{0, 8, 0},
+    ITestRR{False{}, 0, 0}, IJcc{4, l_wsl},
+    ILeaRip{9, ".bss", 24608}, ILd32{1, 9, 0},
+    IAluRI{5, False{}, 1, 1}, IAluRI{4, False{}, 1, 255}, ISt32{9, 0, 1},
+    IAluRI{5, False{}, 0, 1}, ISt32{8, 0, 0},
+    ILeaRip{10, ".bss", 24640}, ILdIdx64{15, 10, 1, 3},
+    ICallLbl{201},
+    IMovRR{True{}, 7, 15}, ICallLbl{202},
+    ILeaRip{7, ".bss", 24592}, ICallLbl{200},
+    ILeaRip{8, ".bss", 24600}, ILd32{0, 8, 0}, IAluRI{0, False{}, 0, 1}, ISt32{8, 0, 0},
+    ICallLbl{201},
+    ILeaRip{7, ".bss", 24600}, IMov32{6, 129}, IMov32{2, 2147483647},
+    IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_wlp},
+    ILbl{l_wsl},
+    ILeaRip{8, ".bss", 24600}, ILd32{15, 8, 0}, ICallLbl{201},
+    ILeaRip{7, ".bss", 24600}, IMov32{6, 128}, IMovRR{False{}, 2, 15},
+    IMov32{10, 0}, IMov32{0, 202}, IRaw{2, 1295}, IJmp{l_wlp},
+    ILbl{l_wul},
+    ICallLbl{201},
+    ILbl{l_wnx},
+    IAluRI{0, False{}, 14, 1}, IJmp{l_wfor},
+    ILbl{l_wdn},
+    IAluRI{0, True{}, 4, 2104},
+    IPop{15}, IPop{14}, IPop{13}, IPop{12}, IPop{5}, IPop{3}, IRet{},
+    ILbl{l_seq},
+    IPush{3}, IMovRR{True{}, 10, 7}, IMovRR{True{}, 7, 6}, IMov32{6, 0},
+    ICallReg{10}, IPop{3},
+    ILbl{l_ret0}, IRet{}
+  ])
+
+def emit_zc_all(a: Asm, +zro: ZcRo) -> Asm:
+  ZcRo{_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, +o_fork} = zro
   a1 = emit_zc_start(a)
   a2 = emit_zc_mem(a1)
-  a3 = emit_zc_io(a2)
+  a3 = emit_zc_io(a2, o_fork)
   a4 = emit_zc_misc(a3, zro)
   a5 = emit_zc_f32_math(a4)
   a6 = emit_zc_f32_fmt(a5)
-  emit_zc_f32_parse(a6)
+  a7 = emit_zc_f32_parse(a6)
+  a8 = emit_zc_par_core(a7)
+  a9 = emit_zc_par_init(a8, zro)
+  a10 = emit_zc_par_fork2(a9)
+  emit_zc_par_for(a10)
 
 # --- 10. ELF64 Relocatable Object Writer & CLI Driver ---
 
 def build_rt_asm(+ro: RoData) -> Asm:
-  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, _, +o_cm, _, _, _, +o_hex, +o_eh, +o_ef, _, _, +o_eo} = ro
+  RoData{_, _, _, _, _, _, _, _, _, _, _, _, _, _, +o_cm, _, _, _, +o_hex, +o_eh, +o_ef,
+    _, _, +o_eo} = ro
   a0: Asm = Asm{Nil{}, 1000}
   a1 = emit_cls_fit(a0)
   a2 = emit_streq(a1)
@@ -6013,7 +6591,8 @@ def sym_idx_go(xs: List<&2, SymEnt>, +s: String, +i: U32) -> U32:
     case Con{SymEnt{nm, _, _, _}, t}:
       Bool.pick(U32, s_eq(nm, s), i, sym_idx_go(t, s, U32.add(i, 1)))
 
-def collect_undefs(rels: List<&2, Reloc>, +known: List<&2, String>, +acc: List<&2, String>) -> List<&2, String>:
+def collect_undefs(rels: List<&2, Reloc>, +known: List<&2, String>,
+  +acc: List<&2, String>) -> List<&2, String>:
   match rels:
     case Nil{}: l_rev(String, acc)
     case Con{Reloc{_, +nm, _, _}, t}:
@@ -6060,15 +6639,23 @@ def emit_shdr(b: Buf, name: U32, stype: U32, flags: U32, off: U32, sz: U32,
     flags, 0), 0, 0), off, 0), sz, 0), link), info), align, 0), esz, 0)
   b9
 
-def emit_elf64_pack(+ro_buf: Buf, +text_buf: Buf, +sym_buf: Buf, +str_buf: Buf, +rela_buf: Buf) -> List<&2, U32>:
+def emit_elf64_pack(+ro_buf: Buf, +text_buf: Buf, +sym_buf: Buf, +str_buf: Buf,
+  +rela_buf: Buf) -> List<&2, U32>:
   +sh0 = b_u8(b_new(), 0)
-  +sn_text = b_len(sh0); +sh1 = b_cstr(sh0, ".text")
-  +sn_ro = b_len(sh1); +sh2 = b_cstr(sh1, ".rodata")
-  +sn_bss = b_len(sh2); +sh3 = b_cstr(sh2, ".bss")
-  +sn_rela = b_len(sh3); +sh4 = b_cstr(sh3, ".rela.text")
-  +sn_sym = b_len(sh4); +sh5 = b_cstr(sh4, ".symtab")
-  +sn_str = b_len(sh5); +sh6 = b_cstr(sh5, ".strtab")
-  +sn_shstr = b_len(sh6); +shstr_buf = b_cstr(sh6, ".shstrtab")
+  +sn_text = b_len(sh0)
+  +sh1 = b_cstr(sh0, ".text")
+  +sn_ro = b_len(sh1)
+  +sh2 = b_cstr(sh1, ".rodata")
+  +sn_bss = b_len(sh2)
+  +sh3 = b_cstr(sh2, ".bss")
+  +sn_rela = b_len(sh3)
+  +sh4 = b_cstr(sh3, ".rela.text")
+  +sn_sym = b_len(sh4)
+  +sh5 = b_cstr(sh4, ".symtab")
+  +sn_str = b_len(sh5)
+  +sh6 = b_cstr(sh5, ".strtab")
+  +sn_shstr = b_len(sh6)
+  +shstr_buf = b_cstr(sh6, ".shstrtab")
   +t_off: U32 = 64
   +t_sz = b_len(text_buf)
   +t_pad_buf = b_pad(text_buf, 8)
@@ -6103,33 +6690,39 @@ def emit_elf64_pack(+ro_buf: Buf, +text_buf: Buf, +sym_buf: Buf, +str_buf: Buf, 
     sym_buf), str_buf), sh_pad_buf), s7)
   b_to_list(full)
 
-def emit_elf64_s2(ro_buf: Buf, +defs: List<&2, SymDef>, text_buf: Buf, +rels: List<&2, Reloc>) -> List<&2, U32>:
+def emit_elf64_s2(+zero_c: Bool, ro_buf: Buf, +defs: List<&2, SymDef>, text_buf: Buf,
+  +rels: List<&2, Reloc>) -> List<&2, U32>:
   locals: List<&2, SymEnt> = [SymEnt{"", 0, 0, 0}, SymEnt{".text", 3, 1, 0},
     SymEnt{".rodata", 3, 2, 0}, SymEnt{".bss", 3, 3, 0}]
-  known: List<&2, String> = Con{".text", Con{".rodata", Con{".bss", defs_names(defs)}}}
+  bss_globs: List<&2, SymEnt> = Bool.pick(List<&2, SymEnt>, zero_c,
+    [SymEnt{"b5k_par_budget", 17, 3, 24576}], Nil{})
+  +known0: List<&2, String> = Con{".text", Con{".rodata", Con{".bss", defs_names(defs)}}}
+  known: List<&2, String> = Bool.pick(List<&2, String>, zero_c,
+    Con{"b5k_par_budget", known0}, known0)
   undefs = collect_undefs(rels, known, Nil{})
-  +all_syms = l_app(SymEnt, locals, l_app(SymEnt, defs_to_ents(defs), undefs_to_ents(undefs)))
+  +all_syms = l_app(SymEnt, locals, l_app(SymEnt, bss_globs,
+    l_app(SymEnt, defs_to_ents(defs), undefs_to_ents(undefs))))
   rela_buf = emit_rela_go(rels, all_syms, b_new())
   un_pair(Buf, Buf, List<&2, U32>, emit_symtab_go(all_syms, b_new(), b_u8(b_new(), 0)),
     sym_buf => str_buf => emit_elf64_pack(ro_buf, text_buf, sym_buf, str_buf, rela_buf))
 
-def emit_elf64_s1(ro_buf: Buf, insts: List<&2, Inst>, p1: Pass1Res) -> List<&2, U32>:
+def emit_elf64_s1(zero_c: Bool, ro_buf: Buf, insts: List<&2, Inst>, p1: Pass1Res) -> List<&2, U32>:
   Pass1Res{_, ls, defs} = p1
   un_pair(Buf, List<&2, Reloc>, List<&2, U32>, pass2_go(insts, ls, b_new(), Nil{}),
-    text_buf => rels => emit_elf64_s2(ro_buf, defs, text_buf, rels))
+    text_buf => rels => emit_elf64_s2(zero_c, ro_buf, defs, text_buf, rels))
 
-def emit_elf64_s0(ro_buf: Buf, a: Asm) -> List<&2, U32>:
+def emit_elf64_s0(zero_c: Bool, ro_buf: Buf, a: Asm) -> List<&2, U32>:
   Asm{rev_insts, _} = a
   +insts = l_rev(Inst, rev_insts)
-  emit_elf64_s1(ro_buf, insts, pass1_go(insts, Pass1Res{0, Nil{}, Nil{}}))
+  emit_elf64_s1(zero_c, ro_buf, insts, pass1_go(insts, Pass1Res{0, Nil{}, Nil{}}))
 
 def emit_elf64_zc(+zro: ZcRo, a: Asm) -> List<&2, U32>:
-  ZcRo{zbuf, _, _, _, _, _, _, _, _, _, _, _, _} = zro
-  emit_elf64_s0(zbuf, emit_zc_all(a, zro))
+  ZcRo{zbuf, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _} = zro
+  emit_elf64_s0(True{}, zbuf, emit_zc_all(a, zro))
 
 def emit_elf64_mode(zero_c: Bool, ro_buf: Buf, a: Asm) -> List<&2, U32>:
   match zero_c:
-    case False{}: emit_elf64_s0(ro_buf, a)
+    case False{}: emit_elf64_s0(False{}, ro_buf, a)
     case True{}: emit_elf64_zc(build_zc_ro(ro_buf), a)
 
 def emit_elf64_ro(zero_c: Bool, +ro: RoData) -> List<&2, U32>:
